@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import path from 'node:path';
 import { createRequire } from 'node:module';
-import { fileURLToPath, pathToFileURL } from 'node:url';
-import { build } from 'esbuild';
+import { fileURLToPath } from 'node:url';
+import { loadTsx } from './helpers/loadTsx.mjs';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { importClosure } from '../scripts/importGraph.mjs';
@@ -27,19 +27,7 @@ test('public Babel asks for Minimalism and makes no model choice the user sees',
   assert.deepEqual({ ...PUBLIC_GENERATION.settings }, { 'reasoning.effort': 'high' });
 });
 
-const loadModule = async (file) => {
-  const compiled = await build({
-    entryPoints: [path.join(root, file)],
-    bundle: true, write: false, platform: 'node', format: 'esm', jsx: 'automatic', loader: { '.css': 'empty' },
-    plugins: [{ name: 'local-test-dependencies', setup(builder) {
-      builder.onResolve({ filter: /^[^./]/ }, ({ path: specifier }) => ({
-        path: pathToFileURL(require.resolve(specifier)).href, external: true
-      }));
-    } }]
-  });
-  return import(`data:text/javascript;base64,${Buffer.from(compiled.outputFiles[0].text).toString('base64')}`);
-};
-const loadComponent = async (file) => (await loadModule(file)).default;
+const loadComponent = async (file) => (await loadTsx(file)).default;
 
 test('the public first screen is the sentence box and Analyze, without the internal controls', async () => {
   const PublicApp = await loadComponent('publicApp/PublicApp.tsx');
@@ -78,7 +66,7 @@ test('Tailwind generates the classes only public Babel uses', () => {
 });
 
 test('the waiting tree grows on the measured wait, bottom-up, and never completes before the analysis', async () => {
-  const { waitingTreeProgress, branchDrawn, WAITING_TREE_BRANCHES } = await loadModule('components/workspace/WaitingTree.tsx');
+  const { waitingTreeProgress, branchDrawn, WAITING_TREE_BRANCHES } = await loadTsx('components/workspace/WaitingTree.tsx');
   assert.equal(WAITING_TREE_BRANCHES.length, 14);
   assert.equal(waitingTreeProgress(0), 0);
   assert.equal(waitingTreeProgress(-500), 0, 'a clock behind the start shows no growth');

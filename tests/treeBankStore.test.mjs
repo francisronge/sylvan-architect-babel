@@ -94,7 +94,8 @@ const input = (id = "one") => ({
   },
   treeSnapshotDataUrl: "data:image/png;base64,YQ==",
 });
-async function raw(factory, run, version = 2) {
+// Use the installed schema for inspections. Explicit versions seed old databases.
+async function raw(factory, run, version) {
   const db = await new Promise((resolve, reject) => {
     const r = factory.open("test", version);
     r.onupgradeneeded = () => {

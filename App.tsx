@@ -4,12 +4,11 @@ import { submittedGenerationRequest } from './services/generationState';
 import { captureVisibleTreeSnapshot } from './services/treeSnapshot';
 import { deriveAnalysisDisplay } from './services/analysisDisplay';
 import { reopenedReplayStep } from './services/treeBankRecords';
-import { useTreeBank } from './hooks/useTreeBank';
+import { useLibraryProgress, useTreeBank } from './hooks/useTreeBank';
 import { useModelSelection } from './hooks/useModelSelection';
 import { useFullscreen } from './hooks/useFullscreen';
 import { useDevPreview, type DevAnalysisOptions, type SavedPreview } from './hooks/useDevPreview';
-import type { TreeBankEntrySummary } from './services/treeBankStore';
-import { TreeBankView, TreeBankDeleteDialog } from './components/TreeBankView';
+import { TreeBankView, TreeBankDeleteDialog, type TreeBankViewProps } from './components/TreeBankView';
 import {
   ParseBundle,
   ParseResult
@@ -43,11 +42,12 @@ import {
 type Screen = 'input' | 'tree' | 'treeBank';
 
 interface AppProps {
+  startInLibrary?:boolean;
   /** Local harnesses can offer their own catalog subset without changing public provider routes. */
   modelIds?: readonly string[];
 }
 
-const App: React.FC<AppProps> = ({ modelIds }) => {
+const App: React.FC<AppProps> = ({ modelIds, startInLibrary }) => {
   const models = useModelSelection(modelIds);
   const { modelRoute, reasoningEffort, activeReasoningEffort, inferModelRoute, adoptModel, adoptEffort } = models;
   const sentenceInputRef = useRef<HTMLTextAreaElement>(null);
@@ -59,13 +59,14 @@ const App: React.FC<AppProps> = ({ modelIds }) => {
   const { loading, error, needsKey, generate, clearFailure, dismissFailure, resetGeneration, reportError } = useGeneration();
   const [analysisBundle, setAnalysisBundle] = useState<ParseBundle | null>(null);
   const [activeParseIndex, setActiveParseIndex] = useState(0);
-  const [screen, setScreen] = useState<Screen>('input');
+  const [screen, setScreen] = useState<Screen>(startInLibrary?'treeBank':'input');
   const [abstractionMode, setAbstractionMode] = useState(false);
   const [framework, setFramework] = useState<'xbar' | 'minimalism'>('minimalism');
   const [parsedFramework, setParsedFramework] = useState<'xbar' | 'minimalism'>('minimalism');
   const { isFullscreen, fullscreenError, toggleFullscreen } = useFullscreen();
   const [parsedSentence, setParsedSentence] = useState('The farmer eats the pig');
-  const treeBank = useTreeBank();
+  const treeBank = useTreeBank(screen);
+  const libraryProgress = useLibraryProgress(screen === 'treeBank', loading, Boolean(error));
   // Each analysis keeps the Replay step it was left on, so leaving for the
   // input screen, the Tree Bank or another parse and coming back resumes there.
   const replayPositions = useRef(new WeakMap<ParseResult, number>());
@@ -176,7 +177,7 @@ const App: React.FC<AppProps> = ({ modelIds }) => {
       setParsedSentence(request.sentence);
       setParsedFramework(framework);
       setActiveParseIndex(0);
-      setScreen('tree');
+      setScreen(current => current === 'treeBank' ? current : 'tree');
     });
   };
 
@@ -200,7 +201,7 @@ const App: React.FC<AppProps> = ({ modelIds }) => {
     await treeBank.save(entry);
   };
 
-  const handleOpenTreeBankEntry = async (summary: TreeBankEntrySummary) => {
+  const handleOpenTreeBankEntry: TreeBankViewProps['onOpen'] = async (summary, lookup) => {
     if (loading) return;
     await treeBank.open(summary.id, ({ entry, bundle, view, replayStep: savedStep, abstractionMode: savedAbstraction }) => {
       const selected = bundle.analyses[entry.activeParseIndex];
@@ -217,7 +218,7 @@ const App: React.FC<AppProps> = ({ modelIds }) => {
       setAbstractionMode(savedAbstraction);
       clearFailure();
       setScreen('tree');
-    });
+    }, lookup);
   };
 
   return (
@@ -226,13 +227,13 @@ const App: React.FC<AppProps> = ({ modelIds }) => {
         isFullscreen ? 'is-fullscreen' : ''
       }`}
     >
-      <ForestBackdrop paused={loading} />
-      <header className="bg-black/60 backdrop-blur-xl border-b border-white/10 z-40 px-4 py-3 md:px-8 md:py-4 shrink-0 shadow-2xl">
+      <ForestBackdrop paused={loading || isTreeBankView} />
+      <header data-library={isTreeBankView||undefined} className="bg-black/60 backdrop-blur-xl border-b border-white/10 z-40 px-4 py-3 md:px-8 md:py-4 shrink-0 shadow-2xl">
         <div className="w-full flex flex-wrap min-[1600px]:flex-nowrap items-center gap-3 md:gap-6">
             <button
               ref={homeButtonRef}
               type="button"
-              onClick={goHome}
+              onClick={() => treeBank.leave(goHome)}
               title="Parse a new sentence"
               aria-label="Babel, parse a new sentence"
               className="shrink-0 text-left rounded-xl"
@@ -307,7 +308,7 @@ const App: React.FC<AppProps> = ({ modelIds }) => {
                     </button>
                   )}
 
-                  <TreeBankToggle open={isTreeBankView} count={treeBank.entries.length} onToggle={toggleTreeBank} />
+                  <TreeBankToggle open={isTreeBankView} progress={libraryProgress} count={treeBank.entries.length} onToggle={() => treeBank.leave(toggleTreeBank)} />
 
                   {!isTreeBankView && (
                     <ModelControls models={models} lastModelUsed={analysisBundle?.modelUsed} disabled={loading} />
@@ -331,12 +332,14 @@ const App: React.FC<AppProps> = ({ modelIds }) => {
           {treeBank.error}
         </div>
       )}
-      <main data-babel-workspace="true" className="flex-1 relative flex flex-col overflow-hidden">
+      <main {...treeBank.workspace} data-babel-workspace="true" className="flex-1 relative flex flex-col overflow-hidden">
         {isTreeBankView ? (
           <ViewErrorBoundary resetKey={viewResetKey} message="Your saved analyses are unchanged.">
             <TreeBankView
-              entries={treeBank.entries} loading={treeBank.loading} error={treeBank.error}
-              opening={treeBank.opening} onOpen={handleOpenTreeBankEntry} onDelete={treeBank.setPendingDelete}
+              exitGuard={treeBank.exitGuard} lookup={treeBank.lookup}
+              entries={treeBank.entries} galleries={treeBank.galleries} removed={treeBank.removed}
+              loading={treeBank.loading} error={treeBank.pendingDelete?null:treeBank.error}
+              opening={treeBank.opening} generating={loading} onOpen={handleOpenTreeBankEntry} onDelete={treeBank.setPendingDelete}
             />
           </ViewErrorBoundary>
         ) : (
@@ -388,7 +391,7 @@ const App: React.FC<AppProps> = ({ modelIds }) => {
         )}
 
         {treeBank.pendingDelete && (
-          <TreeBankDeleteDialog entry={treeBank.pendingDelete} onConfirm={treeBank.deletePending} onCancel={() => treeBank.setPendingDelete(null)} />
+          <TreeBankDeleteDialog entry={treeBank.pendingDelete} error={treeBank.deleteError} onConfirm={treeBank.deletePending} onCancel={() => treeBank.setPendingDelete(null)} />
         )}
 
       </main>

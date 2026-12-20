@@ -39,6 +39,15 @@ const readPackage = (root) => {
   // Vite's license also lists the dependencies bundled into Vite's own build
   // tool. Only its core runtime helpers reach the app bundle.
   if (manifest.name === 'vite') text = text.split(/\n# Licenses of bundled dependencies/)[0].trim();
+  // MPL 2.0 §3.2. The unmodified npm release includes the TypeScript
+  // sources in src/. Point readers to the version used for this build.
+  if (manifest.name === 'mediabunny') {
+    text = [
+      'The source code for this release is in the src/ directory of',
+      `https://registry.npmjs.org/mediabunny/-/mediabunny-${manifest.version}.tgz`,
+      '', text,
+    ].join('\n');
+  }
   return { label: `${manifest.name}@${manifest.version} (${manifest.license ?? 'see license text'})`, text };
 };
 

@@ -1,10 +1,25 @@
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
-import os from 'node:os';
+import { cp, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import os, { tmpdir } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
-
+import { libraryAssetFaults } from '../scripts/libraryAssets.mjs';
+import fs from 'node:fs';
 import { CODE_NOTICES_FILE, FONT_NOTICES_FILE, thirdPartyNoticesPlugins } from '../scripts/thirdPartyNoticesPlugin.mjs';
+
+test('the release check rejects a missing hand and a stale binding texture in the build', async t => {
+  const root = path.resolve(import.meta.dirname, '..');
+  const dist = await mkdtemp(path.join(tmpdir(), 'babel-library-'));
+  t.after(() => rm(dist, { recursive: true, force: true }));
+  await cp(path.join(root, 'public/library'), path.join(dist, 'library'), { recursive: true });
+  assert.deepEqual(await libraryAssetFaults(root, dist), []);
+  await rm(path.join(dist, 'library/hand.glb'));
+  await writeFile(path.join(dist, 'library/calf.webp'), 'old');
+  const faults = await libraryAssetFaults(root, dist);
+  assert.equal(faults.length, 2);
+  assert.match(faults.join('\n'), /dist\/library\/hand\.glb \(missing/);
+  assert.match(faults.join('\n'), /dist\/library\/calf\.webp differs/);
+});
 
 const repoRoot = path.resolve(import.meta.dirname, '..');
 const moduleIn = (...parts) => path.join(repoRoot, 'node_modules', ...parts);
@@ -49,6 +64,18 @@ test('app and worker packages that ship code get their license text', () => {
   assert.doesNotMatch(notices, /d3-geo@/, 'a tree-shaken package ships no code');
   assert.doesNotMatch(notices, /Licenses of bundled dependencies/, 'only Vite core helpers reach the bundle');
   assert.equal(emitted[FONT_NOTICES_FILE], undefined);
+});
+
+test('a build with video export points to the source of the exact Mediabunny release it ships', () => {
+  const emitted = runBuild({ app: {
+    'assets/video.js': chunk({ [moduleIn('mediabunny', 'dist', 'modules', 'src', 'index.js')]: 180 }),
+  } });
+  const { version } = JSON.parse(fs.readFileSync(moduleIn('mediabunny', 'package.json'), 'utf8'));
+  const text = emitted[CODE_NOTICES_FILE];
+  assert.ok(text.includes(fs.readFileSync(moduleIn('mediabunny', 'LICENSE'), 'utf8').trim()));
+  assert.ok(fs.existsSync(moduleIn('mediabunny', 'src', 'index.ts')));
+  assert.ok(text.includes(`https://registry.npmjs.org/mediabunny/-/mediabunny-${version}.tgz`));
+  assert.doesNotMatch(runBuild()[CODE_NOTICES_FILE], /mediabunny/);
 });
 
 test('font assets get their family OFL text and are listed by file', () => {

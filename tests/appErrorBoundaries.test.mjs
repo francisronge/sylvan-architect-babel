@@ -2,10 +2,11 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import test from 'node:test';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
 import 'fake-indexeddb/auto';
 import { findButton, findElement, installMinimalDom, invoke } from './helpers/minimalDom.mjs';
+import { saveTreeBankEntry } from '../services/treeBankStore.ts';
 
 // The real App and root boundary run in React's client renderer. The lazily
 // loaded Replay renderer is replaced by a marker, which a test can make throw
@@ -17,25 +18,25 @@ const entry = `
   export { default as App } from './App.tsx';
   export { default as RootErrorBoundary } from './components/RootErrorBoundary.tsx';
 `;
-const stubs = {
-  './components/LazyTreeVisualizer': `
-    import React from 'react';
-    export default function Replay({ sentence, animated }) {
-      if (globalThis.__failReplay) throw new Error('Simulated Replay render failure');
-      return React.createElement('p', { 'data-view': animated ? 'replay' : 'static' }, sentence);
-    }
-    export const preloadTreeVisualizer = () => Promise.resolve(Replay);`
-};
+const stub = `
+  import React from 'react';
+  export default function Replay({ animated, initialReplayStep, autoPlay, printTarget, sentence }) {
+    if (globalThis.__failReplay) throw new Error('Simulated Replay render failure');
+    if (printTarget) return React.createElement('p', { 'data-print': printTarget, role: 'alert' }, sentence);
+    return React.createElement('p', { 'data-view': animated ? 'replay' : 'static',
+      'data-initial-step': String(initialReplayStep), 'data-autoplay': String(autoPlay) }, sentence);
+  }
+  export const preloadTreeVisualizer = () => Promise.resolve(Replay);`;
 const compiled = await build({
   stdin: { contents: entry, resolveDir: root, loader: 'tsx' },
   bundle: true, write: false, platform: 'node', format: 'esm', jsx: 'automatic', loader: { '.css': 'empty' },
   define: { 'import.meta.env': '{"DEV":true}' },
   plugins: [{ name: 'app-boundary-test', setup(builder) {
-    builder.onResolve({ filter: /^\.\/components\/LazyTreeVisualizer$/ }, ({ path, importer }) =>
-      importer.endsWith('App.tsx') ? { path, namespace: 'stub' } : undefined);
-    builder.onLoad({ filter: /.*/, namespace: 'stub' }, ({ path }) => ({ contents: stubs[path], loader: 'tsx', resolveDir: root }));
+    builder.onResolve({ filter: /\/LazyTreeVisualizer$/ }, ({ importer }) =>
+      (importer.endsWith('App.tsx') || importer.endsWith('Press.tsx')) ? { path: 'replay', namespace: 'stub' } : undefined);
+    builder.onLoad({ filter: /.*/, namespace: 'stub' }, () => ({ contents: stub, loader: 'tsx', resolveDir: root }));
     builder.onResolve({ filter: /^[^./]/ }, ({ path: specifier }) => ({
-      path: pathToFileURL(require.resolve(specifier)).href, external: true
+      path: import.meta.resolve(specifier), external: true
     }));
   } }]
 });
@@ -47,8 +48,6 @@ const { App, RootErrorBoundary } = await import(
 );
 const bundle = JSON.parse(readFileSync(new URL('../fixtures/normalized/mia-laughed.xbar.json', import.meta.url), 'utf8'));
 
-const errors = [];
-console.error = (...args) => errors.push(args.map(String).join(' '));
 const act = callback => React.act(async () => { await callback(); });
 const alert = () => findElement(container, element => element.getAttribute('role') === 'alert');
 const view = name => findElement(container, element => element.getAttribute('data-view') === name);
@@ -57,7 +56,10 @@ const home = () => findElement(container, element => element.getAttribute('aria-
 // Each call is a new analysis, so the view boundary renders it afresh.
 const showAnalysis = () => globalThis.__BABEL_DEV_SET_ANALYSIS__(structuredClone(bundle), { sentence: 'Mia laughed' });
 
-test('a view that fails to render shows a retryable notice and keeps the analysis and header', async () => {
+test('a view that fails to render shows a retryable notice and keeps the analysis and header', async t => {
+  const errors = [];
+  t.mock.method(console, 'error', (...args) => errors.push(args.map(String).join(' ')));
+  t.after(() => { delete globalThis.__failReplay; });
   const reactRoot = createRoot(container);
   await act(() => reactRoot.render(React.createElement(RootErrorBoundary, null, React.createElement(App))));
   await act(showAnalysis);
@@ -95,7 +97,8 @@ test('a view that fails to render shows a retryable notice and keeps the analysi
   await act(() => reactRoot.unmount());
 });
 
-test('a failure above every view replaces the page with a restart notice instead of a blank page', async () => {
+test('a failure above every view replaces the page with a restart notice instead of a blank page', async t => {
+  t.mock.method(console, 'error', () => {});
   let fail = true;
   const Workspace = () => {
     if (fail) throw new Error('Simulated app failure');
@@ -112,4 +115,79 @@ test('a failure above every view replaces the page with a restart notice instead
   assert.equal(alert(), null);
   assert(view('restarted'));
   await act(() => reactRoot.unmount());
+});
+
+const settle = async (ready) => {
+  for (let tries = 0; tries < 50 && !ready(); tries++) await act(() => new Promise(resolve => setTimeout(resolve, 10)));
+  assert.ok(ready(), 'the awaited state arrives');
+};
+
+test('the internal app opens every save in Replay: older Canopy and Notes saves paused on the finished tree', async t => {
+  // A shortcut waits for the catalogue's first print before opening the
+  // book. Let the real press see the marker's error on its next frame.
+  // The book itself can still open Replay and retry the print on return.
+  const paper = () => findElement(document.body, element => element.getAttribute('data-print') === 'paper');
+  const frames = new Map();
+  let nextFrame = 0;
+  t.mock.method(globalThis, 'requestAnimationFrame', callback => {
+    frames.set(++nextFrame, callback);
+    return nextFrame;
+  });
+  t.mock.method(globalThis, 'cancelAnimationFrame', id => frames.delete(id));
+  HTMLElement.prototype.querySelector = function (selector) {
+    return selector === '[role="alert"]' ? findElement(this, element => element.getAttribute('role') === 'alert') : null;
+  };
+  t.after(() => { delete HTMLElement.prototype.querySelector; });
+  globalThis.MutationObserver = class {
+    observe() {}
+    disconnect() {}
+  };
+  t.after(() => { delete globalThis.MutationObserver; });
+  const saves = [['notes', null], ['tree', 2], ['derivation', 3], ['derivation', null]];
+  for (const [index, [view, replayStep]] of saves.entries()) {
+    const at = new Date(Date.UTC(2026, 9, 1 + index)).toISOString();
+    await saveTreeBankEntry({ id: `save-${index}`, sentence: 'Mia laughed.', framework: 'xbar', activeParseIndex: 0,
+      bundle, view, replayStep, createdAt: at, updatedAt: at });
+  }
+  const reactRoot = createRoot(container);
+  await act(() => reactRoot.render(React.createElement(App)));
+  try {
+    // Newest first: the Replay saves, then the Canopy save, then the Notes save.
+    const expected = [['null', 'true'], ['3', 'false'], [String(Number.MAX_SAFE_INTEGER), 'false'], [String(Number.MAX_SAFE_INTEGER), 'false']];
+    for (const [position, [initialStep, autoPlay]] of expected.entries()) {
+      await act(() => invoke(findButton(container, 'Tree Bank ('), 'onClick'));
+      if (position) {
+        await settle(() => findButton(container, 'Put back'));
+        assert.equal(paper()?.textContent, 'Mia laughed.', 'the restored book requests its printed tree');
+        await act(() => invoke(findButton(container, 'Catalogue'), 'onClick'));
+      }
+      await settle(() => (container.textContent.match(/Mia laughed\./g) || []).length === saves.length);
+      const openButtons = [];
+      const visit = node => { for (const child of node.childNodes) if (child.nodeType === 1) {
+        if (child.tagName === 'BUTTON' && child.getAttribute('aria-label') === 'Read Mia laughed.') openButtons.push(child);
+        visit(child);
+      } };
+      visit(container);
+      assert.equal(openButtons.length,saves.length);
+      await act(() => invoke(openButtons[position], 'onClick', {detail:0}));
+      await settle(paper);
+      assert.equal(openButtons[position].getAttribute('aria-busy'), 'true', 'the selected title awaits its print');
+      await act(() => {
+        for (const [id, run] of [...frames]) {
+          if (frames.delete(id)) run(performance.now());
+        }
+      });
+      const replay = findButton(container, 'Replay');
+      assert.ok(replay, 'a failed print still leaves Replay available');
+      await act(() => invoke(replay, 'onClick'));
+      await settle(() => view('replay'));
+      assert.equal(view('replay').getAttribute('data-initial-step'), initialStep === 'null' ? 'undefined' : initialStep,
+        `save ${position + 1} starts on its frame`);
+      assert.equal(view('replay').getAttribute('data-autoplay'), autoPlay, `save ${position + 1} ${autoPlay === 'true' ? 'plays' : 'is paused'}`);
+      assert.equal(findElement(container, element => element.getAttribute('aria-label') === 'Sentence to analyze'), null,
+        'a reopened save gives the whole workspace to its tree');
+    }
+  } finally {
+    await act(() => reactRoot.unmount());
+  }
 });

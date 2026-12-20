@@ -8,7 +8,7 @@ import { normalizeParseBundle } from '../../server/babelParser/parseNormalizatio
 import { prepareReplay } from '../../replay/prepareReplay.ts';
 import { closeoutPayload, closeoutSentence } from '../helpers/rendererCloseoutFixture.mjs';
 import { startBrowserTestServer } from '../helpers/browserTestServer.mjs';
-import { readTreeBankSnapshot } from '../helpers/browserTreeBank.mjs';
+import { readTreeBankSnapshot, replaySavedTitle } from '../helpers/browserTreeBank.mjs';
 import { recordVideo } from '../helpers/browserVideo.mjs';
 
 // A plaque paints each wrapped line as its own text run, and the space at a
@@ -78,7 +78,7 @@ test('the app preserves multiple roots, revised plaques and malformed relation e
         assert.deepEqual(record.payload.derivationStages, stages);
         await page.reload();
         await page.getByTitle('Open Tree Bank', { exact: true }).click();
-        await page.getByRole('button', { name: 'Open Tree', exact: true }).click();
+        await replaySavedTitle(page);
         await page.getByRole('slider', { name: 'Replay frame' }).waitFor();
         await go(moment(2));
         assert.match((await plaqueTexts(page.locator('.babel-feature-plaque')))[0], /Case: nominative/);

@@ -61,6 +61,8 @@ export interface TreeVisualizerProps {
   initialReplayMoment?: { stageIndex: number; relationIndex: number };
   /** Restore a saved position against the current compiled Replay length. */
   initialReplayStep?: number;
+  /** Offscreen prints share the SVG with Replay and have no hover or lighting layer. */
+  printTarget?: 'paper' | 'export';
   onReplayStepChange?: (step: number) => void;
   derivationStages?: DerivationStage[];
   abstractionMode?: boolean;
@@ -83,6 +85,7 @@ const TreeVisualizer: React.FC<TreeVisualizerProps> = ({
   autoPlay = true,
   initialReplayMoment,
   initialReplayStep,
+  printTarget,
   onReplayStepChange,
   derivationStages,
   abstractionMode = false,
@@ -686,12 +689,16 @@ const TreeVisualizer: React.FC<TreeVisualizerProps> = ({
         playedRelationIndices,
         activeRelationMoment,
         acceptedCompositionIsTreeFirst,
+        // The Library prints a single frame while the reader is walking.
+        // Its labels already have SVG measurements from this font pass.
+        measurePlaqueText: printTarget === 'paper' ? measurePlaqueText : undefined,
         stepLabelRuns: animated ? () => treeLabelRunsForStep({
           replayDerivationFrames, derivationReplayPlan, relationRenderPlan, committedDerivationVisualLinks,
           movementChainIndexCatalogue, playbackSteps: layoutPlaybackSteps
         }, activeStepIndex, measureCategoryText, { includeRelationIndices: true }) : undefined
       }, camera: { zoomBehavior, cameraAnimationRef, manualCameraRef, data, derivationStagesSignature, autoCameraRef, fitRevision }, lifecycle: {
         svgRef,
+        printTarget,
         containerRef,
         reportViewError,
         openingSelectionRef,
@@ -710,6 +717,7 @@ const TreeVisualizer: React.FC<TreeVisualizerProps> = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- deliberately keyed; see above.
   }, [
     layoutReady,
+    printTarget,
     showsSentenceCheck,
     outOfOrderNodeIds,
     replayCoordinates,

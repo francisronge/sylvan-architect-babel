@@ -64,14 +64,17 @@ evidence.
 _Avoid_: contract qualification, product verification
 
 **Personal Tree Bank**:
-The user's browser-local library of Babel work: every finished parse, saved
-automatically, with folders, notes, annotated copies, files, share links and
-exports. It is a syntactician's workbench, not opinionated about method. Saving or deleting here
+The user's browser-local library of Babel work. Public Babel saves each
+finished parse as a book. The Catalogue searches books by sentence, title,
+note, node label and relation name. Galleries organise books. Readers can
+inspect the printed tree, open its Replay, keep independent copies, back
+up the library, share an analysis and export a figure or Replay. Saving or deleting here
 does not control backend research retention by the official hosted service.
 _Avoid_: Generation Archive, Reviewed Derivational Corpus
 
 **Annotated copy**:
-A copy of a saved analysis in the Personal Tree Bank that the user marks up
+A planned editor for a copy of a saved analysis. The copying closet already
+makes a separate book with a blank note. In the editor the reader marks it up
 (notes on nodes, text boxes, arrows, hidden relations, triangles) or edits.
 Babel checks an edited copy's derivation and rebuilds its Replay; the original
 analysis and its Replay never change.

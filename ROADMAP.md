@@ -1,6 +1,6 @@
 # Babel Roadmap
 
-Status date: 2026-11-06
+Status date: 2026-12-14
 
 This is Babel's single list of remaining work, in order. Completed work and its
 evidence live in Git history. Durable rules and contracts live in the canonical
@@ -24,10 +24,10 @@ are not.
    small way back to the input screen; the waiting screen; the failure
    screen (built, below in 3C). Today's app stays as the internal
    one.
-2. **The Tree Bank as a syntactician's workbench** (Program 4): decided on
-   5–6 Nov 2026 and all launch work: folders, search, notes, backup files,
-   share links, exports (PNG, SVG, GIF, MP4, frames) and annotated copies with
-   marks, relation toggles and editing. The screen design comes first.
+2. **The Tree Bank as a syntactician's workbench** (Program 4). Both apps now
+   use the Library of Babel, with search in the Catalogue.
+   Galleries, notes, private files, sharing, exports and the copying closet
+   are built. Francis deferred the annotated-copy editor on 8 Nov 2026.
 3. **Server work**: done in code. A deployed server sends only public
    Babel's request (3B, item 4), fails a word-order miss there (3B, item 6),
    and limits parses to 5 per visitor and 100 in
@@ -166,23 +166,15 @@ release criteria.
 ## Program 2: Durable Personal Tree Bank
 
 [derivationalDatabase/README.md](derivationalDatabase/README.md#browser-local-tree-bank)
-describes the browser-local record layer. The remaining work is explicit import
-and export. Francis chose its form on 6 Nov 2026: Babel files holding the whole
-Tree Bank, one folder or one tree (Program 4A, item 7).
+describes the browser-local record layer. Built in both apps. A private
+`.babel` file backs up the full library, one gallery, a selection or a single
+book. A full backup includes recently deleted work. Version-1 books keep
+their existing read path and round-trip through the same file.
 
-1. Design explicit backup, import and export with the application. Version-1
-   entries keep their existing read path and do not need a migration project.
-2. Decide whether a legacy importer or an export-and-retire interface is needed.
-3. Implement native import and export as explicit, hash-verified actions, with a
-   duplicate and collision policy, corrupt-import tests and export-based recovery
-   in a fresh browser. Local and private use is the minimum supported boundary.
-4. Local Tree Bank records are not W17 export envelopes. The export adapter must
-   distinguish unavailable evidence from recorded evidence and never invent
-   missing evidence, such as dated provider-notice references.
-
-Done when a saved analysis round-trips through export and import, including
-recovery in a fresh browser, and every corrupt or colliding import is
-quarantined or reported honestly.
+Import checks SHA-256 digests and record references before writing. Duplicate
+works retain local notes and titles. Damage or a conflicting record stops the
+entire import. These files preserve local evidence as recorded. The additional
+provider and contract evidence required for W17 remains outside their scope.
 
 ## Program 3: Public Babel
 
@@ -250,15 +242,11 @@ as public Babel does. Do not copy the engine, and do not keep growing today's
    Save to Tree Bank and fullscreen; a dismissed failure returns it to the
    analysis it holds. Saves made in Canopy or Notes open paused on Replay's
    last frame.
-3. Every finished parse is saved to the Tree Bank automatically; the header
-   has one "Tree Bank" entry instead of "Tree Bank" and "Save to Tree Bank";
-   a star on the tree marks the analyses to keep, and unkept ones can be
-   cleared later (Francis, 3 Nov: "Yes, perfect."). Built: public Babel saves each
-   finished parse as it arrives, and a star in the Replay controls, left of
-   Fit, keeps it. Clearing unstarred analyses, and how starred ones look in the
-   Tree Bank, belong to the Tree Bank redesign (Program 4): Francis, 4 Nov
-   2026, will replace its design entirely and keep only its behaviour, where
-   a saved parse opens and you leave it as easily.
+3. Public Babel automatically saves each finished parse. Failed saves can be
+   retried from the open tab without requesting a new parse. The header has
+   one Tree Bank entry. Francis chose to drop the Replay star on 6 Nov 2026
+   and keep all organisation in the Tree Bank. Existing saves retain their
+   earlier metadata.
 4. Hide provider, model, and reasoning controls; the server chooses them and
    ignores the browser's choice. Built: a deployed server (`NODE_ENV=production`
    or the hosted function) sends Minimalism with GPT-6.1 Sol at high effort
@@ -350,10 +338,8 @@ qualification runners serve this purpose.
 Goal: make the Personal Tree Bank much more interesting by turning it into a
 syntactician's workbench, without being opinionated about how syntacticians
 work (Francis, 3 Nov 2026, quoted in the current work order). Francis decided
-what it holds in the Tree Bank grilling of 5–6 Nov 2026, and all of it is
-launch work: "I think we can at least try tackling all of these for launch."
-How each screen looks is designed later, with mockups; the screen is being
-redesigned as a whole.
+what it holds on 5–6 Nov 2026. The library and exports are built. The copying
+closet is the starting point for the later editor in 4C.
 
 Two rules shape everything below:
 
@@ -365,28 +351,29 @@ Two rules shape everything below:
 
 ### 4A. The Tree Bank
 
-1. Every finished parse saves automatically under **All**, newest first. The
-   star ("kept") is dropped ("Sure, we can drop it").
-2. **Folders**, one level deep, managed only in the Tree Bank, plus search
+1. Every public parse saves automatically under **All trees**, newest first.
+   Press `/` to search the Catalogue even while the room loads. Hold a
+   green spine to preview its title. Tap the printed tree to enlarge it,
+   choose **Replay** to watch the derivation and **Tree Bank** to
+   resume reading. Books and the Catalogue stay usable without WebGL.
+2. **Galleries** are folders one level deep, managed only in the Tree Bank
    ("I think there's a good reason to have folders for trees"). Search covers
-   sentences, titles and notes, and also node labels and relation names (every
-   tree with a vP, every tree with head movement).
+   sentences, titles, notes, node labels and relation names. Terms combine
+   and quotation marks keep a phrase together. Capitalisation distinguishes
+   node labels such as `vP` and `VP`. A drag on the Catalogue’s page marker
+   jumps through a long list by date.
 3. Each tree has an optional **title** (defaulting to the sentence) and one
    plain-text **note**.
 4. **Several trees at once**: select many to move, export or delete.
-5. **Undo after deleting**, or a Recently deleted folder. Today a delete is
-   final after a confirm box.
-6. **Keeping work safe**: ask the browser for persistent storage, and remind
-   people now and then to save a backup file. Safari wipes a site's storage
-   after seven days of use without visiting it; whether a persistence grant
-   overrides that is unverified, so the backup file is the guarantee.
-7. **Babel files** (Program 2): export the whole Tree Bank, one folder or one
-   tree, and import it anywhere, for backup and moving devices.
-8. **Share links** for one tree: the tree travels inside the link, so the
-   server never stores it (`PRIVACY.md`). Whoever opens it sees the tree with
-   Replay and can save it. Annotated copies share the same way. Long
-   derivations may make links too long for some chat apps; the file always
-   works.
+5. **Delete** moves books to Recently deleted with an immediate Undo.
+   Restore them there later or choose **Erase** and confirm **Erase permanently**.
+6. **Backups** offers persistent storage where available. The Catalogue
+   suggests a backup after the third tree, the first note or a week of
+   unbacked changes. Opening Backups defers the reminder for a week.
+7. **Babel files** (Program 2) allow private backup and transfer between devices.
+8. **Share** puts a single analysis in a link fragment or a file without
+   private details. The recipient can watch Replay and choose to save the
+   tree. The file accommodates long derivations that chat apps may truncate.
 
 ### 4B. Exports
 
@@ -399,7 +386,7 @@ course"); a screenshot covers a quick picture.
 2. **The derivation**: GIF, MP4, and a zip with one PNG per Replay step.
 3. **Credit**: an optional caption naming Babel, the model and the date, and a
    "How to cite Babel" line, so a figure in a paper says a model wrote it.
-4. Annotated copies export exactly as the user left them.
+4. Deferred with 4C. Annotated copies should export as the user left them.
 5. Parked: `forest` code ("we'll see what we do with forest when we get
    there"). Merlin's Syntax Studio exports SVG, PNG and `forest`; Francis wants
    at least that ("We need to win"). `forest` sits on TikZ, so every Babel mark
@@ -407,6 +394,11 @@ course"); a screenshot covers a quick picture.
    spacing.
 
 ### 4C. Annotated copies
+
+The copying closet makes an independent book with a blank note and the
+original analysis. The editor below is deferred. Francis, 8 Nov 2026, said
+“we are not building annotated copies yet, we are building the place you
+make annotated copies.”
 
 A copy of a saved tree, made from the Tree Bank, that the user marks up and
 edits. Laptops and tablets only; on a phone a copy opens read-only ("We can
@@ -619,8 +611,8 @@ review authority, and correction path.
 
 - Separate approval for provider tests, model-visible prompt changes,
   publication, deployment, licensing, and hosted synchronization.
-- The import/export experience, including any legacy importer or export-only
-  retirement, during application design.
+- Any retirement of the version-1 read path. Earlier books are included in
+  the current backup and restore flow.
 - Public Babel's information architecture and visual direction.
 - How each Tree Bank screen looks (Program 4), and whether `forest` code is
   exported.

@@ -13,7 +13,7 @@ import { formatApiError } from '../../server/parseApi.js';
 import { createRawOutputArtifact } from '../../server/babelParser/validationErrors.js';
 import { waitForReplayPaint } from '../../scripts/captureReadiness.mjs';
 import { startBrowserTestServer } from '../helpers/browserTestServer.mjs';
-import { readTreeBankSnapshot } from '../helpers/browserTreeBank.mjs';
+import { finishParseWhileWriting, catalogueTitles, readTreeBankSnapshot, replaySavedTitle } from '../helpers/browserTreeBank.mjs';
 import { recordVideo } from '../helpers/browserVideo.mjs';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
@@ -24,6 +24,16 @@ const sentenceInput = page => page.getByRole('textbox', { name: 'Sentence to ana
 const replaySlider = page => page.getByRole('slider', { name: 'Replay frame' });
 // The logo returns from a tree to the input screen (ROADMAP, Program 3B.2).
 const homeButton = page => page.getByRole('button', { name: 'Babel, parse a new sentence', exact: true });
+
+test('an incoming internal analysis keeps the unfinished note and waits for the reader', { timeout: 45_000 }, async t => {
+  const server = await startBrowserTestServer({ root });
+  t.after(server.close);
+  const browser = await chromium.launch({ headless: true });
+  t.after(() => browser.close());
+  const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' });
+  await finishParseWhileWriting(page, server.url, bundle, false);
+});
+
 /** Pauses Replay on its last frame, the finished tree, and waits for it to paint. */
 async function showFinalFrame(page) {
   await replaySlider(page).waitFor();
@@ -100,7 +110,7 @@ test('recovered optional word addresses render quietly and survive Tree Bank rel
         assert.equal(Buffer.from(savedContext.rawModelOutput.data, 'base64').toString(), raw);
         await page.reload();
         await page.getByTitle('Open Tree Bank', { exact: true }).click();
-        await page.getByRole('button', { name: 'Open Tree', exact: true }).click();
+        await replaySavedTitle(page);
         await waitForReplayPaint(page, finalFrame);
         assert.equal(await page.getByRole('alert').count(), 0);
         assert.equal(requests, 1, 'recovery and saved reopening never request a replacement');
@@ -351,7 +361,7 @@ test('failed submissions preserve the selected analysis and paused Replay, then 
               JSON.parse(JSON.stringify(distinct.analyses)));
             await page.reload();
             await page.getByTitle('Open Tree Bank', { exact: true }).click();
-            await page.getByRole('button', { name: 'Open Tree', exact: true }).click();
+            await replaySavedTitle(page);
             await waitForReplayPaint(page, 4);
             assert.equal(await page.getByRole('button', { name: 'Parse 2', exact: true }).getAttribute('aria-pressed'), 'true');
             assert.equal(await page.getByRole('button', { name: 'Play', exact: true }).count(), 1);
@@ -502,9 +512,9 @@ test('app survives failed requests and aborted Tree Bank writes, and reopens the
         assert.equal(await page.getByRole('alert').count(), 0);
         await page.reload();
         await page.getByTitle('Open Tree Bank', { exact: true }).click();
-        await page.getByRole('button', { name: 'Open Tree', exact: true }).waitFor();
+        await catalogueTitles(page);
         if (evidence) await page.screenshot({ path: path.join(evidence, `saved-${width}.png`) });
-        await page.getByRole('button', { name: 'Open Tree', exact: true }).click();
+        await replaySavedTitle(page);
         await ready();
         await page.getByRole('button', { name: 'X-Bar Theory', exact: true }).waitFor();
         assert.equal(await page.getByRole('button', { name: 'Parse 2', exact: true }).getAttribute('aria-pressed'), 'true');
@@ -514,26 +524,38 @@ test('app survives failed requests and aborted Tree Bank writes, and reopens the
         assert.equal(await page.getByRole('button', { name: /^(Canopy|Notes|Derivation Replay)$/ }).count(), 0);
         assert.equal(await page.getByText(/Labeled Bracketing|Miles Shang|Copy Canopy/).count(), 0);
         await page.getByTitle('Open Tree Bank', { exact: true }).click();
+        await catalogueTitles(page);
+        await page.getByRole('button', { name: 'Select', exact: true }).click();
+        await page.getByRole('button', { name: 'Select all', exact: true }).click();
         await page.getByRole('button', { name: 'Delete', exact: true }).click();
+        await page.getByRole('button', { name: 'Undo', exact: true }).waitFor();
+        assert.deepEqual(await snapshot(), stored, 'moving to Recently deleted retains the entire saved work and preview');
+        await page.getByRole('combobox', { name: 'Gallery' }).selectOption({label:'Recently deleted'});
+        await page.getByRole('button', { name: /^Read / }).press('Enter');
+        await page.getByRole('button', { name: 'Erase', exact: true }).click();
         // The confirmation is modal: focus starts on Cancel, Escape cancels, and
-        // focus returns to the Delete control that opened it.
-        const confirmation = page.getByRole('dialog', { name: 'Delete saved tree?' });
+        // focus returns to the Erase control that opened it.
+        const confirmation = page.getByRole('dialog', { name: 'Permanently erase this tree?' });
         await confirmation.waitFor();
         const focusedText = () => page.evaluate(() => document.activeElement?.textContent?.trim());
         assert.equal(await focusedText(), 'Cancel');
         await page.keyboard.press('Escape');
         await confirmation.waitFor({ state: 'detached' });
-        assert.equal(await focusedText(), 'Delete');
+        assert.equal(await focusedText(), 'Erase');
         assert.deepEqual(await snapshot(), stored, 'cancelling deletes nothing');
-        await page.getByRole('button', { name: 'Delete', exact: true }).click();
+        await page.getByRole('button', { name: 'Erase', exact: true }).click();
         await confirmation.waitFor();
         await page.evaluate(() => { window.abortTreeBankOperation = { method: 'delete', store: 'savedWorks' }; });
-        await page.getByRole('button', { name: 'Delete Tree', exact: true }).click();
-        await page.getByText('Unable to delete this saved tree.', { exact: false }).waitFor();
+        await page.getByRole('button', { name: 'Erase permanently', exact: true }).click();
+        await page.getByText('Unable to erase this saved tree.', { exact: false }).waitFor();
         assert.deepEqual(await page.evaluate(() => window.abortedTreeBankOperation), { method: 'delete', store: 'savedWorks' });
         assert.deepEqual(await snapshot(), stored, 'an aborted deletion preserves every wrapper, content record and preview');
-        await page.getByRole('button', { name: 'Delete Tree', exact: true }).click();
-        await page.getByText('No saved trees yet', { exact: true }).waitFor();
+        await page.getByRole('button', { name: 'Erase permanently', exact: true }).click();
+        await confirmation.waitFor({ state: 'detached' });
+        await page.getByRole('button', { name: 'Open catalogue', exact: true }).waitFor();
+        await page.keyboard.press('/');
+        await page.getByRole('combobox', { name: 'Gallery' }).selectOption({label:'All trees'});
+        await page.getByText('Your first tree will appear here.', { exact: true }).waitFor();
         assert.deepEqual(await snapshot(), emptyBank, 'deleting the last work removes its unshared records and preview');
         assert.equal(requests.length, 2, 'only the two explicitly mocked submissions occurred');
         assert.equal(requests[1].framework, 'xbar');

@@ -1,16 +1,16 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useGeneration } from '../hooks/useGeneration';
-import { useTreeBank } from '../hooks/useTreeBank';
+import { useLibraryProgress, useTreeBank } from '../hooks/useTreeBank';
 import { useFullscreen } from '../hooks/useFullscreen';
 import { submittedGenerationRequest, type GenerationRequest } from '../services/generationState';
 import { parseSentenceInBackground, PARSE_CHECK_GIVE_UP_MS, type PendingParse } from '../services/parseService';
 import { deriveAnalysisDisplay } from '../services/analysisDisplay';
-import type { TreeBankEntrySummary } from '../services/treeBankStore';
+import { reopenedReplayStep } from '../services/treeBankRecords';
 import type { ParseBundle, ParseResult } from '../types';
 import TreeVisualizer, { preloadTreeVisualizer } from '../components/LazyTreeVisualizer';
 import ViewErrorBoundary from '../components/ViewErrorBoundary';
 import ForestBackdrop from '../components/ForestBackdrop';
-import { TreeBankView, TreeBankDeleteDialog } from '../components/TreeBankView';
+import { TreeBankView, TreeBankDeleteDialog, type TreeBankViewProps } from '../components/TreeBankView';
 import BabelTitle from '../components/workspace/BabelTitle';
 import TreeBankBranch from '../components/workspace/TreeBankBranch';
 import SentenceBar from '../components/workspace/SentenceBar';
@@ -29,8 +29,8 @@ import { PUBLIC_GENERATION } from './publicGeneration';
  * 3-4 Nov 2026): the logo returns to the sentence box, and F toggles
  * fullscreen, with a brief hint on devices that have a keyboard.
  *
- * Every finished parse is saved to the Tree Bank as it arrives, and the star
- * in the Replay controls marks the analyses to keep (ROADMAP, Program 3B.3).
+ * Every finished parse is saved as it arrives. Organisation belongs in the
+ * Tree Bank, and a failed save can be retried without running the parse again.
  */
 type Screen = 'input' | 'tree' | 'treeBank';
 
@@ -66,7 +66,7 @@ const readPendingParse = (): PendingParse | null => {
 const typingInto = (target: EventTarget | null) => target instanceof HTMLElement
   && (target.tagName === 'TEXTAREA' || target.tagName === 'INPUT' || target.tagName === 'SELECT' || target.isContentEditable);
 
-const PublicApp: React.FC = () => {
+const PublicApp: React.FC<{startInLibrary?:boolean}> = ({startInLibrary}) => {
   const sentenceInputRef = useRef<HTMLTextAreaElement>(null);
   const [input, setInput] = useState('The farmer eats the pig');
   const { loading, error, generate, clearFailure, dismissFailure } = useGeneration();
@@ -74,14 +74,21 @@ const PublicApp: React.FC = () => {
   const [parsedSentence, setParsedSentence] = useState('');
   const [activeParseIndex, setActiveParseIndex] = useState(0);
   const [initialReplayStep, setInitialReplayStep] = useState<number | null>(null);
-  const [screen, setScreen] = useState<Screen>('input');
+  const [waitingForReturn, setWaitingForReturn] = useState(false);
+  const [screen, setScreen] = useState<Screen>(startInLibrary?'treeBank':'input');
   const { isFullscreen, fullscreenError, toggleFullscreen } = useFullscreen();
-  const treeBank = useTreeBank();
-  // The Tree Bank entry the shown bundle is saved as: null while its save
-  // runs or after it failed.
+  const treeBank = useTreeBank(screen);
+  const libraryProgress = useLibraryProgress(screen === 'treeBank', loading, Boolean(error));
   // The running parse's sentence and start, which the waiting tree grows from.
   const [waiting, setWaiting] = useState<{ sentence: string; startedAt: number } | null>(null);
-  const [savedAs, setSavedAs] = useState<{ bundle: ParseBundle; id: string | null } | null>(null);
+  const [unsaved, setUnsaved] = useState<{ bundle: ParseBundle; sentence: string }[]>([]);
+  const hasUnsaved = unsaved.length > 0;
+  useEffect(() => {
+    if (!hasUnsaved) return;
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [hasUnsaved]);
 
   const activeParse = analysisBundle?.analyses[activeParseIndex] ?? null;
   // Each analysis keeps the Replay step it was left on, so leaving for the
@@ -111,11 +118,23 @@ const PublicApp: React.FC = () => {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [toggleFullscreen]);
 
+  // Prepare and save a background result immediately. Only its first start
+  // waits for the reader, so later tab switches never reset a paused Replay.
+  useEffect(() => {
+    if (!waitingForReturn) return;
+    const startWhenVisible = () => {
+      if (document.visibilityState === 'visible') setWaitingForReturn(false);
+    };
+    document.addEventListener('visibilitychange', startWhenVisible);
+    startWhenVisible();
+    return () => document.removeEventListener('visibilitychange', startWhenVisible);
+  }, [waitingForReturn]);
+
   // The hint shows the first time a tree appears, then fades.
   const [hintState, setHintState] = useState<'pending' | 'showing' | 'done'>('pending');
   useEffect(() => {
-    if (hintState === 'pending' && showsTree && !loading) setHintState(offersKeyboardHint() ? 'showing' : 'done');
-  }, [hintState, showsTree, loading]);
+    if (hintState === 'pending' && showsTree && !loading && !waitingForReturn) setHintState(offersKeyboardHint() ? 'showing' : 'done');
+  }, [hintState, showsTree, loading, waitingForReturn]);
   useEffect(() => {
     if (hintState !== 'showing') return;
     const timer = window.setTimeout(() => setHintState('done'), KEYBOARD_HINT_MS);
@@ -125,20 +144,22 @@ const PublicApp: React.FC = () => {
   // The tree view is a separate chunk; fetch it once the first screen is up.
   useEffect(() => { preloadTreeVisualizer().catch(() => {}); }, []);
 
-  const showAnalysis = (bundle: ParseBundle, sentence: string, parseIndex: number, replayStep: number | null) => {
+  const selectAnalysis = (bundle: ParseBundle, sentence: string, parseIndex: number, replayStep: number | null) => {
     if (replayStep !== null) replayPositions.current.set(bundle.analyses[parseIndex], replayStep);
     setAnalysisBundle(bundle);
     setParsedSentence(sentence);
     setActiveParseIndex(parseIndex);
     setInitialReplayStep(replayStep);
-    setScreen('tree');
   };
 
-  const saveBundle = async (bundle: ParseBundle, sentence: string, kept: boolean) => {
-    setSavedAs({ bundle, id: null });
-    const saved = await treeBank.save({ sentence, framework: 'minimalism', activeParseIndex: 0, bundle, kept });
-    // A bundle opened meanwhile owns the star now.
-    setSavedAs(current => current?.bundle === bundle ? { bundle, id: saved?.id ?? null } : current);
+  const saveBundle = async (bundle: ParseBundle, sentence: string) => {
+    const saved = await treeBank.save({ sentence, framework: 'minimalism', activeParseIndex: 0, bundle });
+    // A later analysis can finish before storage recovers. Keep each failed
+    // result in this tab until that particular save succeeds.
+    setUnsaved(current => {
+      if (saved) return current.length ? current.filter(item => item.bundle !== bundle) : current;
+      return current.some(item => item.bundle === bundle) ? current : [...current, { bundle, sentence }];
+    });
   };
 
   // The model writes in the background and the browser checks back, so the
@@ -148,9 +169,13 @@ const PublicApp: React.FC = () => {
     setWaiting({ sentence: request.sentence, startedAt: resume?.startedAt ?? Date.now() });
     try {
       await generate(request, bundle => {
-        showAnalysis(bundle, request.sentence, 0, null);
-        void saveBundle(bundle, request.sentence, false);
-      }, (sentence, framework, modelId, settings) => parseSentenceInBackground(sentence, framework, modelId, settings, {
+        setWaitingForReturn(document.visibilityState === 'hidden');
+        selectAnalysis(bundle, request.sentence, 0, null);
+        // The reader may have opened a book and started writing while
+        // this request was in flight. Never unmount it on arrival.
+        setScreen(current => current === 'treeBank' ? current : 'tree');
+        void saveBundle(bundle, request.sentence);
+      }, (sentence, framework = request.framework, modelId, settings) => parseSentenceInBackground(sentence, framework, modelId, settings, {
         resume, onTicket: rememberPendingParse
       }));
     } finally {
@@ -176,25 +201,14 @@ const PublicApp: React.FC = () => {
   // eslint-disable-next-line react-hooks/exhaustive-deps -- a remembered parse resumes once, on the first render.
   }, []);
 
-  const savedEntry = savedAs?.bundle === analysisBundle && savedAs?.id
-    ? treeBank.entries.find(entry => entry.id === savedAs.id) : undefined;
-  const toggleKept = () => {
-    if (!analysisBundle || treeBank.saving) return;
-    if (savedEntry) { void treeBank.setKept(savedEntry.id, !savedEntry.kept); return; }
-    // Its save failed, or the entry was deleted: starring saves it again, kept.
-    void saveBundle(analysisBundle, parsedSentence, true);
-  };
-  // Version-1 entries predate the star; they open as they always have.
-  const keep = savedEntry?.legacy ? undefined : { kept: savedEntry?.kept ?? false, onToggle: toggleKept };
-
-  const openTreeBankEntry = async (summary: TreeBankEntrySummary) => {
+  const openTreeBankEntry: TreeBankViewProps['onOpen'] = async (summary, lookup) => {
     if (loading) return;
-    await treeBank.open(summary.id, ({ entry, bundle, replayStep }) => {
+    await treeBank.open(summary.id, ({ entry, bundle, view, replayStep }) => {
       setInput(entry.sentence);
       clearFailure();
-      setSavedAs({ bundle, id: entry.id });
-      showAnalysis(bundle, entry.sentence, entry.activeParseIndex, replayStep);
-    });
+      selectAnalysis(bundle, entry.sentence, entry.activeParseIndex, reopenedReplayStep(view, replayStep));
+      setScreen('tree');
+    }, lookup);
   };
 
   // The logo returns to the sentence box, leaving any failure screen behind.
@@ -213,6 +227,11 @@ const PublicApp: React.FC = () => {
     dismissFailure();
     goHome();
   };
+  const toggleTreeBank = () => {
+    setInitialReplayStep(resumeStep(activeParse));
+    setScreen(current => current === 'treeBank' ? (activeParse ? 'tree' : 'input') : 'treeBank');
+  };
+
   const openTreeBankAfterFailure = () => {
     dismissFailure();
     setScreen('treeBank');
@@ -220,20 +239,18 @@ const PublicApp: React.FC = () => {
 
   return (
     <div className={`app-shell flex flex-col overflow-hidden selection:bg-emerald-500 selection:text-white ${isFullscreen ? 'is-fullscreen' : ''}`}>
-      <ForestBackdrop paused={loading} />
-      <header className="bg-black/60 backdrop-blur-xl border-b border-white/10 z-40 px-4 py-3 md:px-8 md:py-4 shrink-0 shadow-2xl">
+      <ForestBackdrop paused={loading || screen === 'treeBank'} />
+      <header data-library={screen==='treeBank'||undefined} className="bg-black/60 backdrop-blur-xl border-b border-white/10 z-40 px-4 py-3 md:px-8 md:py-4 shrink-0 shadow-2xl">
         <div className="w-full flex items-center">
           <div className="flex items-center gap-2 md:gap-3 min-w-0">
-            <button type="button" onClick={goHome} title="Parse a new sentence" aria-label="Babel, parse a new sentence" className="text-left rounded-xl">
+            <button type="button" onClick={() => treeBank.leave(goHome)} title="Parse a new sentence" aria-label="Babel, parse a new sentence" className="text-left rounded-xl">
               <BabelTitle away={screen === 'treeBank'} />
             </button>
             <TreeBankBranch
               open={screen === 'treeBank'}
+              progress={libraryProgress}
               count={treeBank.entries.length}
-              onToggle={() => {
-                setInitialReplayStep(resumeStep(activeParse));
-                setScreen(current => current === 'treeBank' ? (activeParse ? 'tree' : 'input') : 'treeBank');
-              }}
+              onToggle={() => treeBank.leave(toggleTreeBank)}
             />
           </div>
         </div>
@@ -242,21 +259,31 @@ const PublicApp: React.FC = () => {
       {fullscreenError && (
         <p role="alert" className="shrink-0 border-b border-rose-500/30 bg-[#261114] px-4 py-3 text-rose-200 text-sm">{fullscreenError}</p>
       )}
-      {screen !== 'treeBank' && treeBank.error && (
-        <div role="alert" className="shrink-0 border-b border-rose-500/30 bg-[#261114] px-4 py-3 text-rose-200 text-sm">{treeBank.error}</div>
+      {screen !== 'treeBank' && (treeBank.error || hasUnsaved) && (
+        <div role="alert" className="flex items-center gap-4 shrink-0 border-b border-rose-500/30 bg-[#261114] px-4 py-2 text-rose-200 text-sm">
+          <span>{hasUnsaved
+            ? (unsaved.length === 1 ? 'One analysis is unsaved. Keep this tab open.' : `${unsaved.length} analyses are unsaved. Keep this tab open.`)
+            : treeBank.error}</span>
+          {hasUnsaved && <button type="button" disabled={treeBank.saving}
+            className="shrink-0 py-2 underline underline-offset-4 disabled:opacity-60"
+            onClick={() => unsaved.forEach(({bundle, sentence}) => void saveBundle(bundle, sentence))}>
+            {unsaved.length === 1 ? 'Retry save' : 'Retry saves'}
+          </button>}
+        </div>
       )}
 
-      <main data-babel-workspace="true" className="flex-1 relative flex flex-col overflow-hidden">
+      <main {...treeBank.workspace} data-babel-workspace="true" className="flex-1 relative flex flex-col overflow-hidden">
         {screen === 'treeBank' ? (
           <ViewErrorBoundary resetKey={viewResetKey} message="Your saved analyses are unchanged.">
             <TreeBankView
-              entries={treeBank.entries} loading={treeBank.loading} error={treeBank.error}
-              opening={treeBank.opening} onOpen={openTreeBankEntry} onDelete={treeBank.setPendingDelete}
+              exitGuard={treeBank.exitGuard} lookup={treeBank.lookup}
+              entries={treeBank.entries} galleries={treeBank.galleries} removed={treeBank.removed}
+              loading={treeBank.loading} error={treeBank.pendingDelete?null:treeBank.error}
+              opening={treeBank.opening} generating={loading} onOpen={openTreeBankEntry} onDelete={treeBank.setPendingDelete}
               emptyHint=""
               footer={(
                 <p className="text-center">
-                  <a href={PRIVACY_URL} target="_blank" rel="noreferrer"
-                    className="text-xs text-emerald-50/60 underline-offset-4 hover:text-emerald-50/80 hover:underline focus:outline-none focus-visible:text-emerald-50/80 focus-visible:underline">
+                  <a href={PRIVACY_URL} target="_blank" rel="noreferrer">
                     Privacy
                   </a>
                 </p>
@@ -280,10 +307,10 @@ const PublicApp: React.FC = () => {
                   <FailureScreen error={error} sentence={failedSentence}
                     onRetry={retryFailed} onEdit={editFailed} onOpenTreeBank={openTreeBankAfterFailure} />
                 )}
-                {!loading && showsTree && activeParse && activeDisplay ? (
+                {!loading && showsTree && activeParse && activeDisplay?.displayTree ? (
                   <TreeVisualizer
                     initialReplayStep={initialReplayStep ?? undefined}
-                    autoPlay={initialReplayStep === null}
+                    autoPlay={initialReplayStep === null && !waitingForReturn}
                     onReplayStepChange={rememberReplayPosition}
                     data={activeDisplay.displayTree}
                     animated
@@ -291,9 +318,8 @@ const PublicApp: React.FC = () => {
                     sentence={activeParse.sentenceCheck?.treeReading ?? parsedSentence}
                     inputTokens={activeDisplay.inputTokens}
                     sentenceCheck={activeParse.sentenceCheck}
-                    keep={keep}
                   />
-                ) : !loading && <EmptyWorkspace />}
+                ) : !loading && !showsFailure && <EmptyWorkspace />}
               </ViewErrorBoundary>
             </div>
 
@@ -319,7 +345,7 @@ const PublicApp: React.FC = () => {
         )}
 
         {treeBank.pendingDelete && (
-          <TreeBankDeleteDialog entry={treeBank.pendingDelete} onConfirm={treeBank.deletePending} onCancel={() => treeBank.setPendingDelete(null)} />
+          <TreeBankDeleteDialog entry={treeBank.pendingDelete} error={treeBank.deleteError} onConfirm={treeBank.deletePending} onCancel={() => treeBank.setPendingDelete(null)} />
         )}
       </main>
 

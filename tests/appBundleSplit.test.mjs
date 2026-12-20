@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import test from 'node:test';
@@ -11,10 +12,25 @@ import { build as viteBuild } from 'vite';
 const require = createRequire(import.meta.url);
 const root = fileURLToPath(new URL('..', import.meta.url));
 
-test('first load leaves Replay construction and the renderer to the lazily loaded tree view chunk', async () => {
-  // The production build itself, in memory, so the check sees Rollup's real chunks.
-  const result = await viteBuild({ root, configFile: `${root}vite.config.ts`, logLevel: 'silent', build: { write: false } });
-  const outputs = (Array.isArray(result) ? result : [result]).flatMap(build => build.output).filter(output => output.type === 'chunk');
+// Bundle checks inspect the same in-memory production output. A filtered
+// component test must not start a Vite build.
+async function buildProductionApp() {
+  const previous = process.env.NODE_ENV;
+  process.env.NODE_ENV = 'production';
+  try {
+    const result = await viteBuild({ root, logLevel: 'silent', build: { write: false } });
+    return (Array.isArray(result) ? result : [result]).flatMap(build => build.output);
+  } finally {
+    if (previous === undefined) delete process.env.NODE_ENV;
+    else process.env.NODE_ENV = previous;
+  }
+}
+
+let production;
+const productionOutputs = () => production ??= buildProductionApp();
+
+async function productionChunks() {
+  const outputs = (await productionOutputs()).filter(output => output.type === 'chunk');
   const byName = new Map(outputs.map(chunk => [chunk.fileName, chunk]));
   const firstLoad = new Set();
   const visit = chunk => {
@@ -23,6 +39,32 @@ test('first load leaves Replay construction and the renderer to the lazily loade
     for (const name of chunk.imports) visit(byName.get(name));
   };
   visit(outputs.find(chunk => chunk.isEntry));
+  return { outputs, firstLoad };
+}
+
+test('the lazy Library includes the first reflection without another request or a home screen download', async () => {
+  const { outputs, firstLoad } = await productionChunks();
+  const figure = await readFile(path.join(root, 'components/library/scene/visitor.glb.gz'));
+  const carriesFigure = chunk => chunk.code.includes(figure.toString('base64'));
+  assert(![...firstLoad].some(carriesFigure), 'the home screen would pay for the traveller');
+  assert(outputs.some(carriesFigure), 'the first reflection would need a separate download');
+});
+
+test('the catalogue carries separate prints for the spread and the fold without loading either on the home screen', async () => {
+  const { outputs, firstLoad } = await productionChunks();
+  const print = async file => {
+    const bytes = (await readFile(path.join(root, 'components/library', file))).toString('base64');
+    const illustrated = chunk => chunk.code.includes(bytes);
+    assert(![...firstLoad].some(illustrated), file + ' should travel only with the Library');
+    const chunk = outputs.find(illustrated);
+    assert(chunk, 'opening the catalogue would have to fetch ' + file);
+    return chunk.fileName;
+  };
+  assert.notEqual(await print('well.webp'), await print('well-folded.webp'), 'a phone would download both prints');
+});
+
+test('first load leaves Replay construction and the renderer to the lazily loaded tree view chunk', async () => {
+  const { outputs, firstLoad } = await productionChunks();
   const modules = [...firstLoad].flatMap(chunk => Object.entries(chunk.modules)
     .filter(([, module]) => module.renderedLength > 0).map(([id]) => path.relative(root, id)));
   assert(modules.includes('App.tsx'));

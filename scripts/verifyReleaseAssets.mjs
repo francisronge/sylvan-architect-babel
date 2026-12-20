@@ -5,6 +5,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { orchardResearchImages, orchardSourcePreviewPath } from '../docs/research/relation-orchard/source-research-images.ts';
 import { CODE_NOTICES_FILE, FONT_NOTICES_FILE } from './thirdPartyNoticesPlugin.mjs';
+import { libraryAssetFaults, libraryFiles } from './libraryAssets.mjs';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -118,6 +119,7 @@ for (const documentPath of documentsToScan) {
 // every bundled font file is named in the OFL notice, and the code notice
 // covers the packages every build bundles.
 const distRoot = path.join(repoRoot, 'dist');
+missing.push(...await libraryAssetFaults(repoRoot, distRoot));
 const readDist = async (relativePath) => {
   try {
     return await readFile(path.join(distRoot, relativePath), 'utf8');
@@ -127,10 +129,15 @@ const readDist = async (relativePath) => {
   }
 };
 const codeNotices = await readDist(CODE_NOTICES_FILE);
-for (const name of ['react', 'react-dom', 'scheduler', 'd3-selection', 'd3-ease', 'lucide-react']) {
+for (const name of ['react', 'react-dom', 'scheduler', 'd3-selection', 'd3-ease', 'lucide-react',
+  'three', 'fflate', 'gifenc', 'mediabunny']) {
   if (codeNotices !== null && !new RegExp(`^${name}@`, 'm').test(codeNotices)) {
     missing.push(`dist/${CODE_NOTICES_FILE} -> ${name} (bundled package without a notice)`);
   }
+}
+const mediaVersion = codeNotices?.match(/^mediabunny@(\S+) /m)?.[1];
+if (mediaVersion && !codeNotices.includes(`https://registry.npmjs.org/mediabunny/-/mediabunny-${mediaVersion}.tgz`)) {
+  missing.push(`dist/${CODE_NOTICES_FILE} (missing Mediabunny source link for ${mediaVersion})`);
 }
 // Rollback and bug reports identify a deployment by its build stamp.
 const builtPage = await readDist('index.html');
@@ -154,5 +161,5 @@ if (missing.length > 0) {
   for (const failure of missing) console.error(`- ${failure}`);
   process.exitCode = 1;
 } else {
-  console.log(`Release assets verified: ${requiredPaths.length} required files, ${sourcePreviewPaths.size} source previews, ${documentsToScan.length} linked documents, and app build notices for ${distFontCount} font files.`);
+  console.log(`Release assets verified: ${requiredPaths.length} required files, ${libraryFiles.length} Library assets, ${sourcePreviewPaths.size} source previews, ${documentsToScan.length} linked documents, and app build notices for ${distFontCount} font files.`);
 }

@@ -22,6 +22,10 @@ const relativeInput = (root, file) => {
   return relative;
 };
 
+// esbuild records browser-disabled package modules as virtual inputs.
+// Like other dependencies they belong in the graph and are pinned by the lock.
+const isDependency = file => file.startsWith('node_modules/') || file.startsWith('(disabled):node_modules/');
+
 export async function resolveStyleContent(root, patterns) {
   const normalized = patterns.filter(item => typeof item === 'string').map(item => {
     const excluded = item.startsWith('!');
@@ -41,7 +45,7 @@ export async function createRuntimeProvenance({ root, inputFiles, bundleInputFil
   // can also be a real import, so neither set may be derived by subtraction.
   const bundleInputs = [...new Set(bundleInputFiles.filter(file => file !== '<stdin>')
     .map(file => relativeInput(root, file)))].sort();
-  const files = new Set([...inputFiles, ...bundleInputs].filter(file => file !== '<stdin>' && !file.startsWith('node_modules/'))
+  const files = new Set([...inputFiles, ...bundleInputs].filter(file => file !== '<stdin>' && !isDependency(file))
     .map(file => relativeInput(root, file)));
   files.add('package-lock.json');
   for (const file of styleContent.files) files.add(file);
@@ -75,7 +79,7 @@ export async function verifyRuntimeFreshness(metadata, { root, entrySource } = {
   const mismatches = [];
   const bundleInputs = [...new Set(metadata.bundleInputs.map(file => relativeInput(root, file)))].sort();
   if (JSON.stringify(bundleInputs) !== JSON.stringify(metadata.bundleInputs)
-    || bundleInputs.some(file => !file.startsWith('node_modules/') && !metadata.sources.some(source => source.path === file))) {
+    || bundleInputs.some(file => !isDependency(file) && !metadata.sources.some(source => source.path === file))) {
     mismatches.push('Bundle input manifest');
   }
   const sources = await Promise.all(metadata.sources.map(async item => {

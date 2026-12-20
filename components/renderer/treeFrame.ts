@@ -81,6 +81,7 @@ type FrameRelations = Pick<Parameters<typeof paintRelationScene>[0],
   | 'playedRelationIndices'
   | 'activeRelationMoment'
   | 'acceptedCompositionIsTreeFirst'
+  | 'measurePlaqueText'
   | 'stepLabelRuns'
 >;
 interface FrameCamera extends Pick<CameraSession,
@@ -94,6 +95,7 @@ interface FrameCamera extends Pick<CameraSession,
   zoomBehavior: CameraSession['zoom'];
 }
 interface FrameLifecycle extends Pick<CameraSession, 'svgRef' | 'reportViewError'> {
+  printTarget?: 'paper' | 'export';
   containerRef: { current: HTMLDivElement | null };
   openingSelectionRef: { current: { steps: PlaybackStep[]; startedAt: number } | null };
   collectionRevealRef: { current: { steps: PlaybackStep[]; stepIndex: number; startedAt: number } | null };
@@ -148,6 +150,7 @@ export function drawTreeFrame({ layout, replay, relations, camera, lifecycle }: 
     playedRelationIndices,
     activeRelationMoment,
     acceptedCompositionIsTreeFirst,
+    measurePlaqueText,
     stepLabelRuns
   } = relations;
   const { zoomBehavior, cameraAnimationRef, manualCameraRef, data, derivationStagesSignature, autoCameraRef, fitRevision } = camera;
@@ -272,223 +275,252 @@ export function drawTreeFrame({ layout, replay, relations, camera, lifecycle }: 
     hasDerivationFrames,
     outOfOrderNodeIds
   });
-  /*
-   * Production visual-relations overlay.
-   * Semantics were compiled in replay/relations; here the laid-out
-   * node positions bind the current frame's plan to primitives and draw
-   * them in the shared zoom group. Authored trajectories are drawn from the
-   * compiled plan; the Lab-only movement overlay stays disabled here.
-   * Ghost-sets only restyle material the model explicitly authored silent. Marker sizes
-   * stay screen-stable via per-marker counter-scaling; line strokes use
-   * non-scaling strokes.
-   */
-  // Complete frame-stable overlay bounds, fed into viewport fitting so no
-  // generated geometry on any side of the tree is clipped.
-  const {
-    overlayFitBounds,
-    fitFallbackOverlays,
-    finishFallbackPlacement,
-    deferredAcceptedRelationDraws,
-    identityForestLightFamilies
-  } = paintRelationScene({
-    relationRenderPlan,
-    usesDerivationFrames,
-    activeDerivationFrameIndex,
-    visibleNodes,
-    treeData,
-    g,
-    measureGraphicsElementsInTreeSpace,
-    getReplayRenderedTerminalText,
-    getReplayRenderedCategoryLines,
-    measureCategoryText,
-    replayPlaqueLayout,
-    replayVisibleNodeIdSet,
-    playedRelationIndices,
-    playbackSteps,
-    activeStepIndex,
-    activeRelationMoment,
-    svgRef,
-    svg,
-    animated,
-    acceptedCompositionIsTreeFirst,
-    containerWidth,
-    deferredTreeMatrix: settledTreeMatrix,
-    uiBounds,
-    containerRef,
-    TARGET_EMERALD,
-    treeDirection,
-    stageRelations: activeDerivationFrame?.relations,
-    stepLabelRuns
-  });
-  // Initial viewport fit:
-  // Derivation replay should keep one camera per Derivation frame, not refit to each
-  // microstep's partial tree. That prevents fake left/right "movement" for
-  // newly revealed branches like Teresa -> D -> DP before the real merge step.
-  fitTreeCamera({
-    session: {
-      containerWidth,
-      containerHeight,
-      cameraRuntime,
-      svg,
-      zoom,
-      autoCameraRef,
-      animated,
-      data,
-      derivationStagesSignature,
-      fitRevision,
-      cameraAnimationRef,
-      activeStepIndex,
-      svgRef,
-      reportViewError,
-      manualCameraRef
-    }, layout: {
-      relationRenderPlan,
-      activeDerivationFrameIndex,
-      uiBounds,
-      stageCameraBounds,
-      stagePlaqueContainmentBounds,
-      completedReplayStep,
-      g,
-      fitFallbackOverlays,
-      derivationFrameFitNodes,
-      overlayFitBounds,
-      visibleNodes,
-      closesOnEntry: animated && usesDerivationFrames && closesOnEntry(replayCoordinates?.get(activeDerivationFrameIndex)),
-      heldOnEntry: animated && usesDerivationFrames ? entryCarry(replayCoordinates?.get(activeDerivationFrameIndex)).held : undefined
-    }
-  });
-  /*
-   * Accepted relation plates measure rendered labels after zoom-to-fit.
-   * Rebind glyph-sensitive endpoints at that point so font rasterization
-   * and viewport scale cannot introduce card-dependent drift while the
-   * semantic plan remains coordinate-free.
-   */
-  refineRelationGeometry({
-    treeData,
-    measureGraphicsElementsInTreeSpace,
-    g,
-    relationRenderPlan,
-    activeDerivationFrameIndex,
-    replayPlaqueLayout,
-    visibleNodes,
-    measureCategoryText,
-    deferredAcceptedRelationDraws,
-    playedRelationIndices,
-    svg,
-    updateScreenStableText: scale => updateScreenStableText(g, scale),
-    deferredTreeMatrix: settledTreeMatrix,
-    treeDirection
-  });
-  const identityLighting = createIdentityForestLight({
-    container: containerRef.current, svg: svgRef.current, identityForestLightFamilies, reportViewError
-  });
-  cameraEffects.refreshIdentityForestLight = identityLighting.refresh;
 
-  // Install immediately so a hover-triggered redraw never leaves the pointer
-  // over a thin, temporarily unhittable path. Deferred relation geometry gets
-  // the same treatment as soon as it is mounted on the following frame.
-  installRelationHitTargets(g);
-  let openingAnimation: Animation | undefined;
-  if (animated && usesDerivationFrames && activeStepIndex === 0
-    && playbackSteps[0]?.operation === 'LexicalSelect') {
-    if (openingSelectionRef.current?.steps !== playbackSteps) {
-      openingSelectionRef.current = { steps: playbackSteps, startedAt: performance.now() };
-    }
-    // Font and viewport redraws continue the same reveal instead of
-    // restarting it. Only opacity changes; fitting keeps its normal bounds.
-    const elapsed = performance.now() - openingSelectionRef.current.startedAt;
-    if (elapsed < 260 && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      openingAnimation = g.node()?.animate([{ opacity: 0 }, { opacity: 1 }], {
-        duration: 260, delay: -elapsed, easing: 'ease'
-      });
-    }
-  } else {
-    openingSelectionRef.current = null;
+  // Only the hidden book press can yield between drawing the branches,
+  // drawing the relations and fitting their endpoints. Replay presents
+  // them together. The press waits for rendered-step below.
+  if (lifecycle.printTarget !== 'paper' || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    return finishFrame(paintOverlays());
   }
-  const deferredRelationFrame = window.requestAnimationFrame(guardViewCallback(() => {
-    deferredAcceptedRelationDraws.forEach((draw) => draw());
-    // Relation lines pass under visible tree text through a mask of each
-    // visible label's own letters, placed exactly on the label.
-    const maskUnderVisibleLabels = (
-      paths: d3.Selection<SVGPathElement, unknown, SVGGElement, unknown>,
-      maskId: string,
-      { outline }: { outline: boolean }
-    ) => {
-      if (paths.empty()) return;
-      const bounds = measureGraphicsElementsInTreeSpace(paths.nodes());
-      if (!bounds) return;
-      let mask = g.select<SVGMaskElement>(`#${maskId}`);
-      if (mask.empty()) mask = g.append('defs').append('mask').attr('id', maskId).attr('maskUnits', 'userSpaceOnUse');
-      const area = { x: bounds.x - 40, y: bounds.y - 40, width: bounds.width + 80, height: bounds.height + 80 };
-      mask.attr('x', area.x).attr('y', area.y).attr('width', area.width).attr('height', area.height);
-      mask.selectChildren().remove();
-      mask.append('rect').attr('fill', 'white')
-        .attr('x', area.x).attr('y', area.y).attr('width', area.width).attr('height', area.height);
-      g.selectAll<SVGTextElement, HierNode>('.node-group .category-label, .node-group .terminal-label')
-        .filter(d => getRevealStepForNodeId(getNodeId(d)) <= effectiveRevealThreshold)
-        .each(function () {
-          const holder = this.closest('.node-group');
-          const glyphs = this.cloneNode(true) as SVGTextElement;
-          // A mask copy is not a label: label queries must never find it, and
-          // no class may repaint a piece of it (an index tspan keeps its
-          // relation colour otherwise and lets the curve show through). Each
-          // piece keeps the font it is painted with and is masked in black.
-          const painted = [this, ...this.querySelectorAll('*')] as SVGElement[];
-          [glyphs, ...glyphs.querySelectorAll('*')].forEach((piece, index) => {
-            const source = painted[index], font = source && getComputedStyle(source);
-            const element = piece as SVGElement;
-            if (font) ['font-family', 'font-size', 'font-style', 'font-weight', 'letter-spacing', 'baseline-shift']
-              .forEach(property => element.style.setProperty(property, font.getPropertyValue(property)));
-            element.removeAttribute('id');
-            element.removeAttribute('class');
-            [...element.attributes].filter(attribute => attribute.name.startsWith('data-'))
-              .forEach(attribute => element.removeAttribute(attribute.name));
-            element.style.setProperty('fill', 'black', 'important');
-            element.style.setProperty('stroke', outline ? 'black' : 'none', 'important');
-            element.style.setProperty('opacity', '1', 'important');
-          });
-          const group = mask.append('g').attr('transform', holder?.getAttribute('transform') ?? null);
-          group.node()!.appendChild(glyphs);
-        });
-      paths.attr('mask', `url(#${maskId})`);
-    };
-    // Neutral connectors are hidden where the letters and their dark outline
-    // are painted. Movement curves are hidden only under the letters, so a
-    // curve crossing a word stays continuous over its outline and the word
-    // keeps its own pixels.
-    cameraEffects.refreshTrajectoryClearance = () => {
-      maskUnderVisibleLabels(g.selectAll<SVGPathElement, unknown>('.vr-fallback-connector path'),
-        `${trajectoryLabelMaskId}-connectors`, { outline: true });
-      maskUnderVisibleLabels(g.selectAll<SVGPathElement, unknown>('.babel-trajectory-path, .babel-trajectory-path-shadow'),
-        trajectoryLabelMaskId, { outline: false });
-    };
-    cameraEffects.refreshTrajectoryClearance();
-    finishFallbackPlacement?.();
-    installRelationHitTargets(g);
-    // Font, viewport and layout redraws remount marks without changing the
-    // active relation. Apply the same current emphasis to the new elements.
-    applyRelationEmphasisRef.current?.();
-    identityLighting.start();
-    if (animated && activeRelationMoment) {
-      if (collectionRevealRef.current?.steps !== playbackSteps
-        || collectionRevealRef.current.stepIndex !== activeStepIndex) {
-        collectionRevealRef.current = { steps: playbackSteps, stepIndex: activeStepIndex, startedAt: performance.now() };
-      }
-      cameraEffects.finishCollectionReveal = revealPlaqueCollections(svgRef.current!, activeRelationMoment, {
-        elapsed: performance.now() - collectionRevealRef.current.startedAt,
-        reducedMotion: window.matchMedia('(prefers-reduced-motion: reduce)').matches,
-        idPrefix: `${trajectoryLabelMaskId}-collection`
-      });
-    } else collectionRevealRef.current = null;
-    svg.attr('data-babel-rendered-step', activeStepIndex);
-  }, reportViewError));
+  let release: (() => void) | undefined;
+  function nextFrame(draw: () => void) {
+    frame = window.requestAnimationFrame(guardViewCallback(draw, reportViewError));
+  }
+  function printRelations() {
+    const overlays = paintOverlays();
+    nextFrame(() => { release = finishFrame(overlays); });
+  }
+  // The first callback can still fall before this paint when React
+  // commits between two frames. Let the scene present once in between.
+  let frame = window.requestAnimationFrame(() => nextFrame(printRelations));
   return () => {
-    cameraRuntime.cancel?.();
-    openingAnimation?.cancel();
-    cameraEffects.finishCollectionReveal?.();
-    window.cancelAnimationFrame(deferredRelationFrame);
-    cameraEffects.refreshIdentityForestLight = undefined;
-    identityLighting.dispose();
+    window.cancelAnimationFrame(frame);
+    release?.();
   };
 
+  function paintOverlays() {
+    /*
+     * Production visual-relations overlay.
+     * Semantics were compiled in replay/relations; here the laid-out
+     * node positions bind the current frame's plan to primitives and draw
+     * them in the shared zoom group. Authored trajectories are drawn from the
+     * compiled plan; the Lab-only movement overlay stays disabled here.
+     * Ghost-sets only restyle material the model explicitly authored silent. Marker sizes
+     * stay screen-stable via per-marker counter-scaling; line strokes use
+     * non-scaling strokes.
+     */
+    // Complete frame-stable overlay bounds, fed into viewport fitting so no
+    // generated geometry on any side of the tree is clipped.
+    return paintRelationScene({
+      relationRenderPlan,
+      usesDerivationFrames,
+      activeDerivationFrameIndex,
+      visibleNodes,
+      treeData,
+      g,
+      measureGraphicsElementsInTreeSpace,
+      getReplayRenderedTerminalText,
+      getReplayRenderedCategoryLines,
+      measureCategoryText,
+      replayPlaqueLayout,
+      replayVisibleNodeIdSet,
+      playedRelationIndices,
+      playbackSteps,
+      activeStepIndex,
+      activeRelationMoment,
+      svgRef,
+      svg,
+      animated,
+      acceptedCompositionIsTreeFirst,
+      containerWidth,
+      deferredTreeMatrix: settledTreeMatrix,
+      uiBounds,
+      containerRef,
+      TARGET_EMERALD,
+      treeDirection,
+      stageRelations: activeDerivationFrame?.relations,
+      measurePlaqueText,
+      stepLabelRuns
+    });
+  }
+
+  function finishFrame(overlays: ReturnType<typeof paintRelationScene>) {
+    const {
+      overlayFitBounds,
+      fitFallbackOverlays,
+      finishFallbackPlacement,
+      deferredAcceptedRelationDraws,
+      identityForestLightFamilies
+    } = overlays;
+    // Initial viewport fit:
+    // Derivation replay should keep one camera per Derivation frame, not refit to each
+    // microstep's partial tree. That prevents fake left/right "movement" for
+    // newly revealed branches like Teresa -> D -> DP before the real merge step.
+    fitTreeCamera({
+      session: {
+        containerWidth,
+        containerHeight,
+        cameraRuntime,
+        svg,
+        zoom,
+        autoCameraRef,
+        animated,
+        data,
+        derivationStagesSignature,
+        fitRevision,
+        cameraAnimationRef,
+        activeStepIndex,
+        svgRef,
+        reportViewError,
+        manualCameraRef
+      }, layout: {
+        relationRenderPlan,
+        activeDerivationFrameIndex,
+        uiBounds,
+        stageCameraBounds,
+        stagePlaqueContainmentBounds,
+        completedReplayStep,
+        g,
+        fitFallbackOverlays,
+        derivationFrameFitNodes,
+        overlayFitBounds,
+        visibleNodes,
+        closesOnEntry: animated && usesDerivationFrames && closesOnEntry(replayCoordinates?.get(activeDerivationFrameIndex)),
+        heldOnEntry: animated && usesDerivationFrames ? entryCarry(replayCoordinates?.get(activeDerivationFrameIndex)).held : undefined
+      }
+    });
+    /*
+     * Accepted relation plates measure rendered labels after zoom-to-fit.
+     * Rebind glyph-sensitive endpoints at that point so font rasterization
+     * and viewport scale cannot introduce card-dependent drift while the
+     * semantic plan remains coordinate-free.
+     */
+    refineRelationGeometry({
+      treeData,
+      measureGraphicsElementsInTreeSpace,
+      g,
+      relationRenderPlan,
+      activeDerivationFrameIndex,
+      replayPlaqueLayout,
+      visibleNodes,
+      measureCategoryText,
+      deferredAcceptedRelationDraws,
+      playedRelationIndices,
+      svg,
+      updateScreenStableText: scale => updateScreenStableText(g, scale),
+      deferredTreeMatrix: settledTreeMatrix,
+      treeDirection
+    });
+    const identityLighting = createIdentityForestLight({
+      container: containerRef.current, svg: svgRef.current, identityForestLightFamilies, reportViewError
+    });
+    cameraEffects.refreshIdentityForestLight = identityLighting.refresh;
+
+    // Install immediately so a hover-triggered redraw never leaves the pointer
+    // over a thin, temporarily unhittable path. Deferred relation geometry gets
+    // the same treatment as soon as it is mounted on the following frame.
+    if (!lifecycle.printTarget) installRelationHitTargets(g);
+    let openingAnimation: Animation | undefined;
+    if (animated && usesDerivationFrames && activeStepIndex === 0
+      && playbackSteps[0]?.operation === 'LexicalSelect') {
+      if (openingSelectionRef.current?.steps !== playbackSteps) {
+        openingSelectionRef.current = { steps: playbackSteps, startedAt: performance.now() };
+      }
+      // Font and viewport redraws continue the same reveal instead of
+      // restarting it. Only opacity changes; fitting keeps its normal bounds.
+      const elapsed = performance.now() - openingSelectionRef.current.startedAt;
+      if (elapsed < 260 && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        openingAnimation = g.node()?.animate([{ opacity: 0 }, { opacity: 1 }], {
+          duration: 260, delay: -elapsed, easing: 'ease'
+        });
+      }
+    } else {
+      openingSelectionRef.current = null;
+    }
+    const deferredRelationFrame = window.requestAnimationFrame(guardViewCallback(() => {
+      deferredAcceptedRelationDraws.forEach((draw) => draw());
+      // Relation lines pass under visible tree text through a mask of each
+      // visible label's own letters, placed exactly on the label.
+      const maskUnderVisibleLabels = (
+        paths: d3.Selection<SVGPathElement, unknown, SVGGElement, unknown>,
+        maskId: string,
+        { outline }: { outline: boolean }
+      ) => {
+        if (paths.empty()) return;
+        const bounds = measureGraphicsElementsInTreeSpace(paths.nodes());
+        if (!bounds) return;
+        let mask = g.select<SVGMaskElement>(`#${maskId}`);
+        if (mask.empty()) mask = g.append('defs').append('mask').attr('id', maskId).attr('maskUnits', 'userSpaceOnUse');
+        const area = { x: bounds.x - 40, y: bounds.y - 40, width: bounds.width + 80, height: bounds.height + 80 };
+        mask.attr('x', area.x).attr('y', area.y).attr('width', area.width).attr('height', area.height);
+        mask.selectChildren().remove();
+        mask.append('rect').attr('fill', 'white')
+          .attr('x', area.x).attr('y', area.y).attr('width', area.width).attr('height', area.height);
+        g.selectAll<SVGTextElement, HierNode>('.node-group .category-label, .node-group .terminal-label')
+          .filter(d => getRevealStepForNodeId(getNodeId(d)) <= effectiveRevealThreshold)
+          .each(function () {
+            const holder = this.closest('.node-group');
+            const glyphs = this.cloneNode(true) as SVGTextElement;
+            // A mask copy is not a label: label queries must never find it, and
+            // no class may repaint a piece of it (an index tspan keeps its
+            // relation colour otherwise and lets the curve show through). Each
+            // piece keeps the font it is painted with and is masked in black.
+            const painted = [this, ...this.querySelectorAll('*')] as SVGElement[];
+            [glyphs, ...glyphs.querySelectorAll('*')].forEach((piece, index) => {
+              const source = painted[index], font = source && getComputedStyle(source);
+              const element = piece as SVGElement;
+              if (font) ['font-family', 'font-size', 'font-style', 'font-weight', 'letter-spacing', 'baseline-shift']
+                .forEach(property => element.style.setProperty(property, font.getPropertyValue(property)));
+              element.removeAttribute('id');
+              element.removeAttribute('class');
+              [...element.attributes].filter(attribute => attribute.name.startsWith('data-'))
+                .forEach(attribute => element.removeAttribute(attribute.name));
+              element.style.setProperty('fill', 'black', 'important');
+              element.style.setProperty('stroke', outline ? 'black' : 'none', 'important');
+              element.style.setProperty('opacity', '1', 'important');
+            });
+            const group = mask.append('g').attr('transform', holder?.getAttribute('transform') ?? null);
+            group.node()!.appendChild(glyphs);
+          });
+        paths.attr('mask', `url(#${maskId})`);
+      };
+      // Neutral connectors are hidden where the letters and their dark outline
+      // are painted. Movement curves are hidden only under the letters, so a
+      // curve crossing a word stays continuous over its outline and the word
+      // keeps its own pixels.
+      cameraEffects.refreshTrajectoryClearance = () => {
+        maskUnderVisibleLabels(g.selectAll<SVGPathElement, unknown>('.vr-fallback-connector path'),
+          `${trajectoryLabelMaskId}-connectors`, { outline: true });
+        maskUnderVisibleLabels(g.selectAll<SVGPathElement, unknown>('.babel-trajectory-path, .babel-trajectory-path-shadow'),
+          trajectoryLabelMaskId, { outline: false });
+      };
+      cameraEffects.refreshTrajectoryClearance();
+      finishFallbackPlacement?.();
+      if (!lifecycle.printTarget) installRelationHitTargets(g);
+      // Font, viewport and layout redraws remount marks without changing the
+      // active relation. Apply the same current emphasis to the new elements.
+      applyRelationEmphasisRef.current?.();
+      if (!lifecycle.printTarget) identityLighting.start();
+      if (animated && activeRelationMoment) {
+        if (collectionRevealRef.current?.steps !== playbackSteps
+          || collectionRevealRef.current.stepIndex !== activeStepIndex) {
+          collectionRevealRef.current = { steps: playbackSteps, stepIndex: activeStepIndex, startedAt: performance.now() };
+        }
+        cameraEffects.finishCollectionReveal = revealPlaqueCollections(svgRef.current!, activeRelationMoment, {
+          elapsed: performance.now() - collectionRevealRef.current.startedAt,
+          reducedMotion: window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+          idPrefix: `${trajectoryLabelMaskId}-collection`
+        });
+      } else collectionRevealRef.current = null;
+      svg.attr('data-babel-rendered-step', activeStepIndex);
+    }, reportViewError));
+    return () => {
+      cameraRuntime.cancel?.();
+      openingAnimation?.cancel();
+      cameraEffects.finishCollectionReveal?.();
+      window.cancelAnimationFrame(deferredRelationFrame);
+      cameraEffects.refreshIdentityForestLight = undefined;
+      identityLighting.dispose();
+    };
+  }
 }

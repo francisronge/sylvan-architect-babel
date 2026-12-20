@@ -1,24 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createRequire } from 'node:module';
-import { pathToFileURL } from 'node:url';
-import { build } from 'esbuild';
+import { loadTsx } from './helpers/loadTsx.mjs';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 
-const require = createRequire(import.meta.url);
-const compiled = await build({
-  entryPoints: [new URL('../App.tsx', import.meta.url).pathname],
-  bundle: true, write: false, platform: 'node', format: 'esm', jsx: 'automatic', loader: { '.css': 'empty' },
-  plugins: [{ name: 'local-test-dependencies', setup(builder) {
-    builder.onResolve({ filter: /^[^./]/ }, ({ path: specifier }) => ({
-      path: pathToFileURL(require.resolve(specifier)).href, external: true
-    }));
-  } }]
-});
-const { default: App } = await import(
-  `data:text/javascript;base64,${Buffer.from(compiled.outputFiles[0].text).toString('base64')}`
-);
+const { default: App } = await loadTsx('App.tsx');
 // App reads only the query string while it renders.
 const render = search => {
   globalThis.window = { location: { search } };

@@ -87,6 +87,7 @@ const digest = async (value: unknown): Promise<string> => {
   const hash = await globalThis.crypto.subtle.digest('SHA-256', bytes);
   return Array.from(new Uint8Array(hash), byte => byte.toString(16).padStart(2, '0')).join('');
 };
+export { digest as treeBankDigest };
 const withoutHash = (value: any) => { const { sha256, ...body } = value; return body; };
 const checkHash = async (value: any) => { requireSha256(value.sha256, 'sha256'); if (await digest(withoutHash(value)) !== value.sha256) fail('Tree Bank integrity mismatch.'); };
 const date = (value: unknown, label: string) => { requireNonemptyString(value, label); if (!Number.isFinite(Date.parse(value as string))) fail(`${label} must be a date.`); };

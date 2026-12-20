@@ -215,15 +215,68 @@ These outputs are intended for both human reading and downstream inspection work
 
 ### 9) Tree Bank
 
-`Tree Bank` is Babel's local save-and-reopen workspace.
+Babel automatically saves completed public analyses in this browser. If a
+save fails, keep the tab open and choose **Retry save**. This uses the
+analysis already in the tab without requesting another one. In the internal
+app, choose **Save to Tree Bank** to keep the current analysis and Replay
+step. Older Canopy and Notes saves open paused on the finished tree.
 
-It includes:
+- Open **Tree Bank** and choose the crimson **Catalogue**. Press `/` to
+  search, even while the library loads. Search covers titles, sentences,
+  notes, node labels and relations. Try `vP "head movement"` to find books
+  matching both terms. Capitals distinguish node labels such as `vP` and
+  `VP`. Lowercase searches are broader.
+- Use the up and down arrows in the search field to choose a tree. Enter
+  or a tap on a search result opens the book immediately. When browsing
+  the Catalogue, tap a title to walk to its shelf. Tap again during the
+  walk to open the book straight away. Page Up and Page Down turn the
+  leaves. In longer lists, drag the page marker to jump by date.
+- **Galleries** lets you organise books. Each gallery keeps its Roman numeral
+  in this browser, even when you rename it. The list stays alphabetical.
+  Choose the open book at the centre of the plan for **All trees**.
+  A restored gallery takes the next available number on the receiving
+  browser’s plan.
+- Your trees have green bindings. Hold a green spine to see its title,
+  or tap to take it from the shelf. Most other books contain 410 pages
+  of jumbled letters, as in Borges’s story. Tap the type to look closer.
+- **Explore** opens an illustrated guide. Choose a name or map letter
+  to go there. The arrow beside each name opens a short note. The arrow
+  beside **Next gallery** reveals the gallery’s name.
+- On a phone, tap the space around a tree to see the whole drawing,
+  or tap a word or plaque to read it up close. Pinch or use the mouse
+  wheel over the tree to zoom. Drag to pan, or use `+`, `-` and the
+  arrow keys. Press Escape or tap the enlarged page to lower the book.
+  The book credits the model and date when available. Choose
+  **Replay** to watch the derivation and **Tree Bank** to resume reading.
+  **Catalogue** returns you to your place in the list.
+- The Catalogue and your books also work without 3D graphics. If you enter
+  while Babel is analysing a sentence, your book stays open when the result
+  arrives. Choose **Replay ready** to return to the new analysis.
+- Edit a book’s title or note directly on the page. The pen follows your
+  writing here and in Catalogue search. Turn on Reduce Motion on your
+  device to write without the pen. If another tab erases the book while
+  you’re writing, **Download text** keeps your draft.
+- **Copy** takes you to the copying closet. Choose **Keep the copy** for
+  a separate book with the same analysis and a blank note, or **Put it
+  back** to leave without making a copy.
+- **Delete** moves a book to **Recently deleted**. Undo the move or take
+  the spiral stair down to restore it later. **Erase** there asks you to
+  confirm with **Erase permanently**.
+- **Export** starts at the finished tree. Pick a step for a 4K PNG or an SVG
+  with embedded fonts. Save the full Replay as a GIF, MP4 or ZIP of numbered
+  PNGs. MP4 requires an available browser video encoder. Credit is optional.
+- **Share** offers one analysis as a link or a shared Babel file. The reader
+  can play Replay and choose whether to save a copy. Send the file if a
+  messaging app truncates the link. Private notes, titles, galleries and
+  alternative analyses stay out of both.
 
-- Save current parse state from the header (`Save to Tree Bank`)
-- Reopen saved analyses with their active framework, parse selection and Replay frame; saves made in the retired Canopy or Notes views open paused on the finished tree
-- Store rendered tree snapshot previews for quick browsing
-- Delete saved entries directly from the Tree Bank panel
-- Keep data local to the current browser/device
+To move devices or protect your work, open **Backups** and choose **Save
+Tree Bank**. Keep the private `.babel` file and choose **Import a Babel
+file** in the other browser. A full backup includes notes and recently deleted books. You can
+also back up a gallery, a selection or one book. Import checks file integrity
+before writing and leaves existing books in place. Browser storage can be
+cleared, even after a request for persistent storage. Keep a separate copy
+of important work. See [Privacy](PRIVACY.md).
 
 ## Practical research workflow
 
