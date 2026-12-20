@@ -30,7 +30,7 @@ export interface Focus {
   mode: Mode;
   volume?: VolumeRef;
   printing?: string;
-  copying?:string;
+  copying?:{book:Plates['book'];reprint:(page?:HTMLCanvasElement)=>void};
   above?:boolean;
 }
 export interface Visitors {
@@ -315,7 +315,12 @@ export async function enterLibrary(canvas: HTMLCanvasElement, events: Visitors, 
     start=-1;
     if(scribe&&active?.ref.kind==='book'){
       inView=undefined;
-      events.state({mode:'copy',copying:active.ref.id});
+      const desk=scribe;
+      events.state({mode:'copy',copying:{book:desk.book,reprint(page){
+        if(scribe!==desk||running)return;
+        desk.reprint(page);
+        wake();
+      }}});
       return;
     }
     inView=active?.ref;
@@ -533,8 +538,9 @@ export async function enterLibrary(canvas: HTMLCanvasElement, events: Visitors, 
       }
     }};
   }
-  function makeCopy(plates:Plates,id:string,fetch?:Shelving){
+  function makeCopy(plates:Plates,fetch?:Shelving){
     if(running||scribe||!active)return false;
+    const {id}=plates.book;
     let ref:Bound;
     const shots:Shot[]=[];
     if(fetch){

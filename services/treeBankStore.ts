@@ -360,7 +360,9 @@ export function createTreeBankStore(
     entries.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
     return { entries, issues };
   };
-  const save = async (input: TreeBankSaveInput, source?: TreeBankEntrySummary) => {
+  const save = async (input: TreeBankSaveInput, source?: {
+    entry: TreeBankEntrySummary; bundle: ParseBundle; analysisIndex?: number;
+  }) => {
     const prepared = await prepareTreeBankSave(input);
     await transaction<void>(
       ["records", "savedWorks", "previews", STORE, ...(source ? [BOOKS] : [])],
@@ -389,19 +391,23 @@ export function createTreeBankStore(
           // Read the location under the same lock as the new binding. If
           // the reader put the original away elsewhere, follow it there.
           const books = tx.objectStore(BOOKS);
-          const original = tx.objectStore(source.legacy ? STORE : "savedWorks").get(source.id);
-          const note = books.get(source.id);
+          const { entry, analysisIndex } = source;
+          const original = tx.objectStore(entry.legacy ? STORE : "savedWorks").get(entry.id);
+          const note = books.get(entry.id);
           note.onsuccess = () => {
             try {
-              const details = checkDetails(note.result ?? blankDetails(source.id));
+              const details = checkDetails(note.result ?? blankDetails(entry.id));
               const work = original.result;
               if (!work || details.removedAt)
                 throw new Error("The original is no longer in the library.");
-              if (source.legacy ? canonicalJson(work.bundle) !== canonicalJson(input.bundle)
-                : work.contextId !== prepared.work.contextId ||
-                  canonicalJson(work.analysisIds) !== canonicalJson(prepared.work.analysisIds))
+              // Compare the book the reader chose from, even when the new
+              // binding contains only one of its analyses.
+              if (entry.legacy ? canonicalJson(work.bundle) !== canonicalJson(source.bundle)
+                : work.sha256 !== entry.workHash)
                 throw new Error("The original changed. Open it again to make a copy.");
-              const name = "Copy of " + (details.title || input.sentence);
+              // Keep the reading visible even when the Catalogue shortens a long title.
+              const reading = analysisIndex === undefined ? "" : "Parse " + (analysisIndex + 1) + " · ";
+              const name = "Copy of " + reading + (details.title || input.sentence);
               const title = name.length <= 240 ? name : name.slice(0,239).replace(/[\uD800-\uDBFF]$/, "") + "…";
               books.add({...blankDetails(input.id), title, gallery: details.gallery});
             } catch (error) {
@@ -625,15 +631,29 @@ export function createTreeBankStore(
       }
     };
   };
-  const copyTreeBankEntry = async (id: string) => {
-    const {entry, bundle, view, replayStep, abstractionMode} = await loadTreeBankEntry(id);
+  const copyTreeBankEntry = async (
+    original: string | Awaited<ReturnType<typeof loadTreeBankEntry>>, analysisIndex?: number,
+  ) => {
+    const {entry, bundle, view, replayStep, abstractionMode} =
+      typeof original === "string" ? await loadTreeBankEntry(original) : original;
+    const same = analysisIndex === undefined || analysisIndex === entry.activeParseIndex;
+    let contents = bundle;
+    if (analysisIndex !== undefined) {
+      if (!Number.isInteger(analysisIndex) || !bundle.analyses[analysisIndex])
+        throw new Error("This analysis is not in the original book.");
+      // Retain the selected derivation and its generation credit verbatim.
+      // The ambiguity note describes alternatives that aren't in this copy.
+      const { ambiguityNote, ...context } = bundle;
+      contents = { ...context, analyses: [bundle.analyses[analysisIndex]], ambiguityDetected: false };
+    }
     const now = new Date().toISOString();
     return save({
       id: crypto.randomUUID(), sentence: entry.sentence, framework: entry.framework,
-      activeParseIndex: entry.activeParseIndex, bundle, view, replayStep, abstractionMode,
+      activeParseIndex: analysisIndex === undefined ? entry.activeParseIndex : 0,
+      bundle: contents, view, replayStep: same ? replayStep : null, abstractionMode,
       createdAt: now, updatedAt: now,
-      treeSnapshotDataUrl: entry.previewId ? await readTreeBankPreview(entry.previewId) : undefined,
-    }, entry);
+      treeSnapshotDataUrl: same && entry.previewId ? await readTreeBankPreview(entry.previewId) : undefined,
+    }, { entry, bundle, analysisIndex });
   };
   const backup = async (scope?: import('./libraryFiles.ts').Scope) =>
     (await import('./libraryFiles.ts')).backup(transaction, legacySummary, scope);

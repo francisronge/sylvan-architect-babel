@@ -133,7 +133,7 @@ function branches(nodes:SyntaxNode[]):ReactNode {
   </ol>;
 }
 
-export type PrintedPage={image:SVGSVGElement;credit:ReturnType<typeof attribution>;outline:ReactNode};
+export type PrintedPage={image:SVGSVGElement;saved:Saved;credit:ReturnType<typeof attribution>;outline:ReactNode};
 
 export function PagePress({book,initial,ready,failed}:{
   book:Book;initial?:Saved;ready:(page:PrintedPage)=>void;failed:(message:string)=>void;
@@ -141,7 +141,7 @@ export function PagePress({book,initial,ready,failed}:{
   return <BookPlate id={book.id} initial={initial} failed={failed} ready={({image},saved)=>{
     if(saved.entry.workHash!==book.workHash){failed('This book has changed. Open it again.');return;}
     const analysis=saved.bundle.analyses[saved.entry.activeParseIndex];
-    ready({image,credit:attribution(saved),outline:branches(finalForestForAnalysis(analysis))});
+    ready({image,saved,credit:attribution(saved),outline:branches(finalForestForAnalysis(analysis))});
   }}/>;
 }
 

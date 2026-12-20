@@ -395,8 +395,9 @@ course"); a screenshot covers a quick picture.
 
 ### 4C. Annotated copies
 
-The copying closet makes an independent book with a blank note and the
-original analysis. The editor below is deferred. Francis, 8 Nov 2026, said
+The copying closet makes an independent book with a blank note. Readers
+can preview and copy one analysis or keep all the analyses together.
+The editor below is deferred. Francis, 8 Nov 2026, said
 “we are not building annotated copies yet, we are building the place you
 make annotated copies.”
 

@@ -266,6 +266,71 @@ test('keeping a facsimile gives it its own blank note, preserving the original a
   assert.equal(await bank.readTreeBankPreview(fresh.previewId),'data:image/png;base64,YQ==');
 });
 
+test('copying one reading keeps its derivation through backup without borrowing the other reading’s frame or preview', async () => {
+  const bank=db(), original=input('original');
+  original.bundle.ambiguityDetected=true;
+  original.bundle.ambiguityNote='Two possible attachments.';
+  original.bundle.modelUsed='Source model';
+  const tree={id:'clause',label:'TP',word:original.sentence};
+  const alternative={tree,derivationStages:[{statement:'Raise the subject.',stageRecord:'TP.',
+    workspaceForest:[tree],relations:[]}]};
+  original.bundle.analyses.push(alternative);
+  await bank.saveTreeBankEntry({...original,treeSnapshotDataUrl:'data:image/png;base64,YQ=='});
+  await bank.editBooks(['original'],{title:'Attachment',note:'Private note'});
+  const before=await bank.loadTreeBankEntry('original');
+  const copy=await bank.copyTreeBankEntry('original',1);
+  const opened=await bank.loadTreeBankEntry(copy.id);
+  assert.deepEqual(opened.bundle.analyses,[alternative]);
+  assert.equal(opened.bundle.modelUsed,'Source model');
+  assert.equal(opened.bundle.ambiguityDetected,false);
+  assert.equal(opened.bundle.ambiguityNote,undefined);
+  assert.equal(opened.entry.activeParseIndex,0);
+  assert.equal(opened.entry.stageCount,1);
+  assert.equal(opened.replayStep,null);
+  assert.equal(opened.entry.previewId,undefined);
+  assert.deepEqual(await bank.loadTreeBankEntry('original'),before);
+  const book=(await bank.library()).entries.find(e=>e.id===copy.id);
+  assert.match(book.title,/Parse 2.*Attachment/);
+  assert.equal(book.note,'');
+  const elsewhere=db();
+  await elsewhere.restore(await bank.backup({ids:[copy.id]}));
+  assert.deepEqual(await elsewhere.loadTreeBankEntry(copy.id),opened);
+  const same=await bank.copyTreeBankEntry('original',0);
+  const first=await bank.loadTreeBankEntry(same.id);
+  assert.deepEqual(first.bundle.analyses,[original.bundle.analyses[0]]);
+  assert.equal(first.replayStep,5);
+  assert.equal(first.entry.previewId,before.entry.previewId);
+  const complete=await bank.copyTreeBankEntry('original');
+  assert.deepEqual((await bank.loadTreeBankEntry(complete.id)).bundle,original.bundle);
+});
+
+test('a version-one original can be copied at another reading or in full with its saved choice',async()=>{
+  const bank=db(), legacy=input('legacy');
+  legacy.bundle.analyses.push({tree:{id:'s',label:'S',word:legacy.sentence}});
+  legacy.activeParseIndex=1;
+  const {contents}=JSON.parse(await bank.backup());
+  const {checksum}=await import('../services/libraryFiles.ts');
+  contents.legacy=[legacy];
+  await bank.restore(JSON.stringify({contents,sha256:await checksum(contents)}));
+  const source=await bank.loadTreeBankEntry('legacy');
+  const single=await bank.copyTreeBankEntry(source,0);
+  assert.deepEqual((await bank.loadTreeBankEntry(single.id)).bundle.analyses,[legacy.bundle.analyses[0]]);
+  const whole=await bank.copyTreeBankEntry(source);
+  assert.equal(whole.activeParseIndex,1);
+  assert.deepEqual((await bank.loadTreeBankEntry(whole.id)).bundle,legacy.bundle);
+});
+
+test('a copy rejects a missing analysis or a replacement book at the same address',async()=>{
+  const bank=db();
+  await bank.saveTreeBankEntry(input('source'));
+  const first=await bank.loadTreeBankEntry('source');
+  await assert.rejects(bank.copyTreeBankEntry('source',1),/analysis/i);
+  await bank.removeTreeBankEntry('source');
+  await bank.saveTreeBankEntry(input('source','Mia left.'));
+  await assert.rejects(bank.copyTreeBankEntry(first,0),/changed/i);
+  assert.deepEqual((await bank.library()).entries.map(e=>e.sentence),['Mia left.']);
+});
+
 test('a removed or missing volume leaves no half-written facsimile', async () => {
   const bank=db();
   await bank.saveTreeBankEntry(input('source'));

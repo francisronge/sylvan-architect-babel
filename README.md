@@ -256,9 +256,10 @@ step. Older Canopy and Notes saves open paused on the finished tree.
   writing here and in Catalogue search. Turn on Reduce Motion on your
   device to write without the pen. If another tab erases the book while
   you’re writing, **Download text** keeps your draft.
-- **Copy** takes you to the copying closet. Choose **Keep the copy** for
-  a separate book with the same analysis and a blank note, or **Put it
-  back** to leave without making a copy.
+- **Copy** takes you to the copying closet. If a book has several analyses,
+  choose a parse to preview it in the second book, or select **All analyses**.
+  **Keep the copy** saves a separate book with a blank note. **Put it back**
+  leaves without saving. The original stays untouched.
 - **Delete** moves a book to **Recently deleted**. Undo the move or take
   the spiral stair down to restore it later. **Erase** there asks you to
   confirm with **Erase permanently**.

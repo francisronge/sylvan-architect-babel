@@ -69,16 +69,15 @@ export async function facsimile(book:Book,plate:SVGSVGElement) {
   const img=await printImage(plate,Math.round(w*1.5),Math.round(h*1.5));
   pen.drawImage(img,900-w/2,674-h/2,w,h);
 
+  if(!book.note)return {book,page,copy:page};
   const copy=document.createElement('canvas');
   copy.width=page.width;
   copy.height=page.height;
   copy.getContext('2d')!.drawImage(page,0,0);
-  if(book.note){
-    pen.fillStyle='#eee5ce';
-    pen.fillRect(979,1104,733,131);
-    pen.fillStyle='#654022';
-    type(book.note,1013,1180,664);
-  }
-  return {page,copy};
+  pen.fillStyle='#eee5ce';
+  pen.fillRect(979,1104,733,131);
+  pen.fillStyle='#654022';
+  type(book.note,1013,1180,664);
+  return {book,page,copy};
 }
 export type Plates=Awaited<ReturnType<typeof facsimile>>;

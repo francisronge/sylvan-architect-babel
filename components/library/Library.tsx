@@ -24,12 +24,12 @@ import { Guide } from './Guide';
 import { LookingGlass } from './LookingGlass';
 import { Ordinary } from './Ordinary';
 import { PagePress, SavedBook, type Field, type PrintedPage } from './SavedBook';
-import { BookPlate } from './Press';
 import { Dialog, MoveBooks, NameGallery, type Panel } from './Desk';
 import { download } from './download';
 import { facsimile, type Plates } from './facsimile';
 import { paperTransform, type Inspect } from './closeUp';
 import { Edition } from './Edition';
+import { CopyBook } from './CopyBook';
 import { Backups } from './Backups';
 import { backupDue, requestedFullBackup, sawBackups } from '../../services/libraryStorage.ts';
 
@@ -430,7 +430,7 @@ export default function Library(props:TreeBankViewProps & {initialSearch?:string
     if(!print)return;
     void run(async()=>{
       const sheets=await facsimile(item,print.page.image);
-      control.current?.makeCopy(sheets,item.id);
+      control.current?.makeCopy(sheets);
     });
   }
   function chooseOriginal(){
@@ -438,18 +438,21 @@ export default function Library(props:TreeBankViewProps & {initialSearch?:string
     setBrowsing(ALL);
     choose({});
   }
-  function bringOriginal(item:Book,plates:Plates) {
+  function bringOriginal(plates:Plates,page:PrintedPage) {
+    const item=plates.book;
     const index=entries.findIndex(e=>e.id===item.id);
     const section=Math.floor(index/SLOTS);
-    if(index>=0&&control.current?.makeCopy(plates,item.id,{
+    if(index>=0&&control.current?.makeCopy(plates,{
       slot:slotAt(index%SLOTS),ids:entries.slice(section*SLOTS,(section+1)*SLOTS).map(e=>e.id),
       arrive:()=>change(ALL,section),
-    }))choose({});
-    else {choose({});setProblem('This book has moved. Choose it again.');}
+    })){
+      setPlate({id:item.id,workHash:item.workHash,page,resumed:true});
+      choose({});
+    }else {choose({});setProblem('This book has moved. Choose it again.');}
   }
-  function keepCopy(id:string) {
+  function keepCopy(...selection:Parameters<typeof copyTreeBankEntry>) {
     void run(async()=>{
-      await copyTreeBankEntry(id);
+      await copyTreeBankEntry(...selection);
       close();
       notify('Copy saved with a fresh note');
     });
@@ -529,10 +532,7 @@ export default function Library(props:TreeBankViewProps & {initialSearch?:string
       {ready!=='flat'&&<button aria-label="Explore library" onClick={()=>dialog({kind:'places'})}><Compass size={17}/> Explore</button>}
     </nav>}
     {mode==='moving'&&<button className="lib-skip" onClick={()=>control.current?.skipJourney()}>Skip</button>}
-    {copying&&<div className="lib-copy-actions">
-      <button disabled={busy} onClick={close}>Put it back</button>
-      <button disabled={busy} onClick={()=>keepCopy(copying)}><Copy size={16}/>Keep the copy</button>
-    </div>}
+    {copying&&<CopyBook {...copying} source={plate?.page.saved} busy={busy} cancel={close} keep={keepCopy}/>}
     {mode!=='gallery'&&mode!=='moving'&&!reading&&!copying&&<div className="lib-destination">
       {mode==='stair'&&<button onClick={takeStair}>{stairName}</button>}
 
@@ -611,11 +611,7 @@ export default function Library(props:TreeBankViewProps & {initialSearch?:string
         gallery={browsing&&browsing!==FALLEN?()=>void run(()=>saveFile({gallery:browsing})):undefined}
         choose={()=>file.current?.click()} visit={ready==='scene'?()=>travel({kind:'mirror',side:-1}):undefined}/>}
       {panel.kind==='backup'&&props.footer}
-      {panel.kind==='copy'&&book&&<>
-        <p>Keep the same analysis and Replay with a blank note of your own.</p>
-        <footer><button onClick={dismiss}>Cancel</button><button className="lib-primary" disabled={busy}
-          onClick={()=>keepCopy(book.id)}>Keep the copy</button></footer>
-      </>}
+      {panel.kind==='copy'&&book&&<CopyBook book={book} source={print?.page.saved} busy={busy} cancel={dismiss} keep={keepCopy}/>}
       {panel.kind==='import'&&<>
         <p>{panel.file.name}</p><p>Existing copies keep their notes and titles. A damaged file or a conflicting tree stops the import.</p>
         <footer><button onClick={dismiss} disabled={busy}>Cancel</button><button className="lib-primary" disabled={busy}
@@ -640,17 +636,17 @@ export default function Library(props:TreeBankViewProps & {initialSearch?:string
 }
 
 function PrepareCopy({book,ready,failed}:{
-  book:Book;ready:(original:Book,plates:Plates)=>void;failed:(reason:string)=>void;
+  book:Book;ready:(plates:Plates,page:PrintedPage)=>void;failed:(reason:string)=>void;
 }){
-  const [image,setImage]=useState<SVGSVGElement|null>(null);
+  const [page,setPage]=useState<PrintedPage>();
   const deliver=useEffectEvent(ready),fail=useEffectEvent(failed);
   useEffect(()=>{
-    if(!image)return;
+    if(!page)return;
     let live=true;
-    facsimile(book,image).then(sheets=>{if(live)deliver(book,sheets);},()=>{
+    facsimile(book,page.image).then(sheets=>{if(live)deliver(sheets,page);},()=>{
       if(live)fail('Could not print this tree. Try opening the book again.');
     });
     return ()=>{live=false;};
-  },[image,book]);
-  return image?null:<BookPlate id={book.id} ready={print=>setImage(print.image)} failed={failed}/>;
+  },[page,book]);
+  return page?null:<PagePress book={book} ready={setPage} failed={failed}/>;
 }

@@ -656,6 +656,7 @@ test('a reader can carry a saved book to the copying closet, return it untouched
   await click('Make a copy');
   const keep=button('Keep the copy');
   await keep.waitFor({timeout:8000});
+  assert.equal(await page.getByRole('combobox',{name:'Analysis'}).count(),0);
   assert.equal(await button('Put it back').isVisible(),true);
   assert.equal(await page.locator('.lib').getAttribute('data-mode'),'copy');
   assert.equal(await page.locator('.lib-folio').count(),0);
@@ -676,6 +677,49 @@ test('a reader can carry a saved book to the copying closet, return it untouched
   await click('Catalogue');
   await click('Read ' + sentence);
   assert.equal(await button('Edit note').innerText(),'Private margin');
+});
+
+test('the copying closet changes the second book and saves just the selected reading', {timeout:70_000},async t=>{
+  const example=JSON.parse(await readFile(new URL('../../fixtures/showcase/scope-ellipsis-coordination.json',import.meta.url),'utf8')).cases[0];
+  const readings=JSON.parse(JSON.stringify({...normalizeParseBundle({analyses:example.analyses},'minimalism',
+    example.sentence,'gpt',true,{inputTokens:example.inputTokens}),sentence:example.sentence}));
+  const {page,click,button}=await library(t,1,{width:1100,height:800},{},readings);
+  await click('Open catalogue');
+  await click('Read '+example.sentence);
+  await click('Make a copy');
+  const keep=button('Keep the copy');
+  await keep.waitFor();
+  const choose=page.getByRole('combobox',{name:'Analysis'});
+  await choose.waitFor({timeout:4000});
+  const pages=async()=>{
+    const canvas=page.locator('.lib-world');
+    const {x,y,width,height}=await canvas.boundingBox();
+    const clip={x,y:y+height*.4,width:width/2,height:height*.43};
+    return [await page.screenshot({clip}),await page.screenshot({clip:{...clip,x:x+width/2}})];
+  };
+  const [original,initial]=await pages();
+  await choose.selectOption('1');
+  await keep.click({trial:true});
+  const [left,right]=await pages();
+  assert.ok(original.equals(left),'the original book changed');
+  assert.ok(!initial.equals(right),'the new book still shows the first reading');
+  await choose.selectOption({label:'All analyses'});
+  await keep.click({trial:true});
+  assert.ok(initial.equals((await pages())[1]),'the full copy should open at the original reading');
+  await choose.selectOption('1');
+  await click('Keep the copy');
+  await click('Open catalogue');
+  await page.getByRole('button',{name:/^Read Copy of .*Parse 2/}).click();
+  await page.locator('.lib-tree .lib-impression svg').waitFor();
+  const books=await page.evaluate(async()=>{
+    const bank=await import('/services/treeBankStore.ts');
+    const {entries}=await bank.library();
+    const copy=entries.find(e=>e.id!=='book-0');
+    return Promise.all([copy.id,'book-0'].map(async id=>(await bank.loadTreeBankEntry(id)).bundle.analyses));
+  });
+  assert.deepEqual(books,[[readings.analyses[1]],readings.analyses]);
+  await click('Replay');
+  await page.locator('svg[data-babel-tree][data-babel-rendered-step]').waitFor();
 });
 
 test('the engraved plan assigns the hall no numeral and keeps named galleries in place as the list reorders', {timeout:45_000},async t=>{

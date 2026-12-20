@@ -130,7 +130,14 @@ export function copying(world:World,original:Volume,hands:Hands,plates:Plates) {
     if(right.wrist.visible)right.reach(stage,Math.max(supportAtEdge(opening),.83*(1-rise)));
     hands.contact(original,undefined,twin.group.visible?twin:original);
   }
-  return {show,cast,dispose(){
+  // The reader can change the second impression at the desk. Both
+  // canvases have the same size, so reuse the texture and the pose.
+  function reprint(page=plates.copy) {
+    if(inks[1].image===page)return;
+    inks[1].image=page;
+    inks[1].needsUpdate=true;
+  }
+  return {show,cast,book:plates.book,reprint,dispose(){
     first.impression.value=null;
     first.written.value=0;
     depthOnly.dispose();

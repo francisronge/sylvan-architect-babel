@@ -888,6 +888,34 @@
 
 .lib-alternative{display:flex;align-items:center;justify-content:space-between;margin:0 0 .8em;gap:1.2em}
 .lib-alternative select{min-width:0;background:transparent;cursor:pointer;border-bottom:1px solid #a5824f;padding:.3em .45em;color:var(--verdigris)}
+.lib-copy-actions .lib-alternative{
+  position:relative;pointer-events:auto;margin:0;gap:0;color:#ffedc5;
+  text-shadow:0 1px 4px #000,0 0 12px #000;
+}
+.lib-copy-actions .lib-alternative span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.lib-copy-actions .lib-alternative select{
+  color:inherit;font:inherit;appearance:none;min-height:44px;background:transparent;
+  text-shadow:inherit;border:0;padding:4px 1.26em 4px .4em;text-align:center;text-align-last:center;
+}
+.lib-copy-actions .lib-alternative option{background:#251910;color:#fff4db}
+.lib-copy-actions .lib-alternative::after{
+  content:"";position:absolute;right:.43em;top:43%;width:.36em;height:.36em;
+  border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(45deg);pointer-events:none;
+}
+.lib-copy-actions [role=status],.lib-copy-actions [role=alert]{
+  position:absolute;top:calc(50% + 1.6em);max-width:90%;text-align:center;text-shadow:0 1px 5px #000;
+  font-size:.86em;
+}
+.lib-copy-actions [role=status]{animation:lib-appear .12s .35s both}
+@media(max-width:620px){
+  .lib-copy-actions:has(.lib-alternative){flex-wrap:wrap;align-content:center;row-gap:0}
+  .lib-copy-actions .lib-alternative{order:-1;justify-content:center;flex-basis:100%}
+  .lib-copy-actions .lib-alternative::after{position:relative;top:-.06em;right:1.08em}
+  .lib-copy-actions:has(.lib-alternative) [role]{top:calc(50% + 3.2em)}
+}
+.lib-copy-proof{height:clamp(115px,calc(34 * var(--vh)),275px)}
+.lib-copy-dialog{position:relative}
+.lib-copy-dialog:has(.lib-copy-proof) [role]{position:absolute;inset:43% 0 auto;margin:0;text-align:center}
 .lib-sharing blockquote{font-size:1.27em;line-height:1.14;padding-block:.65em;border-block:1px solid #87653460;margin-bottom:.9em}
 .lib-sharing input{margin-top:.38em}
 .lib-sharing footer{justify-content:space-between;flex-wrap:wrap;gap:.45em}
