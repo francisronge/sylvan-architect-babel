@@ -45,7 +45,11 @@ are not.
    production and public builds, and the browser visual audit). The remaining
    type-safety debt is explicit: `typecheck:strict-null` reports 344 errors in
    `replay/`, which the current check counts but does not enforce. That debt is
-   not hidden with `any`, `ts-nocheck`, or blanket assertions.
+   not hidden with `any`, `ts-nocheck`, or blanket assertions. The renderer
+   performance comparison also passed against `origin/main` on the same day
+   (937 ms candidate median versus 931 ms baseline, within the 100 ms budget).
+   One approved local public-route generation completed successfully with
+   `gpt-6.1-sol`; no hosted generation was run.
 5. Run Claude Opus 5.5/high batches through `npm run qualification:anthropic` once
    the Max plan's monthly API credits can be claimed. On 2026-10-24 the claim
    option had not yet appeared in Billing. Spend only those credits.
