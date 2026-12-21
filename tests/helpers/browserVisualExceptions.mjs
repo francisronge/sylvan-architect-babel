@@ -1,4 +1,4 @@
-/** Painted faults that remain in the human-catalogue analyses in a real browser,
+/** Painted baseline deviations that remain in the human-catalogue analyses in a real browser,
  * each with its reason, for `npm run verify:browser-visual` (1440×900 'desktop'
  * and 390×844 'mobile'). Each exception is `{ rule, subtype, record, subject, at,
  * reason }` with `at` bounding every place: viewport → frame list → bound, for

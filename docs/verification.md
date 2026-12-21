@@ -62,8 +62,10 @@ On 27 Oct 2026 Francis asked for gates that stop raising differences he would no
 notice. The checks therefore treat a measure within 5% above its listed bound as
 within it, and a bound growing by at most 5% as no growth (`BOUND_TOLERANCE`,
 `tests/helpers/findings.mjs`). A fault at more places always counts. Tolerated
-changes are still reported: look at them in the real renderer and decide whether
-he would notice.
+changes remain in the raw audit for regression accounting, while accepted
+baseline observations are reported separately from open faults. Look at any
+new or beyond-bound result in the real renderer and decide whether he would
+notice.
 
 ### Motion rule
 

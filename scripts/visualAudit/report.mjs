@@ -51,9 +51,18 @@ export const counts = finding => !MOTION_RULES.has(finding.rule) || finding.repr
  * They still keep their exceptions from being stale.
  */
 export function gateVerdict(findings, exceptions) {
-  const { unexpected, exceeded, stale } = matchFindings(findings, exceptions);
-  return { unexpected: unexpected.filter(counts), exceeded: exceeded.filter(entry => counts(entry.finding)), stale,
-    warnings: [...unexpected, ...exceeded.map(entry => entry.finding)].filter(finding => !counts(finding)) };
+  const matched = matchFindings(findings, exceptions);
+  const { stale } = matched;
+  const unexpected = matched.unexpected.filter(counts);
+  const exceeded = matched.exceeded.filter(entry => counts(entry.finding));
+  const warnings = [...matched.unexpected, ...matched.exceeded.map(entry => entry.finding)]
+    .filter(finding => !counts(finding));
+  // Keep the raw audit signal available for regression accounting, while making
+  // the user-facing result distinguish accepted baseline observations from
+  // unresolved faults.
+  const accepted = findings.filter(finding => !matched.unexpected.includes(finding)
+    && !matched.exceeded.some(entry => entry.finding === finding));
+  return { unexpected, exceeded, stale, warnings, accepted };
 }
 
 export const fingerprint = value => createHash('sha256').update(typeof value === 'string' || Buffer.isBuffer(value)
