@@ -76,7 +76,19 @@ export function optics(renderer: WebGLRenderer) {
         colour+=bloom*smoothstep(.29,.86,light)*.206;
         colour*=1.-.155*rim-.91*rim*rim;
         colour=mix(colour,colour*vec3(.39,.43,.47),focus);
+        // Print the room like film. Deepen the shadows towards green, keep
+        // the brass warm, and let a bright spine near a lamp lose its colour
+        // to the light instead of filling with flat orange.
+        float room=1.-focus;
+        float luma=dot(colour,vec3(.28,.62,.10));
+        vec3 film=mix(colour,colour*colour*(3.-2.*colour),.40);
+        film=mix(vec3(dot(film,vec3(.28,.62,.10))),film,1.-.40*smoothstep(.30,.84,luma));
+        film*=mix(vec3(.90,1.03,1.01),vec3(1.025,1.005,.972),smoothstep(.03,.46,luma));
+        colour=mix(colour,film*1.16,room);
         colour+=vec3(.004,.008,.007);
+        // Half a step of noise hides the bands in the dark of the well.
+        float grain=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
+        colour+=(grain-.5)/255.;
         gl_FragColor=vec4(colour,1.);
       }
     `,

@@ -38,7 +38,10 @@ export async function loadMaterials(signal?:AbortSignal) {
   const [wood, floor, calf, field, twill, skin]=images;
   for(const t of [wood,floor,calf,twill,skin]){
     t.wrapS=t.wrapT=RepeatWrapping;
-    t.anisotropy=4;
+    // The floor is viewed at a very shallow angle in the passage. Four
+    // samples left a visible shimmer where the threshold enters the frame.
+    // The renderer caps this to the device's supported value below.
+    t.anisotropy=8;
   }
   field.flipY=false;
   field.generateMipmaps=false;
@@ -532,6 +535,9 @@ void main(){
     base*=.86+.14*sin(edgeT*3.14159);
     gloss=.02;
     ao*=.84+.16*smoothstep(.0,.018,abs(uv.y));
+    // The head of the leaves lies under the next shelf. Unshaded, a row
+    // of them breaks into bright dashes across the room.
+    ao*=1.-.66*smoothstep(.5,.9,abs(norm.y));
     #endif
   } else {
     vec3 grainPoint=local;
@@ -721,6 +727,28 @@ void main(){
       light+=vec3(.032,.089,.062)*exp(-sq(42.*(desk.y-.042)));
     }
     light*=1.-.69*shaftSource.w*footsteps.w*contact;
+  }
+  #endif
+  #if !defined(READING) && !defined(BINDINGS)
+  // Waxed parquet. Follow the mirrored sight line to the two globes above
+  // this floor. The boards stretch each reflection towards the reader, and
+  // their grain breaks it up. The lit cases return a broad, dimmer sheen.
+  if(surface==FLOOR){
+    vec3 bent=normalize(mix(vec3(0.,1.,0.),n,.34));
+    vec3 r=reflect(-V,bent);
+    float graze=.05+.95*pow(1.-sat(V.y),2.6);
+    float wax=0.;
+    for(int side=-1;side<=1;side+=2){
+      vec3 toLamp=vec3(float(side)*${LAMP_X}-q.x,-vy,-q.z);
+      float along=max(dot(toLamp,r),0.);
+      vec3 miss=toLamp-along*r;
+      miss.y*=.30;
+      float off=dot(miss,miss);
+      wax+=(1.15*exp(-off*39.)+.30*exp(-off*4.6))*exp(-.09*along);
+    }
+    float cases=smoothstep(.02,.5,r.y)*(1.-smoothstep(.5,.93,r.y));
+    light+=vec3(1.,.77,.49)*wax*(.13+graze)*(.4+.6*openness)*(1.-.8*hall);
+    light+=vec3(.21,.125,.057)*cases*graze*(1.-hall)*openness;
   }
   #endif
   vec3 toBook=pos-litBook;

@@ -100,7 +100,13 @@ export function passage(detail: boolean) {
   const bed=(l:number,r:number,b:number,t:number)=>
     g.quad([l,-.003,t],[r,-.003,t],[r,-.003,b],[l,-.003,b],0x50341c,brass);
   bed(seam-.023,seam+.023,-half,half);
-  for(const side of [-1,1])bed(left,outer,side*half-.025,side*half+.025);
+  // Keep the landing strip outside the central floor's edge. The old strip
+  // straddled the same two triangles by 5 cm, which made the floor grain
+  // shimmer when a camera crossed the doorway.
+  for(const side of [-1,1]){
+    const edge=side*boundary, outside=side*(half+.025);
+    bed(left,outer,Math.min(edge,outside),Math.max(edge,outside));
+  }
   for (const y of [0,CEILING]) {
     const r=STAIR_R+.01;
     for (let i=0; i<48; i++) {

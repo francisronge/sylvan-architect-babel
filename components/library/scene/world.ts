@@ -168,6 +168,8 @@ export async function makeWorld(canvas: HTMLCanvasElement, signal?:AbortSignal) 
   try {
     mirror.link();
     materials=await loadMaterials(signal);
+    const anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
+    for(const texture of materials.textures)texture.anisotropy=anisotropy;
     // Upload even the hidden edges before the entrance clock starts.
     // Leave time for the Catalogue to respond between uploads.
     let start=performance.now();

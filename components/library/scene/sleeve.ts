@@ -26,8 +26,14 @@ const profile=[
 
 // A tuck in the crook is narrower than a finger. Subdivide here,
 // keeping the long outside panels and the upper arm inexpensive.
-const rings=profile.flatMap((row,i)=>{
-  const next=profile[i+1];
+// Take the forearm in between the cuff and the crook. A constant
+// barrel reads as a tube when both arms stretch towards an open book.
+const tapered=profile.map(([mm,w,d,finish])=>{
+  const waist=5.2*interval(mm,88,150)*(1-interval(mm,214,300));
+  return [mm,w-waist,d-waist,finish];
+});
+const rings=tapered.flatMap((row,i)=>{
+  const next=tapered[i+1];
   return row[0]>=131&&row[0]<317&&next[0]-row[0]>6
     ? [row,row.map((v,k)=>(v+next[k])*.5)] : [row];
 });
@@ -63,7 +69,7 @@ function tailor(side:number){
       // seam, then draws up towards the elbow on the bias.
       const face=.62*x+.785*z,along=.62*z-.785*x;
       const bias=along+.41-.0031*(mm-83);
-      const pull=ease*interval(face,.26,.93)*ridge(mm-145,72);
+      const pull=1.45*ease*interval(face,.26,.93)*ridge(mm-145,72);
       const grain=pull*(2.69*ridge(bias-.22,.293)-2.34*ridge(bias,.176));
       const gather=mm-115+25*x+9*z*x;
       const looseness=interval(z,.48,.934)*(.76-.98*x);

@@ -5,7 +5,10 @@ import { clamp, interval, mix, softMax } from './architecture.ts';
 // the elbow stays alongside the ribs. A bent arm has a circle of
 // possible elbows. Use the point on it nearest the line of the palm,
 // favouring the outside and bottom of the circle.
-const FOREARM=.257, HUMERUS=.294;
+// Keep the visible forearm a little shorter than the upper arm. The earlier
+// near-equal split made a first-person reach read as one long straight tube,
+// especially while the book closed. The total reach stays the same.
+const FOREARM=.234, HUMERUS=.317;
 
 export function arm() {
   const axis=new Vector3(), pole=new Vector3(), flex=new Vector3();
