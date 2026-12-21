@@ -330,8 +330,8 @@ for (const entry of ['server/index.js', 'api/parse.js']) {
     assert.equal(calls.filter(call => call.method === 'POST').length, 7);
   });
 
-  test(`${entry} refunds a failed parse once per ticket while the site total counts it`, { timeout: 30000 }, async t => {
-    const { script, post, calls, start, output } = await publicServer(t, entry, { BABEL_PARSE_DAILY_LIMIT_TOTAL: '9' });
+  test(`${entry} refunds a failed parse once per ticket while the site total counts all but refused starts`, { timeout: 30000 }, async t => {
+    const { script, post, calls, start, output } = await publicServer(t, entry, { BABEL_PARSE_DAILY_LIMIT_TOTAL: '8' });
     const refusedCreation = { status: 400, body: { error: { type: 'invalid_request_error', message: 'Scripted refusal' } } };
     const startRefused = async visitor => {
       const refused = await post(visitor, { sentence: 'Mia laughed.', start: true });
@@ -373,7 +373,8 @@ for (const entry of ['server/index.js', 'api/parse.js']) {
     assert.equal((await post(visitor, { ticket: 'nonsense' })).body.error.code, 'INVALID_TICKET');
     await startRefused(visitor);
 
-    // The site total counted all eight parses, the three failed ones included.
+    // The site total counted seven of the eight parses: the two paid failures,
+    // but not the start the provider refused.
     assert.equal((await start('203.0.113.2', 7)).status, 200);
     const full = await post('203.0.113.3', { sentence: 'Mia laughed.', start: true });
     assert.equal(full.status, 429);
