@@ -1,8 +1,7 @@
 # Visual Relations Renderer Closeout
 
-Status: renderer behavior contract. It states rules only; open renderer work is
-listed in [`ROADMAP.md`](../../ROADMAP.md) and earlier review evidence is in
-[`docs/history/renderer/`](../history/renderer/README.md).
+Status: renderer behavior contract. It states rules only; open work is
+listed in [`ROADMAP.md`](../../ROADMAP.md).
 
 ## Scope
 

@@ -63,8 +63,7 @@ Node 24.x, ESM. Tests import `.ts` modules through Node's type stripping.
   progress; `services/parseService.ts` owns the browser HTTP call;
   `hooks/useTreeBank.ts` owns save/open.
 - `services/treeBankRecords.ts` and `treeBankStore.ts` own immutable local
-  records and atomic saves; `treeSnapshot.ts` and `milesNotation.ts` own
-  snapshots and bracket serialization.
+  records and atomic saves; `treeSnapshot.ts` owns snapshots.
 - `components/AsyncTreeVisualizer.tsx` owns preparation and view recovery;
   `LazyTreeVisualizer.tsx` loads it for `App` as a separate chunk, so first
   load carries no Replay construction or renderer code;

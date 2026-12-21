@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { gzipSync } from 'node:zlib';
 
 /**
- * The Generation Archive (ROADMAP, Program 6A): every parse that public Babel's
+ * The Generation Archive: every parse that public Babel's
  * hosted function finishes, successful or failed, kept as one compressed JSON
  * record that is never changed. It is research infrastructure, not the
  * visitor's Tree Bank, and PRIVACY.md promises what it holds: the sentence and

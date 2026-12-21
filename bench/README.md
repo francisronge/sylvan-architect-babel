@@ -1,9 +1,9 @@
 # Provider-free benchmark plumbing
 
-“BM §n” refers to sections of the archived benchmark architecture,
-`docs/history/architecture/fable-zero-unknowns-2026-07-17/babel-provider-grade-benchmark-architecture.md`.
+“BM §n” refers to sections of the July 2026 benchmark architecture, which is
+kept only in Git history (`babel-provider-grade-benchmark-architecture.md`).
 
-Parked until the future benchmark (Program 7) is built. Nothing in the product
+Parked until the benchmark after launch. Nothing in the product
 imports it, and its tests are left out of `npm test`; run them with
 `npm run test:bench`.
 
@@ -28,7 +28,7 @@ admission-probe receipts are externally produced evidence that this package
 compares mechanically. The tooling never discovers candidates, launches a
 probe, chooses a tier scope, or treats a development fixture as release
 authorization. Actual selections, probes, launch authorization, and scored
-runs remain Francis-gated (ROADMAP Program 7).
+runs remain Francis-gated (see the roadmap).
 
 The W13 runner-planning boundary binds externally supplied carrier, framework,
 host, tier, request-parameter, service-metadata, and partition identities to a

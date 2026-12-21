@@ -36,9 +36,8 @@ import {
  * view of an analysis (Francis, 31 Oct 2026).
  *
  * The input screen holds the sentence bar; the tree screen gives the whole
- * workspace to the tree, and the logo returns to the input screen (ROADMAP,
- * Program 3B.2: "anything is fine as long as it doesn't hog space from the
- * tree").
+ * workspace to the tree, and the logo returns to the input screen (Francis:
+ * "anything is fine as long as it doesn't hog space from the tree").
  */
 type Screen = 'input' | 'tree' | 'treeBank';
 
