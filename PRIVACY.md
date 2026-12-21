@@ -30,6 +30,10 @@ Some labels contain words from the sentence. Babel leaves these lists out of
 backups and removes each one when you permanently erase the last copy of
 its analysis.
 
+While a tree is being generated, this browser remembers its sentence for up to
+a day, so that it can collect the tree if you close the page. It forgets the
+sentence once the tree is saved.
+
 **Sharing** is optional. A share link or shared file contains the sentence
 and the analysis you choose, including its Replay and visible tree notes.
 Hidden tree notes, version history, your book note, title, gallery, other
