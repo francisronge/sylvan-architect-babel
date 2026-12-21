@@ -478,6 +478,16 @@ test('touch WebKit dismisses a guide note with Escape and an enlarged tree with 
   await action('Open catalogue').waitFor();
 });
 
+const assertRoomPaints = async room => {
+  const error = await room.locator('canvas.lib-world').evaluate(canvas => {
+    const context = canvas.getContext('webgl2');
+    return context.isContextLost() ? 'context lost' : context.getError();
+  });
+  assert.equal(error, 0, 'the room must draw without missing meshes or invalid WebGL resources');
+};
+
+// CI draws the room without a graphics card, so these cases wait on its real
+// states and leave the limit to each case's own timeout.
 test('the catalogue stays over the well after closing, looking down and coming back upstairs', { timeout: 120_000 }, async () => {
   const browser = await chromium.launch({ headless: true, args: ['--enable-unsafe-swiftshader'] });
   try {
@@ -493,17 +503,11 @@ test('the catalogue stays over the well after closing, looking down and coming b
       const canvas = room.locator('canvas.lib-world');
       const { width, height } = await canvas.boundingBox();
       await canvas.click({ position: { x: width/2, y: height/2 } });
-      await room.locator('.lib-folio:not([inert])').waitFor({ timeout: 5000 });
+      await room.locator('.lib-folio:not([inert])').waitFor();
       await action('Close catalogue');
       await page.locator('.lib[data-mode="gallery"]').waitFor();
     };
-    const checkPaint = async () => {
-      const error = await room.locator('canvas.lib-world').evaluate(canvas => {
-        const context = canvas.getContext('webgl2');
-        return context.isContextLost() ? 'context lost' : context.getError();
-      });
-      assert.equal(error, 0, 'the room must draw without missing meshes or invalid WebGL resources');
-    };
+    const checkPaint = () => assertRoomPaints(room);
     await room.waitFor();
     await checkPaint();
     await cover();
@@ -520,20 +524,36 @@ test('the catalogue stays over the well after closing, looking down and coming b
     await action('Spiral stair');
     await action('Up to the library');
     await cover();
+    await checkPaint();
+    assert.deepEqual(errors, []);
+  } finally { await browser.close(); }
+});
+
+test('the mirror imports a dropped file, and its inscriptions fit every screen', { timeout: 120_000 }, async () => {
+  const browser = await chromium.launch({ headless: true, args: ['--enable-unsafe-swiftshader'] });
+  try {
+    const page = await browser.newPage({ viewport: { width: 980, height: 720 }, reducedMotion: 'reduce' });
+    const errors = [];
+    page.on('pageerror', error => errors.push(error.message));
+    const action = name => page.getByRole('button', { name, exact: true }).first().click();
+    await page.goto(server.url);
+    await page.getByRole('button', { name: /^Tree Bank/ }).first().click();
+    const room = page.locator('.lib[data-engine="scene"]');
+    await room.waitFor();
     await action('Explore library');
     await action('Mirror & backups');
-    await room.locator('.lib-inscription button').first().waitFor({ timeout: 8000 });
-    await checkPaint();
+    await room.locator('.lib-inscription button').first().waitFor();
+    await assertRoomPaints(room);
     const transfer = await page.evaluateHandle(() => {
       const data = new DataTransfer();
       data.items.add(new File(['not a backup'], 'a damaged copy.babel', { type: 'application/json' }));
       return data;
     });
     await room.locator('canvas.lib-world').dispatchEvent('dragover', {dataTransfer:transfer});
-    await page.getByRole('button',{name:'Drop to import',exact:true}).waitFor({timeout:15000});
+    await page.getByRole('button',{name:'Drop to import',exact:true}).waitFor();
     await room.locator('canvas.lib-world').dispatchEvent('drop', {dataTransfer:transfer});
     const approval=page.getByRole('dialog', { name: 'Import a Babel file' });
-    await approval.waitFor({timeout:15000});
+    await approval.waitFor();
     assert.match(await approval.innerText(), /a damaged copy/);
     await approval.getByRole('button', { name: 'Import', exact: true }).click();
     await approval.getByRole('alert').waitFor();
@@ -686,7 +706,6 @@ test('moving one volume ends at its new shelf, and a fall into the well is rever
   const browser = await chromium.launch({ headless:true,args:['--enable-unsafe-swiftshader'] });
   try {
     const page=await browser.newPage({ viewport:{ width:972,height:798 },reducedMotion:'reduce' });
-    page.setDefaultTimeout(6500);
     const errors=[];
     page.on('pageerror',e=>errors.push(e.message));
     const action=name=>page.getByRole('button',{name,exact:true}).first().click();
@@ -707,7 +726,7 @@ test('moving one volume ends at its new shelf, and a fall into the well is rever
     await action('Read Mia laughed.');
     await action('Move');
     await action('Questions');
-    await scene.locator('nav[aria-label="Library"]').waitFor({timeout:4500});
+    await scene.locator('nav[aria-label="Library"]').waitFor();
     const surface=scene.locator('canvas.lib-world');
     const {width,height}=await surface.boundingBox();
     await surface.click({ position:{ x:width/2,y:height/2 } });
@@ -719,7 +738,7 @@ test('moving one volume ends at its new shelf, and a fall into the well is rever
     assert.equal(fallen.entries.length,0);
     assert.equal(fallen.removed[0].id,'one');
     await action('Undo');
-    await page.getByText('Restored to the library',{exact:false}).waitFor({timeout:20000});
+    await page.getByText('Restored to the library',{exact:false}).waitFor();
     const back=await inventory();
     assert.equal(back.removed.length,0);
     assert.equal(back.entries[0].gallery,back.galleries[0].id);
