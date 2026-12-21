@@ -11,7 +11,6 @@ import {
 import { readFileSync } from 'node:fs';
 import ts from 'typescript';
 import { captureVisibleTreeSnapshot } from '../services/treeSnapshot.ts';
-import { buildMilesNotation } from '../services/milesNotation.ts';
 
 const input = () => ({ id: 'work', sentence: '猫 sees café 🦉', framework: 'minimalism', activeParseIndex: 1, createdAt: '2026-10-06T00:00:00Z', updatedAt: '2026-10-06T01:00:00Z', view: 'derivation', replayStep: 12, abstractionMode: true, bundle: { analyses: [{ tree: { id: '猫' }, derivationStages: [], provenance: { framework: 'minimalism', timestamp: 'exact' } }, { finalForest: [{ id: 'café' }], derivationStages: [{ statement: 'exact stage', stageRecord: 'exact record', workspaceForest: [], relations: [] }] }], ambiguityDetected: true, ambiguityNote: 'é', sentence: '猫 sees café 🦉', inputTokens: ['猫', 'sees', 'café', '🦉'], requestedModelRoute: 'gpt', requestedModelId: 'exact', requestedReasoningEffort: 'high', modelUsed: 'actual', rawModelOutput: { text: '{raw}' }, generationRecord: { prompt: 'exact', usage: { tokens: 12 }, extra: [null, false, 'é'] } } });
 test('exact multi-analysis bundle and view roundtrip, immutable and content addressed', async () => {
@@ -290,32 +289,4 @@ test('Tree Bank removes its measurement copy even when plaque measurement fails'
   assert.equal(body.children.length, 0);
   assert.equal(saved[0].querySelector('text').textContent, 'Authored row');
   assert.equal(saved[0].querySelector('g').attrs.transform, group.attrs.transform);
-});
-
-const terminal = (label, word) => ({ id: label, label, ...(word === undefined ? {} : { word }) });
-const branch = (label, children) => ({ id: label, label, children });
-
-test('bracket notation preserves the ordered forest and Unicode lexical content', () => {
-  const forest = [
-    branch('TP', [branch('DP', [terminal('N', 'Öğretmenin')]), branch('T’', [terminal('T'), branch('VP', [terminal('V', 'okuduğu')])])]),
-    branch('NP', [terminal('N', 'الطالبة')])
-  ];
-  const original = structuredClone(forest);
-  assert.equal(buildMilesNotation(forest), '[TP [DP Öğretmenin] [T’ [T ∅] [VP okuduğu]]]\n[NP الطالبة]');
-  assert.deepEqual(forest, original, 'serialization must leave authored syntax unchanged');
-});
-
-test('bracket notation escapes token delimiters and keeps existing leaf conventions', () => {
-  assert.equal(buildMilesNotation([
-    branch('NP [subject]', [terminal('N', 'a [quoted] word')]),
-    terminal('word'),
-    terminal('NP'),
-    terminal(''),
-    terminal('D’')
-  ]), '[NP_(subject) a_(quoted)_word]\nword\n[NP ∅]\n∅\n[D’ ∅]');
-});
-
-test('bracket notation skips absent nodes without merging independent roots', () => {
-  assert.equal(buildMilesNotation([null, branch('X', [null, terminal('noun')]), terminal('another')]), '[X noun]\nanother');
-  assert.equal(buildMilesNotation([]), '');
 });

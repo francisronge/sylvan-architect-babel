@@ -27,7 +27,6 @@ dist-ssr
 !.artifacts/helpers/
 .artifacts/helpers/*
 !.artifacts/helpers/loadPlaywright.cjs
-!.artifacts/helpers/surfaceTokens.cjs
 !.artifacts/quarantine/
 .artifacts/quarantine/*
 !.artifacts/quarantine/legacy-harnesses/

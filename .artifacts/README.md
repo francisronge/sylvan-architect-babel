@@ -6,8 +6,6 @@ This folder holds research harness helpers. Nothing in the app imports them.
   harnesses (`scripts/verifyRelationOrchard.cjs` and the research scripts under
   `docs/research/data/`). Set `BABEL_CHROME_BIN` only when using a specific
   local Chrome/Chromium executable.
-- `helpers/surfaceTokens.cjs` is an older CommonJS surface tokenizer kept for
-  research scripts; no current script imports it.
 
 Current topology:
 
