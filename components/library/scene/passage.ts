@@ -57,12 +57,12 @@ export function stair(detail: boolean) {
       if (!detail) {
         g.box(x,y+.35+postRise/2,z,.022,.7+postRise,.022,gilt,brass);
       } else if (outer && (i===1 || i===STAIR_STEPS-1)) {
-        g.lathe(x,high,z,[[-postRise,.051],[.009-postRise,.051],[.018-postRise,.046],[.049,.043],[.079,.032],[.142,.03],[.192,.024],[.561,.024],[.608,.036],[.632,.03],[.709,.026],[.738,.04],[.766,.023]],gilt,brass,12);
+        g.lathe(x,high,z,[[-postRise,.051],[.009-postRise,.051],[.018-postRise,.046],[.049,.043],[.079,.032],[.142,.03],[.192,.024],[.561,.024],[.608,.036],[.632,.03],[.709,.026],[.738,.04],[.766,.023]],gilt,brass,18);
         g.lathe(x,high,z,[[.18,.025],[.202,.028],[.529,.028],[.574,.025]],green,Surface.wood);
         g.orb(x,high+.78,z,.043,0x1b7559,Surface.glass,8);
       } else {
         const foot=outer?.026:.016;
-        g.lathe(x,high,z,[[-postRise,foot],[.009-postRise,foot],[.017-postRise,foot*.82],[.052,.016],[.091,.013],[.387,.01],[.42,.023],[.452,.014],[.669,.011],[.693,.025]],gilt,brass,8);
+        g.lathe(x,high,z,[[-postRise,foot],[.009-postRise,foot],[.017-postRise,foot*.82],[.052,.016],[.091,.013],[.24,.01],[.372,.0115],[.386,.011],[.394,.018],[.408,.0232],[.42,.0245],[.432,.0232],[.446,.018],[.454,.011],[.47,.0125],[.669,.011],[.693,.025]],gilt,brass,12,true);
       }
     }
   }

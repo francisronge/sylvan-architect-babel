@@ -86,15 +86,24 @@ export class Joinery {
   }
 
   // Rotational profile around Y. Consecutive pairs are [height, radius].
-  lathe(x: number, y: number, z: number, profile: UV[], colour: number, finish: Finish, sides = 12) {
+  lathe(x: number, y: number, z: number, profile: UV[], colour: number, finish: Finish, sides = 12, turned = false) {
+    // Turned work rounds each ring into the next. Sharp profiles keep a
+    // separate normal on either side of every edge.
+    const slope = (h: number): UV => {
+      const a = profile[Math.max(0, h - 1)], b = profile[Math.min(profile.length - 1, h + 1)];
+      return [b[0] - a[0], a[1] - b[1]];
+    };
     for (let h = 1; h < profile.length; h++) {
       const [y0, r0] = profile[h - 1], [y1, r1] = profile[h];
+      const flat: UV = [y1 - y0, r0 - r1];
+      const lower = turned ? slope(h - 1) : flat, upper = turned ? slope(h) : flat;
       const start = this.vertices.length / 3;
       for (let j = 0; j <= sides; j++) {
         const t = j * TAU / sides, s = Math.sin(t), c = Math.cos(t);
-        const n = this.axis.set(s * (y1 - y0), r0 - r1, c * (y1 - y0)).transformDirection(this.frame);
-        this.vertex([x + s * r0, y + y0, z + c * r0], n, colour, finish, j / sides, y0);
-        this.vertex([x + s * r1, y + y1, z + c * r1], n, colour, finish, j / sides, y1);
+        this.axis.set(s * lower[0], lower[1], c * lower[0]).transformDirection(this.frame);
+        this.vertex([x + s * r0, y + y0, z + c * r0], this.axis, colour, finish, j / sides, y0);
+        this.axis.set(s * upper[0], upper[1], c * upper[0]).transformDirection(this.frame);
+        this.vertex([x + s * r1, y + y1, z + c * r1], this.axis, colour, finish, j / sides, y1);
         if (j) {
           const k = start + (j - 1) * 2;
           this.indices.push(k, k + 2, k + 3, k, k + 3, k + 1);

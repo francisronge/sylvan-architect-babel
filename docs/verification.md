@@ -19,6 +19,10 @@ in hooks or inside the selected cases. Stop once the affected behavior is
 verified. The complete suites below are for CI, merge, release and explicit
 full-suite requests.
 
+After a change to the Library's light, carpentry or bindings, run
+`node scripts/exposeArrival.mjs` on a machine with a graphics processor. It
+redraws the still shown while the room loads, which must match the live room.
+
 ## Setup
 
 Use Node 24 and `npm ci`. Install the locked browser runtimes with

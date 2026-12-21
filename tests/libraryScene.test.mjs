@@ -809,3 +809,25 @@ test('the tall hall faces never share a patch of wall with a second finish',asyn
     assert.ok(walls.length>0);
   } finally {hall.dispose();}
 });
+
+test('no two ordinary spines in a gallery carry the same lettering, and neighbours share none of it', async () => {
+  const {WALLS,ROWS,COLUMNS,ORDINARY_DIES,spineDies}=await import('../components/library/scene/architecture.ts');
+  const deal=spineDies(),shelves=new Map();
+  for(const wall of WALLS)for(let row=0;row<ROWS;row++)for(let column=0;column<COLUMNS;column++){
+    shelves.set([wall,row,column].join(),deal({wall,row,column}));
+  }
+  const dies=[...shelves.values()];
+  assert.equal(new Set(dies).size,dies.length);
+  // From 127.5 the shader reads a die as one of the reader's own books.
+  assert.ok(Math.max(...dies)<127.5);
+  assert.equal(dies.filter(die=>die>=ORDINARY_DIES).length,3,'each named volume stands on one shelf');
+  for(const [key,die] of shelves){
+    const [wall,row,column]=key.split(',').map(Number);
+    for(const [down,along] of [[0,1],[0,2],[0,3],[1,-1],[1,0],[1,1]]){
+      const other=shelves.get([wall,row+down,column+along].join());
+      if(other===undefined)continue;
+      assert.notEqual(Math.floor(other),Math.floor(die));
+      assert.notEqual(other%1,die%1);
+    }
+  }
+});

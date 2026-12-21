@@ -11,6 +11,13 @@ function slab(g: Joinery, y: number, a: number, b: number, colour: number, floor
   g.quad(points[0], points[1], points[2], points[3], colour, floor ? Surface.floor : Surface.wood);
 }
 
+// A slim spindle swells into a pear above and below one round knop.
+const SPINDLE: UV[] = [[.079,.013],[.092,.013],[.1,.0075],[.15,.0072],[.2,.0088],[.236,.0118],[.25,.0085]];
+const KNOP: UV[] = [[.248,.008],[.253,.0125],[.262,.0178],[.272,.0208],[.281,.0216],[.29,.0208],[.3,.0178],[.309,.0125],[.314,.008]];
+const TOP: UV[] = [[.312,.0085],[.326,.0118],[.362,.0088],[.42,.0072],[.462,.0075],[.47,.0125],[.489,.0125]];
+const FOOT: UV[] = [[.079,.045],[.098,.045],[.106,.038],[.115,.031],[.13,.0275],[.146,.0285],[.156,.0275],[.166,.022],[.18,.0195]];
+const NECK: UV[] = [[.41,.0195],[.424,.022],[.436,.0285],[.448,.031],[.459,.027],[.47,.0275],[.481,.036],[.49,.044]];
+
 function rail(g: Joinery, detailed: boolean) {
   const w = WELL * TAN * 2;
   g.box(0, -.106, -WELL, w + .015, LEVEL - CEILING, .032, SHADE);
@@ -30,7 +37,9 @@ function rail(g: Joinery, detailed: boolean) {
     if (!detailed) {
       if (i % 2 === 0) g.box(x, .29, -WELL, .021, .44, .018, BRONZE, brass);
     } else if (i === -4 || i === 0) {
-      g.lathe(x, 0, -WELL, [[.07,.044],[.11,.044],[.13,.028],[.16,.028],[.18,.019],[.41,.019],[.44,.031],[.48,.032],[.51,.045]], BRASS, brass, 10);
+      g.lathe(x, 0, -WELL, FOOT, BRASS, brass, 18, true);
+      g.lathe(x, 0, -WELL, [[.18,.0195],[.41,.0195]], BRASS, brass, 10);
+      g.lathe(x, 0, -WELL, NECK, BRASS, brass, 18, true);
       g.lathe(x, 0, -WELL, [[.187,.022],[.397,.022]], EMERALD, Surface.wood, 8);
       if (i === -4) {
         g.lathe(x,0,-WELL,[[.52,.055],[.55,.055],[.569,.028],[.58,.03]],BRASS, brass);
@@ -38,8 +47,9 @@ function rail(g: Joinery, detailed: boolean) {
         g.lathe(x,0,-WELL,[[.63,.025],[.643,.01]],GOLD,brass);
       }
     } else {
-      g.lathe(x,0,-WELL,[[.075,.012],[.22,.008],[.28,.015],[.34,.008],[.49,.012]], BRONZE, brass, 6);
-      g.lathe(x,0,-WELL,[[.253,.01],[.28,.022],[.307,.01]], GOLD, brass, 6);
+      g.lathe(x, 0, -WELL, SPINDLE, BRONZE, brass, 10, true);
+      g.lathe(x, 0, -WELL, KNOP, GOLD, brass, 14, true);
+      g.lathe(x, 0, -WELL, TOP, BRONZE, brass, 10, true);
     }
   }
 }

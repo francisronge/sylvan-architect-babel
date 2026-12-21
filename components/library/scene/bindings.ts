@@ -3,7 +3,7 @@ import {
 } from 'three';
 import {
   BOARDS, CASE, COLUMNS, DEPTH, HEIGHT, ROWS, SIDE, SLOTS, WALLS, WIDTH,
-  bindingSetback, inscription, randomSource, slotKey, slotX, slotY, wallPoint, type Slot,
+  bindingSetback, inscription, randomSource, slotKey, slotX, slotY, spineDies, wallPoint, type Slot,
 } from './architecture.ts';
 import { Joinery, Surface, type XYZ } from './joinery.ts';
 import { MAP_SIZE, type Chart } from './irradiance.ts';
@@ -69,7 +69,7 @@ function batch(materials:Materials, geometry:ReturnType<Joinery['bake']>) {
 }
 
 export function shelve(materials: Materials, detail: number, charts?: Chart[], animate=false) {
-  const rand = randomSource(410);
+  const rand = randomSource(410), stamp = spineDies();
   const {mesh,style,chart}=batch(materials,binding(detail));
   const slotIndices = new Map<number,number>();
   const impressions: number[] = [];
@@ -94,7 +94,7 @@ export function shelve(materials: Materials, detail: number, charts?: Chart[], a
       const rect=charts?.[WALLS.indexOf(wall)*ROWS+row];
       if (rect) chart.setXYZW(index,(rect.x+rect.w*column/COLUMNS)/MAP_SIZE,rect.y/MAP_SIZE,
         rect.w/COLUMNS/MAP_SIZE,rect.h/MAP_SIZE);
-      const die = Math.floor(rand()*128);
+      const die = stamp({ wall, row, column });
       impressions.push(die);
       style.setXYZW(index,(dye>>16)*(factor+warmth)/255,((dye>>8)&255)*factor/255,(dye&255)*(factor-warmth)/255,die);
       slotIndices.set(slotKey({ wall, row, column }),index++);

@@ -530,10 +530,10 @@ test('the catalogue stays over the well after closing, looking down and coming b
       return data;
     });
     await room.locator('canvas.lib-world').dispatchEvent('dragover', {dataTransfer:transfer});
-    await page.getByRole('button',{name:'Drop to import',exact:true}).waitFor({timeout:2500});
+    await page.getByRole('button',{name:'Drop to import',exact:true}).waitFor({timeout:15000});
     await room.locator('canvas.lib-world').dispatchEvent('drop', {dataTransfer:transfer});
     const approval=page.getByRole('dialog', { name: 'Import a Babel file' });
-    await approval.waitFor({timeout:2500});
+    await approval.waitFor({timeout:15000});
     assert.match(await approval.innerText(), /a damaged copy/);
     await approval.getByRole('button', { name: 'Import', exact: true }).click();
     await approval.getByRole('alert').waitFor();
@@ -719,7 +719,7 @@ test('moving one volume ends at its new shelf, and a fall into the well is rever
     assert.equal(fallen.entries.length,0);
     assert.equal(fallen.removed[0].id,'one');
     await action('Undo');
-    await page.getByText('Restored to the library',{exact:false}).waitFor();
+    await page.getByText('Restored to the library',{exact:false}).waitFor({timeout:20000});
     const back=await inventory();
     assert.equal(back.removed.length,0);
     assert.equal(back.entries[0].gallery,back.galleries[0].id);

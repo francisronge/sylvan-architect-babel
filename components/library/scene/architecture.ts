@@ -91,6 +91,30 @@ export function inscription(id:string) {
   for(const letter of id)seed=Math.imul(seed^letter.codePointAt(0)!,16777619);
   return ((seed>>>16)^seed)&127;
 }
+// Three volumes the librarian of the story names. Their dies are the last of
+// the atlas, and no other book on the shelves is stamped with them.
+export const TITLES = ['combed thunder', 'the plaster cramp', 'axaxaxas mlo'] as const;
+export const ORDINARY_DIES = 128 - TITLES.length;
+const named = [7, 15, 24].map(column => ({ wall: 1, row: 3, column }));
+// A die for the ornament and, in 128ths, another for the label. Both are
+// dealt in strides, so a repeat is never on a neighbouring shelf, and no pair
+// is dealt twice: in all the Library there are no two identical books.
+export function spineDies() {
+  const used = new Set<number>();
+  let dealt = 0;
+  return (slot: Slot) => {
+    const title = named.findIndex(s => slotKey(s) === slotKey(slot));
+    let die: number;
+    do {
+      const deck = Math.floor(dealt / ORDINARY_DIES);
+      const body = title < 0 ? (dealt * 53 + deck * 31) % ORDINARY_DIES : ORDINARY_DIES + title;
+      die = body + (dealt * 45 + (dealt >> 7) * 23) % 128 / 128;
+      dealt++;
+    } while (used.has(die));
+    used.add(die);
+    return die;
+  };
+}
 export const bindingSetback=(die:number)=>.007*Math.sin(die*9.02);
 export function slotKey({ wall, row, column }: Slot) {
   return (wall * ROWS + row) * COLUMNS + column;

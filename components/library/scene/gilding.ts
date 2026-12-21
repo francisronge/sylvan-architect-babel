@@ -1,5 +1,5 @@
 import { CanvasTexture, LinearFilter, LinearMipmapLinearFilter } from 'three';
-import { randomSource, TAU } from './architecture.ts';
+import { ORDINARY_DIES, randomSource, TAU, TITLES } from './architecture.ts';
 import { LINE_COUNT, PAGE_COUNT, pageText, SYMBOLS } from './libraryText.ts';
 
 type Pen = CanvasRenderingContext2D;
@@ -151,7 +151,9 @@ export function spineAtlas() {
     c.scale(.75, .75);
     const n = 3 + Math.floor(rand() * 6);
     c.fillStyle = c.strokeStyle = '#f00';
-    const modest = rand() < .54;
+    const plain = rand() < .54;
+    const title = TITLES[i - ORDINARY_DIES];
+    const modest = plain || title !== undefined;
     for (const y of [23, 72, 202, 360, 447, 489]) {
       const weight = rand() * 2 + 1;
       if (!modest || y < 100 || y > 400) {
@@ -189,7 +191,8 @@ export function spineAtlas() {
       c.save();
       c.translate(1,282); c.rotate(Math.PI / 2);
       c.font = 'italic 27px "Crimson Pro", Georgia, serif';
-      c.fillText(randomWord(10),0,7,136);
+      const word = plain ? randomWord(10) : '';
+      c.fillText(title ?? word,0,7,136);
       c.restore();
     }
     if (i % 4 !== 2) {
