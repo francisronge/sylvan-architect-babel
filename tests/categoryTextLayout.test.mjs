@@ -326,6 +326,12 @@ test('a shared-feature label reads as a phrase with no head category', () => {
     assert.equal(readCategoryLabel(label), undefined, label);
 });
 
+test('a repeated category in angle brackets is an adjunction label with that category', () => {
+  for (const [label, head] of [['⟨v,v⟩', 'v'], ['⟨v*, v*⟩', 'v'], ['<T,T>', 'T'], ['⟨C, C⟩', 'C']])
+    assert.deepEqual(reading(label), { kind: 'head', head, labelling: undefined, members: [head] }, label);
+  assert.equal(readCategoryLabel('⟨v,T⟩'), undefined);
+});
+
 test('set notation reads as an unlabelled phrase unless it may be a complex head or names its label', () => {
   for (const label of ['{T, vP}', '{DP, vP}', '{T[uφ:_], vP}', '{DP, {T, vP}}', '{⟨φ,φ⟩, CP}', '{<φ,φ>, CP}'])
     assert.deepEqual(reading(label), { kind: 'phrase', head: '', labelling: 'unlabelled', members: [] }, label);

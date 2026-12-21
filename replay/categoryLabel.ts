@@ -50,6 +50,11 @@ const withoutFeatures = (label: string): string => {
  * of either member, so the set reads as phrasal with no head category and
  * neither member projects. A pair of different features is not this notation.
  *
+ * Adjunction labels. In Chomsky 1995 (ch. 4) the same brackets around a repeated
+ * category label an adjunction structure: ⟨v,v⟩ is v with something adjoined
+ * to it. That object still has the category v, so ⟨v,v⟩ and ⟨v*,v*⟩ read as v and
+ * v* do, and structure decides whether it is a complex head or a phrase.
+ *
  * Unlabelled objects. Merge(α, β) = {α, β} carries no label (Chomsky 2013), so
  * set notation lists members without naming a label, and α, β, γ, δ stand for
  * syntactic objects whose label is not (yet) determined. Babel does not run
@@ -68,7 +73,8 @@ const withoutFeatures = (label: string): string => {
  * like V_give. A root that takes a complement projects √P (Harley 2014 "On
  * the identity of roots"). */
 const SHARED_FEATURE = /^(?:⟨([^⟨⟩,]+),([^⟨⟩,]+)⟩|<([^<>,]+),([^<>,]+)>|〈([^〈〉,]+),([^〈〉,]+)〉)$/u;
-const FEATURE_NAME = /^[A-Za-z\p{Script=Greek}][\p{L}\p{N}]*$/u;
+// Features the labeling literature shares: φ, Q, wh and the criterial Top, Foc and Rel.
+const FEATURE_NAME = /^(?:\p{Script=Greek}[\p{L}\p{N}]*|phi|Q|wh|top|foc|rel|case)$/iu;
 const PLACEHOLDER = /^[αβγδ]$/u;
 const ROOT = /^√(?:(P)|[\p{L}\p{N}_-]*)(⁰|°|\^?0|[′’'])?$/u;
 const OPENERS: Record<string, string> = { '{': '}', '[': ']', '(': ')', '⟨': '⟩', '〈': '〉', '<': '>' };
@@ -96,7 +102,8 @@ const unlabelled = (category: string, labelling: 'shared-feature' | 'unlabelled'
 /** Shared-feature, set and placeholder labels; undefined for anything else. */
 const readLabellingNotation = (text: string): CategoryShape | undefined => {
   const pair = SHARED_FEATURE.exec(text)?.slice(1).filter(Boolean).map(feature => feature.trim());
-  if (pair) return pair[0] === pair[1] && FEATURE_NAME.test(pair[0]) ? unlabelled(text, 'shared-feature') : undefined;
+  if (pair) return pair[0] !== pair[1] ? undefined
+    : FEATURE_NAME.test(pair[0]) ? unlabelled(text, 'shared-feature') : readCategoryLabel(pair[0]);
   if (PLACEHOLDER.test(text)) return unlabelled(text, 'unlabelled');
   const members = setMembers(text);
   if (!members) return;
