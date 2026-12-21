@@ -6,7 +6,7 @@ export const initialReplayStepIndex = (
   relation?: { stageIndex: number; relationIndex: number },
   savedStep?: number
 ): number => {
-  if (Number.isSafeInteger(savedStep) && savedStep >= 0) {
+  if (savedStep !== undefined && Number.isSafeInteger(savedStep) && savedStep >= 0) {
     return Math.min(savedStep, Math.max(0, steps.length - 1));
   }
   if (!relation) return 0;

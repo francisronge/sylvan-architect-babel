@@ -535,6 +535,7 @@ export const inferFutureWorkspaceRootOrder = (
   let bestPreferredOrder: string[] | null = null;
   let bestMergedRoots = -1;
   let bestDepthScore = -1;
+  const pathLength = (path: number[] | null): number => path ? path.length : 0;
   const firstAttachments = new Map<string, SyntaxNode>();
   let previousParents = new Map<string, SyntaxNode | null>();
   for (let futureFrameIndex = currentFrameIndex + 1; futureFrameIndex < frames.length; futureFrameIndex += 1) {
@@ -611,7 +612,7 @@ export const inferFutureWorkspaceRootOrder = (
         return left.originalIndex - right.originalIndex;
       })
       .map(({ id }) => id);
-    const depthScore = rootMembership.reduce((total, entry) => total + (entry.localPath?.length || 0), 0);
+    const depthScore = rootMembership.reduce((total, entry) => total + pathLength(entry.localPath), 0);
     if (preferredOrder.length !== currentRoots.length)
       break;
     if (mergedRoots > bestMergedRoots

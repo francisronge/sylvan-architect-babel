@@ -165,9 +165,10 @@ export function planCoherentWorkspace({ scenes, baseline, direction, render, met
     });
   const native = withClearance(preferred, WORKSPACE_INITIAL_CLEARANCE_CORRECTIONS);
   preferred = native.preferences; diagnostic.corrections += native.corrections;
-  let best = native.value;
-  if (!best)
+  const initialBest = native.value;
+  if (!initialBest)
     return failed('contour', String(initialFailure ?? 'Complete preferred contours have incompatible current geometry or temporal witnesses.'));
+  let best: NonNullable<typeof initialBest> = initialBest;
   let placement = placeRigidGroups(best.graph, referenceFrames);
   if (placement.accepted === false)
     return failed('clearance', placement.reason);

@@ -279,6 +279,7 @@ const TreeVisualizer: React.FC<TreeVisualizerProps> = ({
     if (!layoutsReplay) return null;
     if (!committedDerivationFrame) {
       return {
+        id: '__derivation_workspace_root__',
         label: DERIVATION_WORKSPACE_ROOT_LABEL,
         replayOrigin: { kind: 'workspace' },
         children: []

@@ -79,7 +79,7 @@ export function Compose({reading,stage,recipe,ids,select,submit,visible,changed}
   return <>
     <div className="ann-roles">
       {ordered.map((id,i)=>{
-        const label=nodeName(available.find(n=>n.id===id)??{label:id});
+        const label=nodeName(available.find(n=>n.id===id)??{id,label:id});
         const role=recipe.roles[i];
         return <label key={role} title={label}>
           <small>{role} <ChevronDown size={12}/></small>

@@ -207,8 +207,9 @@ function exactContact(a: PlaqueRect, b: PlaqueRect, shiftedX: number, dx: number
       control2: { x: b.curve.control2.x + dx, y: b.curve.control2.y + 0 },
       target: { x: b.curve.target.x + dx, y: b.curve.target.y + 0 }
     } } : {}) };
-  return (!a.curve || cubicIntersectsRect(a.curve, shifted, a.curvePadding))
-    && (!shifted.curve || cubicIntersectsRect(shifted.curve, a, shifted.curvePadding));
+  const aCurve = a.curve, shiftedCurve = shifted.curve;
+  return (!aCurve || cubicIntersectsRect(aCurve, shifted, a.curvePadding ?? 0))
+    && (!shiftedCurve || cubicIntersectsRect(shiftedCurve, a, shifted.curvePadding ?? 0));
 }
 
 export function workspaceContourPairCollision(pair: WorkspaceContourPair, dx: number): [PlaqueRect, PlaqueRect] | undefined {
@@ -231,6 +232,7 @@ export function workspaceContourPairCollision(pair: WorkspaceContourPair, dx: nu
   }
   for (let index = 0; index < indices.length; index += 2) {
     const a = pair.left[indices[index]], b = pair.rightByY[indices[index + 1]];
+    if (!a || !b) continue;
     const shiftedX = b.x + dx;
     const width = Math.min(a.x + a.width, shiftedX + b.width) - Math.max(a.x, shiftedX);
     if (!(width > 1e-6 && Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y) > 1e-6)) continue;

@@ -271,7 +271,7 @@ export const planStageRelations = (compilation: ReplayCompilation, stage: Replay
       ...sourceSubtreeNodeIds,
       ...sourceContainerNodeIds,
       ...placement.sourceNodeIds
-    ].filter(Boolean))));
+    ].filter((id): id is string => Boolean(id)))));
   });
   // The new parents each neutral claim's moment introduces with its output.
   const transitionHostNodeIds = new Map([...fallbackTransitionOwnership]

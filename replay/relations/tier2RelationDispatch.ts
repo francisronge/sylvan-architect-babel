@@ -76,6 +76,19 @@ import {
  */
 
 const DEFAULT_SYNONYM_INDEX = buildTier2SynonymIndex();
+type DispatchRelationInput = {
+  registry: typeof productionRelationRegistry;
+  relation: DerivationStageRelation;
+  stageIndex: number;
+  relationIndex: number;
+  currentForest?: readonly SyntaxNode[];
+  priorForest?: readonly SyntaxNode[];
+  structuralMovement?: RecoveredMovement;
+};
+// The JavaScript dispatcher's inferred type omits the optional forest context.
+const dispatchRelationWithForest = dispatchRelation as unknown as (
+  input: DispatchRelationInput
+) => ReturnType<typeof dispatchRelation>;
 
 const evaluateClaims = (evidence: Tier2FacetEvidence, indexes: Tier2ForestIndexes): Tier2EvaluatedFacet[] => (
   TIER2_FACET_RECIPES
@@ -419,7 +432,7 @@ export const dispatchRelationClaims = (
     keepsChainIdentity,
     drawnMovements
   } = input;
-  const authoredTier1Dispatch = dispatchRelation({
+  const authoredTier1Dispatch = dispatchRelationWithForest({
     registry,
     relation,
     stageIndex,
@@ -446,7 +459,7 @@ export const dispatchRelationClaims = (
       ...Object.keys(registryEntry.signature.anchors.required),
       ...Object.keys(registryEntry.signature.anchors.optional)
     ].map(normalizeTier2Synonym).concat(authoredTier1Dispatch.roleBindings
-      .filter(binding => binding.field === 'anchors')
+      .filter((binding: { field: string; authoredRole: string }) => binding.field === 'anchors')
       .map(binding => normalizeTier2Synonym(binding.authoredRole)))
     : []);
   const declaredPrimaryAnchorConcepts = new Set<string>(registryEntry
@@ -729,7 +742,7 @@ export const dispatchRelationClaims = (
   });
   let primaryRelation = removeConsumedEvidence(relation, independentlyConsumedEvidence);
   const tier1Dispatch = registryEntry
-    ? dispatchRelation({
+    ? dispatchRelationWithForest({
       registry,
       relation: primaryRelation,
       stageIndex,

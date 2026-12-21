@@ -26,8 +26,7 @@ function span(value:[number,number]):[number,number] {
 }
 function node(source:SyntaxNode,depth=0):SyntaxNode {
   valid(depth<256);
-  const out:SyntaxNode={label:text(source.label)};
-  if(source.id!==undefined)out.id=text(source.id);
+  const out:SyntaxNode={id:text(source.id),label:text(source.label)};
   if(source.word!==undefined)out.word=text(source.word);
   if(source.silent!==undefined){valid(typeof source.silent==='boolean');out.silent=source.silent;}
   if(source.aliasIds!==undefined)out.aliasIds=source.aliasIds.map(text);

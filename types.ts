@@ -5,7 +5,7 @@ export interface SyntaxNode {
   tokenIndex?: number;
   silent?: boolean;
   surfaceSpan?: [number, number];
-  id?: string; // Optional ID for D3 indexing
+  id: string; // Every authored and derived syntax node has a stable D3 identity.
   aliasIds?: string[];
   lineageId?: string;
   /** Derived display ownership; excluded when projecting the authored syntax contract. */

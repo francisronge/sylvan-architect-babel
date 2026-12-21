@@ -37,7 +37,8 @@ export interface StructuralProjections<Node extends ProjectionNode = SyntaxNode>
   mayHaveAdjoined: (node: Node) => boolean;
 }
 
-const childrenOf = <Node extends ProjectionNode>(node: Node): Node[] => (Array.isArray(node.children) ? node.children : []) as Node[];
+const childrenOf = <Node extends ProjectionNode>(node: Node): Node[] =>
+  Array.isArray(node.children) ? node.children as unknown as Node[] : [];
 
 // Prose such as "T-projection" also states a level, which is read as notation.
 const PROSE_LEVEL = /^[A-Za-z\p{Script=Greek}]+[\s-]+(?:projection|phrase|bar)\b/iu;

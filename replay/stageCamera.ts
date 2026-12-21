@@ -554,9 +554,9 @@ export function buildReplayPlaqueSchedule(input: StageLayoutInput, coordinates?:
       if (!prior) return;
       const invalid = phase.scenes.some(scene => {
         const byId = indexHierarchyNodesByIdAndAliases(scene.nodes);
-        const pocket = projectPlaqueLayout(new Map([[request.index, projectPlaqueContent(prior, request)]]), id => byId.get(id)).get(request.index);
+        const pocket = projectPlaqueLayout(new Map([[request.index, projectPlaqueContent(prior, request)]]), stagePositionProvider(byId)).get(request.index);
         if (!pocket) return false;
-        const collections = projectPlaqueLayout(collectionReservations[phaseIndex] ?? new Map(), id => byId.get(id));
+        const collections = projectPlaqueLayout(collectionReservations[phaseIndex] ?? new Map(), stagePositionProvider(byId));
         return [...scene.reservedThrough(paintedBy), ...collections.values()].some(obstacle => !obstacle.enclosedPlaques?.has(key)
           && plaquesOverlap(pocket, obstacle));
       });

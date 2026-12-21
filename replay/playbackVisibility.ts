@@ -75,14 +75,14 @@ export const recountReplayProgress = (steps: PlaybackStep[], replayPlan?: Deriva
   return steps.map(step => {
     const index = step.replayFrameIndex;
     const stage = index === undefined ? undefined : getReplayPlanStage(replayPlan, index);
-    if (!stage || index === undefined)
+    if (!stage || index === undefined || !replayPlan)
       return step;
     const position = (positions.get(index) || 0) + 1;
     positions.set(index, position);
     return {
       ...step,
       replayStageStepIndex: position - 1,
-      replayProgressLabel: buildReplayProgressLabel(stage, replayPlan!.stages.length, position, counts.get(index)!)
+      replayProgressLabel: buildReplayProgressLabel(stage, replayPlan.stages?.length ?? 0, position, counts.get(index) ?? 0)
     };
   });
 };

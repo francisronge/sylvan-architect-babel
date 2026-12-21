@@ -369,7 +369,7 @@ export function createBindingDrawing({ activeDerivationFrameIndex, overlay,
     }
     host.append('ellipse')
       .attr('class', 'vr-domain-ellipse')
-      .attr('data-vr-outcome', primitive.outcome)
+      .attr('data-vr-outcome', primitive.outcome ?? null)
       .attr('cx', primitive.cx)
       .attr('cy', primitive.cy)
       .attr('rx', primitive.rx)

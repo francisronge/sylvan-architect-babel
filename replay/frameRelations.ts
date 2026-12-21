@@ -235,7 +235,8 @@ export const getFrameRelations = (
         ...interpretedStep,
         registeredEntryId: dispatch.primaryClaim.registryEntryId,
         resolvedAnchors: authoredStep.resolvedAnchors?.map(anchor => {
-          const binding = dispatch.tier1Dispatch.roleBindings.find(binding => binding.field === 'anchors' && binding.authoredRole === anchor.role);
+          const bindings = dispatch.tier1Dispatch.roleBindings as ReadonlyArray<{ field: string; authoredRole: string; role: string }>;
+          const binding = bindings.find(binding => binding.field === 'anchors' && binding.authoredRole === anchor.role);
           return binding && binding.role !== anchor.role
             ? { ...anchor, role: binding.role, authoredRole: anchor.role } : anchor;
         })

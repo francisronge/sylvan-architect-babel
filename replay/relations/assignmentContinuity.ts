@@ -94,14 +94,15 @@ export function recoverAssignmentContinuity(evidence: Tier2FacetEvidence, contex
       || prior.lineage && prior.lineage !== current.lineage) return false;
     let matched = current.id === id;
     const seen = new Set<string>();
-    while (current.parent !== prior.parent) {
+    while (current && current.parent !== prior.parent) {
       if (!current.parent || seen.has(current.id)) return false;
       seen.add(current.id);
       const wrapper = nodes.get(current.parent);
       if (!wrapper || wrapper.headCategory !== prior.headCategory || wrapper.children.length !== 2
         || wrapper.children.filter(child => nodes.get(child)?.headCategory === wrapper.headCategory).length !== 1
         || !wrapper.children.includes(current.id)) return false;
-      const adjunct = wrapper.children.find(child => child !== current.id);
+      const currentId = current.id;
+      const adjunct = wrapper.children.find(child => child !== currentId);
       if (!adjunct || !onlyHeads(adjunct)) return false;
       current = wrapper;
       matched ||= current.id === id;

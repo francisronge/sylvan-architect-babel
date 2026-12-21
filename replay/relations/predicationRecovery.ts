@@ -53,7 +53,7 @@ export function recoverPredication(evidence: Tier2FacetEvidence): EvidenceScope[
   if (!establishesAssignment(evidence)) return [];
   const qualified = recoverQualifiedPredication(evidence);
   if (qualified.length) return qualified;
-  if (!isPredicationDescription(evidence.relationName)) return [];
+  if (!evidence.relationName || !isPredicationDescription(evidence.relationName)) return [];
   const anchors = evidence.authoredCurrentAnchors ?? [];
   const predicates = anchors.filter(entry => entry.concepts.includes('predicate')
     || /^(?:predicated )?property$/u.test(normalizeTier2Synonym(entry.key)));

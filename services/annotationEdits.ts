@@ -67,7 +67,8 @@ function wordOccurrences(stages: DerivationStage[], id: string, word: string, st
       }
     }
     for (const link of links) {
-      if (link.renderFamily === 'trajectory') pair(byId.get(link.sourceNodeId), byId.get(link.targetNodeId));
+      if (link.renderFamily === 'trajectory' && link.sourceNodeId && link.targetNodeId)
+        pair(byId.get(link.sourceNodeId), byId.get(link.targetNodeId));
     }
   }
   const group = new Set([id]);

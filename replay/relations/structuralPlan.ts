@@ -505,7 +505,7 @@ export const structuralFacetPlan = {
   },
   'organization.large-anchor-set': (context: FacetPlanContext) => {
     const { evidence, push, base, facet, relationRef, nodes } = context;
-    const roleEntries = evidence.authoredCurrentAnchors.filter((entry) => (
+    const roleEntries = (evidence.authoredCurrentAnchors ?? []).filter((entry) => (
       entry.concepts.includes('large.anchor.array')
     ));
     push({

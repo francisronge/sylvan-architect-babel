@@ -28,6 +28,7 @@ export const buildMovementProtectedNodeIds = (resolvedRelationLinks?: ResolvedRe
 };
 
 export const markTriangulatedNodes = (rootHierarchy: HierNode, protectedNodeIds?: Set<string>) => {
+  const protectedIds = protectedNodeIds ?? new Set<string>();
   rootHierarchy.each((d) => {
     const label = (d.data.label || "").trim().toUpperCase();
     const isBackbone = label.startsWith('CP') ||
@@ -43,8 +44,8 @@ export const markTriangulatedNodes = (rootHierarchy: HierNode, protectedNodeIds?
       label === 'v';
     const isPhrase = label.endsWith('P');
     const terminals = getTerminalWords(d.data);
-    const containsProtectedMovementNode = (protectedNodeIds?.size || 0) > 0
-      ? d.descendants().some((descendant) => protectedNodeIds.has(getNodeId(descendant)))
+    const containsProtectedMovementNode = protectedIds.size > 0
+      ? d.descendants().some((descendant) => protectedIds.has(getNodeId(descendant)))
       : false;
     if (isPhrase && !isBackbone && !containsProtectedMovementNode && terminals.length >= 2) {
       (d as any).isTriangulated = true;
