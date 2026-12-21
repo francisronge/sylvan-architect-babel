@@ -101,6 +101,23 @@ test('labels prefer an exact match and relation names stay forgiving',()=>{
 const book={title:'A Question',sentence:'What did Mia see?',note:'Private preface. Compare the reconstructed reading with binding.'};
 const match=(query,words)=>search.matchBook(book,search.searchQuery(query),words);
 
+test('a copy can be found by a visible tree note without revealing hidden notes or earlier edits',()=>{
+  const annotation={
+    name:'Object shift',sentence:'Which book did she read?',
+    notes:[{text:'Why accusative?'},{text:'Private answer',hidden:true}],
+    past:[{annotation:{notes:[{text:'Previous wording'}]}}],
+  };
+  const copy={tree:{label:'VP'},annotation};
+  const words=search.syntaxTerms({analyses:[copy]},()=>assert.fail('an annotated copy needs its current text on every visit'));
+  assert.equal(match('shift',words),'Analysis · Object shift');
+  assert.equal(match('which',words),'Sentence · Which book did she read?');
+  assert.equal(match('VP',words),'Node · VP');
+  assert.equal(match('Mia "why accusative"',words),'Tree note · Why accusative?');
+  assert.equal(match('answer',words),undefined);
+  assert.equal(match('previous',words),undefined);
+  assert.equal(match('accusative',search.syntaxTerms({analyses:[{annotation:{...annotation,hideNotes:true}}]})),undefined);
+});
+
 test('unquoted words can match across title, sentence, private note and syntax in any order',()=>{
   assert.equal(match('question A'),'');
   assert.equal(match('what QUESTION'),book.sentence);

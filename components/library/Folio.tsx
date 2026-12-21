@@ -89,7 +89,7 @@ export function Folio({label,moving,close,layout,flat,children,tabs,fullIndex,ca
   </section>;
 }
 
-export function Leaf({left=false,children,heading,numero,show=true,back}:{left?:boolean;children:ReactNode;heading:string;numero?:string|number;show?:boolean;back?:ReactNode}) {
+export function Leaf({left=false,children,heading,numero,show=true,back}:{left?:boolean;children:ReactNode;heading:string;numero?:ReactNode;show?:boolean;back?:ReactNode}) {
   return <div className={'lib-leaf '+(left?'verso':'recto')+(show?'':' lib-folded')}>
     <header className="lib-running">{back}{heading&&<span>{heading}</span>}<i/>{numero}</header>
     {children}

@@ -11,7 +11,7 @@ export function searchQuery(text:string) {
   return [...new Set(Array.from(parts,m=>normalized(m[1]??m[0])).filter(Boolean))];
 }
 
-type Word={kind:Term[0];text:string;key:string;lower:string};
+type Word={kind:Term[0]|'Sentence'|'Analysis'|'Tree note';text:string;key:string;lower:string};
 
 function analysisTerms(parse:ParseBundle['analyses'][number]) {
   const words=new Map<string,Term>();
@@ -31,11 +31,17 @@ function analysisTerms(parse:ParseBundle['analyses'][number]) {
   return [...words.values()];
 }
 
-export function searchWords(terms:Term[]) {
+export function searchWords(terms:Term[],annotation?:ParseBundle['analyses'][number]['annotation']) {
   const words:Word[]=[];
-  for(const [kind,text] of terms){
+  function add(kind:Word['kind'],text:string) {
     const key=normalized(text);
     if(key)words.push({kind,text,key,lower:key.toLowerCase()});
+  }
+  if(annotation?.sentence)add('Sentence',annotation.sentence);
+  if(annotation?.name)add('Analysis',annotation.name);
+  for(const [kind,text] of terms)add(kind,text);
+  if(annotation && !annotation.hideNotes) {
+    for(const note of annotation.notes)if(!note.hidden)add('Tree note',note.text.trim().replace(/\s+/gu,' '));
   }
   return words;
 }
@@ -43,8 +49,10 @@ export function searchWords(terms:Term[]) {
 export function syntaxTerms(bundle:ParseBundle,save?:(index:number,terms:Term[])=>void) {
   return bundle.analyses.flatMap((parse,i)=>{
     const terms=analysisTerms(parse);
-    save?.(i,terms);
-    return searchWords(terms);
+    // A cached syntax-only hit would skip the copy's notes on the next visit.
+    // Keep reader-written text in memory and out of the persistent index.
+    if(!parse.annotation)save?.(i,terms);
+    return searchWords(terms,parse.annotation);
   });
 }
 
@@ -68,15 +76,16 @@ export function syntaxMatch(words:Word[],term:string) {
     if(precise?word.key===key:word.lower===lower)return word.kind+' · '+word.text;
     if(!partial&&(precise?category(word.key,key):word.lower.includes(lower)))partial=word;
   }
+  if(partial?.kind==='Tree note')return excerpt(partial.text,partial.lower.indexOf(lower),lower.length,partial.kind);
   if(partial)return partial.kind+' · '+partial.text;
 }
 
 // A title already on the page needs no gloss. Quote a private note only
 // if the reader explicitly searched its contents, once for the whole row.
-function excerpt(note:string,hit:number,length:number) {
+function excerpt(note:string,hit:number,length:number,kind='Note') {
   const from=hit>10?Math.max(0,note.lastIndexOf(' ',hit-1)+1):0;
   const end=Math.max(hit+length+34,from+48);
-  return 'Note · '+(from?'…':'')+note.slice(from,end)+(note.length>end?'…':'');
+  return kind+' · '+(from?'…':'')+note.slice(from,end)+(note.length>end?'…':'');
 }
 
 export function matchBook(book:Book,query:string[],words?:Word[]) {

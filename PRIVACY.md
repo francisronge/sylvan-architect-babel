@@ -31,8 +31,9 @@ backups and removes each one when you permanently erase the last copy of
 its analysis.
 
 **Sharing** is optional. A share link or shared file contains the sentence
-and the analysis you choose, including its Replay. Your title, note, gallery,
-other analyses and original model response stay out of it. The tree travels
+and the analysis you choose, including its Replay and visible tree notes.
+Hidden tree notes, version history, your book note, title, gallery, other
+analyses and the original model response stay private. The tree travels
 in the part of the link after `#`, which the browser leaves out of its request
 to Babel. Anyone with the link or file can read, save and forward it. A link
 can also remain in browser history, the clipboard or a messaging app.

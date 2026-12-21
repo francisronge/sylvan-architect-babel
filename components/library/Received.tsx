@@ -54,7 +54,7 @@ function Replay({tree,leave}:{tree:SharedTree;leave:Leave}){
     {problem&&<p role="alert">{problem}</p>}
     <main data-babel-workspace="true" aria-label="Shared tree" className="flex-1 relative flex flex-col overflow-hidden">
       <LazyTreeVisualizer data={displayTree!} sentence={parse.sentenceCheck?.treeReading??sentence} inputTokens={inputTokens}
-        sentenceCheck={parse.sentenceCheck} derivationStages={parse.derivationStages}
+        annotation={parse.annotation} sentenceCheck={parse.sentenceCheck} derivationStages={parse.derivationStages}
         animated={Boolean(parse.derivationStages?.length)} initialReplayStep={Number.MAX_SAFE_INTEGER} autoPlay={false}/>
     </main>
   </div>;

@@ -1,6 +1,6 @@
 # Babel Roadmap
 
-Status date: 2026-12-14
+Status date: 2026-12-21
 
 This is Babel's single list of remaining work, in order. Completed work and its
 evidence live in Git history. Durable rules and contracts live in the canonical
@@ -27,7 +27,7 @@ are not.
 2. **The Tree Bank as a syntactician's workbench** (Program 4). Both apps now
    use the Library of Babel, with search in the Catalogue.
    Galleries, notes, private files, sharing, exports and the copying closet
-   are built. Francis deferred the annotated-copy editor on 8 Nov 2026.
+   are built. The first annotated-copy editor is ready for playtesting (4C).
 3. **Server work**: done in code. A deployed server sends only public
    Babel's request (3B, item 4), fails a word-order miss there (3B, item 6),
    and limits parses to 5 per visitor and 100 in
@@ -338,16 +338,12 @@ qualification runners serve this purpose.
 Goal: make the Personal Tree Bank much more interesting by turning it into a
 syntactician's workbench, without being opinionated about how syntacticians
 work (Francis, 3 Nov 2026, quoted in the current work order). Francis decided
-what it holds on 5–6 Nov 2026. The library and exports are built. The copying
-closet is the starting point for the later editor in 4C.
+what it holds on 5–6 Nov 2026 and refined the copy editor in December.
 
-Two rules shape everything below:
-
-- **Replay is only the derivation Babel made.** Organising, exporting,
-  hiding relations and editing never happen in Replay (Francis: "I don't want
-  either in Replay, they should be in the treebank only"; on a relation toggle
-  in Replay: "Are you sure it's elegant…").
-- **The original never changes.** Marks and edits live in an annotated copy.
+- **Replay of an original stays clean.** Start editing in the Tree Bank by
+  making a copy. Organising, sharing and exporting stay in the Library.
+- **The original never changes.** Edits live in an annotated copy, which
+  uses the same Replay screen and drawing tools as its original.
 
 ### 4A. The Tree Bank
 
@@ -386,7 +382,7 @@ course"); a screenshot covers a quick picture.
 2. **The derivation**: GIF, MP4, and a zip with one PNG per Replay step.
 3. **Credit**: an optional caption naming Babel, the model and the date, and a
    "How to cite Babel" line, so a figure in a paper says a model wrote it.
-4. Deferred with 4C. Annotated copies should export as the user left them.
+4. Annotated copies export the visible edits and notes for each frame.
 5. Parked: `forest` code ("we'll see what we do with forest when we get
    there"). Merlin's Syntax Studio exports SVG, PNG and `forest`; Francis wants
    at least that ("We need to win"). `forest` sits on TikZ, so every Babel mark
@@ -395,36 +391,32 @@ course"); a screenshot covers a quick picture.
 
 ### 4C. Annotated copies
 
-The copying closet makes an independent book with a blank note. Readers
-can preview and copy one analysis or keep all the analyses together.
-The editor below is deferred. Francis, 8 Nov 2026, said
-“we are not building annotated copies yet, we are building the place you
-make annotated copies.”
+The first version opens a separate book with **Copy and edit**. Choose one
+analysis or keep all of them. Each analysis has its own name, wording, edits
+and local version history. Desktop and phone use the same editor.
 
-A copy of a saved tree, made from the Tree Bank, that the user marks up and
-edits. Laptops and tablets only; on a phone a copy opens read-only ("We can
-keep annotated copies out of phones for now").
+1. Open on the finished tree, paused. **Done** returns to playback.
+   **Edit copy** reopens the editor at the current frame.
+2. Tap a label, word or relation to change it. Use Babel’s existing marks,
+   including new feature plaques. Keep the written Stage Record under the
+   reader’s control. An added movement arrow leaves the syntax in place.
+3. Place a note with a movable pointer. Show it for one step or from that
+   step onward. Hide notes separately or together.
+4. Preview a stage, node, relation or written explanation in **Edit source**.
+   Allow a linguistically illicit analysis while preserving the node IDs
+   and branches Replay needs.
+5. Autosave applied changes locally. Preserve history in private backups.
+   Share the chosen reading with its visible notes. Omit hidden notes,
+   history and other readings.
 
-1. **Marks**: notes pinned to nodes, free text boxes and the user's own arrows.
-2. **Relation toggles**: hide or show each relation, show only one, show all.
-   Hiding never moves anything else.
-3. **Triangles**, by hand: click a phrase to collapse it or open it again, as
-   in Miles Shang's tool, because no rule can say which phrases to shorten.
-   Only phrases, never a single head, and never a phrase holding something the
-   tree shows (a movement's start or end, a coindex, a plaque's word).
-4. **Editing**, two ways into one engine ("1 and 2 would be really really
-   cool"): edit the finished tree directly (rename a label, move a branch,
-   delete), or open a stage and edit it. An edit on the finished tree is
-   translated into the stage that built that piece, since every node keeps its
-   ID through the derivation; Babel then checks the derivation with the same
-   rules a model's answer passes and rebuilds Replay. Edits that touch
-   movement may open the stage editor at the right stage. Editing the code by
-   hand is an advanced panel. Whether those checks can run in the browser is
-   not yet verified (they run on the server today).
-5. **Broken edits are allowed**: the copy is flagged, Babel names the rule and
-   points at the spot, draws the tree, and plays Replay up to the stage that
-   breaks ("wrong trees are useful too: a teacher may want to show students
-   why an analysis fails": "And this is true!").
+The editing actions branch from the selected label. Starting from a blank tree,
+moving branches, changing the set of stages and custom relation types are
+outside this first version.
+
+Two earlier ideas are outside this first version too.
+Readers could hide or isolate relations without changing the layout.
+They could also collapse a phrase to a triangle by hand, provided that
+would leave every relation endpoint, index and plaque visible.
 
 ### Not now
 

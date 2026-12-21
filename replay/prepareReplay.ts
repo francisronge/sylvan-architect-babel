@@ -1,3 +1,5 @@
+import { constructionStages, placeAnnotationMoments } from './annotationMoments.ts';
+import type { Placement } from '../services/annotations.ts';
 import { buildDerivationReplayPlan } from '../derivationReplayPlan.js';
 import type { DerivationStage } from '../types.ts';
 import { compileDispatchedRelationRenderPlan, dispatchRelationStagesForPlan } from './relations/renderPlanCompiler.ts';
@@ -17,17 +19,20 @@ export interface ReplayPreparationInput {
   sentence: string;
   inputTokens?: string[];
   includePlayback: boolean;
+  placements?: Placement[];
 }
 
 /** Shared by the app worker and standalone, synchronous review renderers. */
-export const prepareReplay = ({ derivationStages, sentence, inputTokens, includePlayback }: ReplayPreparationInput) => {
+export const prepareReplay = ({ derivationStages, sentence, inputTokens, includePlayback, placements }: ReplayPreparationInput) => {
   if (!String(sentence || '').trim() && derivationStages?.some(stage => stage.realizations?.length)) {
     throw new Error('Replay with realization groups requires the original input sentence.');
   }
-  const replayDerivationFrames = adaptDerivationStagesForReplay(derivationStages);
+  const annotated = !!(placements?.length && derivationStages?.length);
+  const syntax = annotated ? constructionStages(derivationStages!, placements!) : derivationStages;
+  const replayDerivationFrames = adaptDerivationStagesForReplay(syntax);
   const hasStages = Array.isArray(derivationStages) && derivationStages.length > 0;
   const derivationReplayPlan = hasStages
-    ? buildDerivationReplayPlan({ derivationStages }) as DerivationReplayPlan : null;
+    ? buildDerivationReplayPlan({ derivationStages: syntax }) as DerivationReplayPlan : null;
   // The plan's drawings and Replay's relation moments share one dispatch of every claim.
   const relationClaims = dispatchRelationStagesForPlan(relationStagesFromFrames(replayDerivationFrames, derivationReplayPlan));
   const finalIndex = replayDerivationFrames.length - 1;
@@ -49,13 +54,15 @@ export const prepareReplay = ({ derivationStages, sentence, inputTokens, include
   // moments, which the plan's rail bands follow (anchorRailBands.ts). They are
   // scheduled whether or not playback is requested, so the plan never depends
   // on that flag.
-  const scheduledSteps = finalFrame ? buildPlaybackStepsFromDerivationFrames({
+  const construction = finalFrame ? buildPlaybackStepsFromDerivationFrames({
     frames: replayDerivationFrames,
     sentence,
     replayPlan: derivationReplayPlan,
     inputTokens,
     frameRelations
   }) : [];
+  const scheduledSteps = annotated
+    ? placeAnnotationMoments(construction, derivationStages!, placements!, derivationReplayPlan) : construction;
   let playbackSteps: PlaybackStep[] = [];
   if (includePlayback && finalFrame) {
     const traceIndexByNodeId = buildResolvedLinkTraceIndexMap(
@@ -66,12 +73,15 @@ export const prepareReplay = ({ derivationStages, sentence, inputTokens, include
       decoratePlaybackStepsWithTraceIndices(scheduledSteps, traceIndexByNodeId), sentence, inputTokens
     );
   }
-  const relationPlan = hasStages ? compileDispatchedRelationRenderPlan(relationClaims,
+  const frames = annotated ? adaptDerivationStagesForReplay(derivationStages) : replayDerivationFrames;
+  const plan = annotated ? buildDerivationReplayPlan({derivationStages}) as DerivationReplayPlan : derivationReplayPlan;
+  const claims = annotated ? dispatchRelationStagesForPlan(relationStagesFromFrames(frames, plan)) : relationClaims;
+  const relationPlan = hasStages ? compileDispatchedRelationRenderPlan(claims,
     { relationMomentOrders: relationMomentOrders(scheduledSteps, replayDerivationFrames.length) }) : null;
   // Realized forms join the plan once Replay has decided when each association is active.
   const relationRenderPlan = relationPlan && withRealizationDisplays(relationPlan, replayDerivationFrames,
     { sentence, inputTokens, ...(includePlayback ? { steps: playbackSteps } : {}) });
-  return { replayDerivationFrames, derivationReplayPlan, relationRenderPlan, committedDerivationVisualLinks,
+  return { replayDerivationFrames: frames, derivationReplayPlan: plan, relationRenderPlan, committedDerivationVisualLinks,
     movementChainIndexCatalogue, playbackSteps };
 };
 

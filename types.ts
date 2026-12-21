@@ -246,6 +246,8 @@ export interface SentenceCheck {
 }
 
 export interface ParseResult {
+  /** Browser-local annotated copies only. Never part of a provider request. */
+  annotation?: import('./services/annotations.ts').Edition;
   /** Present when one authored root covers every pronounced input token. */
   tree?: SyntaxNode;
   /** The complete, expanded final workspace; roots are not syntactically merged. */

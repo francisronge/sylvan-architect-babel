@@ -13,6 +13,7 @@ import {
   ParseBundle,
   ParseResult
 } from './types';
+import CopyReplay from './components/annotations/CopyReplay';
 import TreeVisualizer, { preloadTreeVisualizer } from './components/LazyTreeVisualizer';
 import ViewErrorBoundary from './components/ViewErrorBoundary';
 import BabelTitle from './components/workspace/BabelTitle';
@@ -52,7 +53,7 @@ const App: React.FC<AppProps> = ({ modelIds, startInLibrary }) => {
   const { modelRoute, reasoningEffort, activeReasoningEffort, inferModelRoute, adoptModel, adoptEffort } = models;
   const sentenceInputRef = useRef<HTMLTextAreaElement>(null);
   const homeButtonRef = useRef<HTMLButtonElement>(null);
-  const [input, setInput] = useState('The farmer eats the pig');
+  const [input, setInput] = useState('');
   // A failure and its downloads stay until the next generation starts or the
   // user dismisses it, also while the model or effort for that next request is
   // being chosen.
@@ -64,7 +65,7 @@ const App: React.FC<AppProps> = ({ modelIds, startInLibrary }) => {
   const [framework, setFramework] = useState<'xbar' | 'minimalism'>('minimalism');
   const [parsedFramework, setParsedFramework] = useState<'xbar' | 'minimalism'>('minimalism');
   const { isFullscreen, fullscreenError, toggleFullscreen } = useFullscreen();
-  const [parsedSentence, setParsedSentence] = useState('The farmer eats the pig');
+  const [parsedSentence, setParsedSentence] = useState('');
   const treeBank = useTreeBank(screen);
   const libraryProgress = useLibraryProgress(screen === 'treeBank', loading, Boolean(error));
   // Each analysis keeps the Replay step it was left on, so leaving for the
@@ -292,7 +293,7 @@ const App: React.FC<AppProps> = ({ modelIds, startInLibrary }) => {
                 </div>
 
                 <div className="min-w-0 xl:contents xl:[&>button]:grow xl:[&>button]:justify-center flex flex-wrap items-center gap-2 md:gap-3">
-                  {!isTreeBankView && (
+                  {!isTreeBankView && !activeParse?.annotation && (
                     <button
                       onClick={handleSaveCurrentTree}
                       disabled={!analysisBundle || loading || treeBank.saving}
@@ -345,7 +346,7 @@ const App: React.FC<AppProps> = ({ modelIds, startInLibrary }) => {
         ) : (
           <>
             {showsTree && hasAmbiguity && (
-              <ParseChoices count={analysisBundle?.analyses.length ?? 0} active={activeParseIndex} onChoose={changeParse} />
+              <ParseChoices count={analysisBundle?.analyses.length ?? 0} active={activeParseIndex} names={analysisBundle?.analyses.map(parse => parse.annotation?.name)} onChoose={index => treeBank.leave(() => changeParse(index))} />
             )}
 
             <div className="absolute inset-0 z-0">
@@ -353,7 +354,17 @@ const App: React.FC<AppProps> = ({ modelIds, startInLibrary }) => {
                 {loading && <GenerationLoading structures={framework === 'xbar' ? 'X-Bar' : 'Minimalist'} />}
 
                 {!loading && showsTree && activeParse && activeDisplay?.displayTree ? (
+                  activeParse.annotation && treeBank.copy?.saved.bundle === analysisBundle ?
+                  <CopyReplay key={treeBank.copy.saved.entry.id + '-' + activeParseIndex}
+                    visit={treeBank.copy} index={activeParseIndex} exitGuard={treeBank.exitGuard}
+                    step={initialReplayPosition} onStep={rememberReplayPosition}
+                    onChange={visit => {
+                      treeBank.updateCopy(visit);
+                      setAnalysisBundle(visit.saved.bundle);
+                      setParsedSentence(visit.saved.entry.sentence);
+                    }}/> :
                   <TreeVisualizer
+                    annotation={activeParse.annotation}
                     initialReplayStep={initialReplayPosition ?? undefined}
                     autoPlay={initialReplayPosition === null}
                     onReplayStepChange={rememberReplayPosition}
@@ -361,7 +372,7 @@ const App: React.FC<AppProps> = ({ modelIds, startInLibrary }) => {
                     animated
                     derivationStages={activeParse.derivationStages}
                     abstractionMode={abstractionMode}
-                    sentence={activeParse.sentenceCheck?.treeReading ?? parsedSentence}
+                    sentence={activeParse.sentenceCheck?.treeReading ?? activeParse.annotation?.sentence ?? parsedSentence}
                     inputTokens={activeDisplay.inputTokens}
                     sentenceCheck={activeParse.sentenceCheck}
                   />
@@ -376,7 +387,6 @@ const App: React.FC<AppProps> = ({ modelIds, startInLibrary }) => {
                 onChange={setInput}
                 onSubmit={() => void handleParse()}
                 loading={loading}
-                placeholder={`Plant a ${framework === 'xbar' ? 'Generative' : 'Minimalist'} linguistic seed...`}
                 error={error}
                 onDismiss={dismissShownFailure}
                 failureNotice={needsKey && (

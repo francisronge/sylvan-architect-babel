@@ -8,20 +8,20 @@ interface SentenceFormProps {
   onChange: (value: string) => void;
   onSubmit: () => void;
   loading: boolean;
-  placeholder: string;
 }
 
 /** The sentence box and its Analyze button. Enter submits; Shift+Enter starts a new line. */
-const SentenceForm: React.FC<SentenceFormProps> = ({ inputRef, value, onChange, onSubmit, loading, placeholder }) => (
+const SentenceForm: React.FC<SentenceFormProps> = ({ inputRef, value, onChange, onSubmit, loading }) => (
   <form onSubmit={(event) => { event.preventDefault(); onSubmit(); }} className="flex gap-3 md:gap-4 items-end">
     <div className="flex-1 relative">
       <textarea
         ref={inputRef}
+        dir="auto"
         aria-label="Sentence to analyze"
         // The parse route refuses longer sentences (MAX_SENTENCE_LENGTH in server/parseApi.js).
         maxLength={600}
         className="block w-full bg-black/40 border border-white/10 rounded-2xl p-3 md:p-4 text-emerald-50 serif italic placeholder:text-emerald-500/75 focus:outline-none focus:ring-2 focus:ring-emerald-500/10 transition-all resize-none h-16 md:h-20 text-base md:text-lg shadow-inner leading-relaxed"
-        placeholder={placeholder}
+        placeholder="The farmer ate the pig."
         value={value}
         onChange={(e) => onChange(e.target.value)}
         onKeyDown={(e) => {

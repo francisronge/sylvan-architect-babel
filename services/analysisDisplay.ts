@@ -14,7 +14,7 @@ export interface AnalysisDisplay {
  */
 export const deriveAnalysisDisplay = (bundle: ParseBundle, analysis: ParseResult, sentence: string): AnalysisDisplay => ({
   displayTree: displayTreeForAnalysis(analysis),
-  inputTokens: analysis.sentenceCheck?.inputTokens ?? bundle.inputTokens ?? recoverLegacyInputTokens(analysis, sentence)
+  inputTokens: analysis.sentenceCheck?.inputTokens ?? analysis.annotation?.tokens ?? bundle.inputTokens ?? recoverLegacyInputTokens(analysis, sentence)
 });
 
 /**

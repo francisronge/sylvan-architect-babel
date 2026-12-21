@@ -137,7 +137,7 @@ Babel has two screens around an analysis. The input screen holds the sentence
 bar:
 
 - Sentence entry and submission
-- Framework-sensitive placeholder guidance
+- An example sentence in the empty field
 - In-panel error/status feedback
 
 A finished analysis opens on the tree screen, where nothing but the header and
@@ -173,12 +173,11 @@ may need to be generated again.
 
 An ambiguous sentence may have more than one meaning and more than one corresponding tree. Babel's internal parse bundle preserves every supplied distinct analysis rather than imposing a two-parse ceiling.
 
-The parse selector exposes `Parse 1`, `Parse 2`, and any additional analyses. Selecting one shows it in Replay, resuming at the frame you left it on.
+In public Babel, use the arrows to switch parses or open the parse counter and pick a numbered leaf. Opening the bough pauses Replay. A new selection shows the finished tree, and returning to a parse restores its last frame. The internal app lists the parses as numbered buttons.
 
 ### 7) Derivation Replay
 
-Replay is Babel's only view of an analysis. A new analysis opens in Replay and
-plays; its last frame is the finished tree. It presents the ordered structural
+Replay is Babel's only view of an analysis. The first parse plays automatically when it arrives; its last frame is the finished tree. It presents the ordered structural
 states compiled from `derivationStages`.
 
 It includes:
@@ -223,7 +222,7 @@ step. Older Canopy and Notes saves open paused on the finished tree.
 
 - Open **Tree Bank** and choose the crimson **Catalogue**. Press `/` to
   search, even while the library loads. Search covers titles, sentences,
-  notes, node labels and relations. Try `vP "head movement"` to find books
+  book notes, visible tree notes, node labels and relations. Try `vP "head movement"` to find books
   matching both terms. Capitals distinguish node labels such as `vP` and
   `VP`. Lowercase searches are broader.
 - Use the up and down arrows in the search field to choose a tree. Enter
@@ -246,9 +245,13 @@ step. Older Canopy and Notes saves open paused on the finished tree.
   or tap a word or plaque to read it up close. Pinch or use the mouse
   wheel over the tree to zoom. Drag to pan, or use `+`, `-` and the
   arrow keys. Press Escape or tap the enlarged page to lower the book.
-  The book credits the model and date when available. Choose
-  **Replay** to watch the derivation and **Tree Bank** to resume reading.
-  **Catalogue** returns you to your place in the list.
+  The book credits the model and date when available.
+- If a book has several analyses, choose the parse number at the foot of
+  the left page or above the title on a phone. **Replay**, **Copy**,
+  **Share** and **Export** start with the reading on the page. Switching
+  readings leaves the saved book unchanged.
+- Choose **Replay** to watch the derivation and **Tree Bank** to return to
+  the same reading. **Catalogue** returns you to your place in the list.
 - The Catalogue and your books also work without 3D graphics. If you enter
   while Babel is analysing a sentence, your book stays open when the result
   arrives. Choose **Replay ready** to return to the new analysis.
@@ -258,8 +261,9 @@ step. Older Canopy and Notes saves open paused on the finished tree.
   you’re writing, **Download text** keeps your draft.
 - **Copy** takes you to the copying closet. If a book has several analyses,
   choose a parse to preview it in the second book, or select **All analyses**.
-  **Keep the copy** saves a separate book with a blank note. **Put it back**
-  leaves without saving. The original stays untouched.
+  **Copy and edit** opens an independent book on the finished tree, paused.
+  **Put it back** leaves without saving. Older books with no Replay stages
+  can still be copied with **Keep the copy**.
 - **Delete** moves a book to **Recently deleted**. Undo the move or take
   the spiral stair down to restore it later. **Erase** there asks you to
   confirm with **Erase permanently**.
@@ -268,8 +272,43 @@ step. Older Canopy and Notes saves open paused on the finished tree.
   PNGs. MP4 requires an available browser video encoder. Credit is optional.
 - **Share** offers one analysis as a link or a shared Babel file. The reader
   can play Replay and choose whether to save a copy. Send the file if a
-  messaging app truncates the link. Private notes, titles, galleries and
-  alternative analyses stay out of both.
+  messaging app truncates the link. Both include visible notes on the tree.
+  Hidden notes, version history, book notes, titles, analysis names, galleries
+  and other analyses stay private.
+
+### Edit an annotated copy
+
+Tap a label or word in Replay. **Rename** or **Replace word** appears beside
+it, along with **Add relation** and **Edit source**. To add a relation,
+choose an illustrated example, then tap any other participants it needs.
+Before you add it, tap a participant's name to change your pick. Movement
+draws its arrow and leaves the branches in place. Tap a plaque to change its
+rows. Removing a relation removes its marks throughout the copy.
+
+Select a label and use **Zoom to selection** to see it up close.
+Open **More edits** to find a node or relation in a list or to edit the
+current Stage Record. The italic statement above the record identifies
+the stage. Only the paragraph below it changes.
+
+Choose **Add note**, tap where the tip should point and write. Drag the note,
+its tip or either side handle. Select a note once to **Edit**, **Hide** or
+**Delete** it. You can also press Delete or Backspace, or tap the selected
+note again to edit its text. **Undo** brings a deleted note back.
+**Notes** lets you hide individual notes or all of them. A note normally stays
+from that frame onward. Choose **This frame only** for a single step.
+
+Babel saves each applied edit in this browser. Each analysis has its own Undo,
+Redo and **Version history** under **More edits**. Name a version to make it
+easy to find again. History keeps up to 24 changes, favouring named versions.
+**Edit source** opens the stage’s JSON beside a live preview. Choose a stage
+and edit the whole stage or just one part. You can also tap a node in the tree
+to open its source. While the JSON is incomplete, the last working preview
+stays visible. Node IDs and branch order stay fixed so Replay can still build
+the tree.
+
+**Done** hides the editing tools. To continue later, open the copy in the Tree
+Bank, choose **Replay** and tap **Edit copy**. Export from the book to include
+the notes visible at each chosen frame.
 
 To move devices or protect your work, open **Backups** and choose **Save
 Tree Bank**. Keep the private `.babel` file and choose **Import a Babel

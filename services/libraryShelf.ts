@@ -1,4 +1,4 @@
-import type { TreeBankEntrySummary, TreeBankIssue, TreeBankTransaction } from './treeBankStore.ts';
+import type { loadTreeBankEntry, TreeBankEntrySummary, TreeBankIssue, TreeBankTransaction } from './treeBankStore.ts';
 import { requireExactFields, requireNonemptyString } from '../derivationalDatabase/jsonData.js';
 
 export const BOOKS = 'bookDetails';
@@ -33,6 +33,16 @@ export type Library = { entries: Book[]; removed: Book[]; galleries: Gallery[]; 
 export type Transaction = <T>(stores: string[], mode: IDBTransactionMode, run: TreeBankTransaction<T>) => Promise<T>;
 export const blankDetails = (id: string): Details => ({id,title:'',note:'',gallery:null,removedAt:null});
 export const titleOf = (item: Pick<Book,'title'|'sentence'>) => item.title || item.sentence;
+
+// A different reading is a view of the same book. Its Replay must never
+// inherit a frame or a thumbnail belonging to the saved analysis.
+export function bookAnalysis(saved:Awaited<ReturnType<typeof loadTreeBankEntry>>,index=saved.entry.activeParseIndex){
+  if(index===saved.entry.activeParseIndex)return saved;
+  const analysis=saved.bundle.analyses[index];
+  if(!analysis)throw new Error('This analysis is no longer in the book.');
+  const entry={...saved.entry,sentence:analysis.annotation?.sentence??saved.entry.sentence,activeParseIndex:index,stageCount:analysis.derivationStages?.length??0,previewId:undefined};
+  return {...saved,entry,replayStep:null};
+}
 
 export function checkGallery(value: GalleryName) {
   requireExactFields(value,['id','name'],'gallery');

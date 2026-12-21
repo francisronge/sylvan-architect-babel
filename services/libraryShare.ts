@@ -1,3 +1,4 @@
+import { sharedAnnotation, validateEdition } from './annotations.ts';
 import { deflateSync, inflateSync } from 'fflate';
 import { requirePlainRecord } from '../derivationalDatabase/jsonData.js';
 import type { DerivationStageRelation, ParseBundle, ParseResult, SentenceCheck, SyntaxNode } from '../types.ts';
@@ -61,7 +62,7 @@ function sentenceCheck(check:SentenceCheck,sentence:string):SentenceCheck {
 }
 
 // Project both directions through the same fields. In particular no work
-// address, provenance, raw response, annotations or alternative analysis
+// address, provenance, raw response, private notes, version history or alternative analysis
 // can hitch a ride in either a shared link or its downloadable equivalent.
 function project({sentence,framework,inputTokens,analysis}:Message):Message {
   valid(text(sentence).trim()&&(framework==='xbar'||framework==='minimalism'));
@@ -76,6 +77,10 @@ function project({sentence,framework,inputTokens,analysis}:Message):Message {
       nodeIds:group.nodeIds.map(text),tokenIndices:group.tokenIndices.map(position),
     }))}:{}),
   }));
+  if(analysis.annotation){
+    selected.annotation=sharedAnnotation(analysis.annotation,sentence,inputTokens);
+    validateEdition(selected.annotation,selected.derivationStages!);
+  }
   if(analysis.sentenceCheck)selected.sentenceCheck=sentenceCheck(analysis.sentenceCheck,sentence);
   return {sentence,framework,analysis:selected,...(inputTokens?{inputTokens:inputTokens.map(text)}:{})};
 }
@@ -85,7 +90,9 @@ function unpack({sentence,framework,inputTokens,analysis}:Message):SharedTree {
   return {sentence,framework,activeParseIndex:0,bundle};
 }
 export function shareTree({entry,bundle}:{entry:Pick<SharedTree,'sentence'|'framework'>;bundle:ParseBundle},index:number) {
-  const message=project({sentence:entry.sentence,framework:entry.framework,analysis:bundle.analyses[index],inputTokens:bundle.inputTokens});
+  const analysis=bundle.analyses[index];
+  const message=project({sentence:analysis.annotation?.sentence??entry.sentence,framework:entry.framework,
+    analysis,inputTokens:analysis.annotation?.tokens??bundle.inputTokens});
   return unpack(message);
 }
 

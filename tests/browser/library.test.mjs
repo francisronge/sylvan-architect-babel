@@ -641,6 +641,21 @@ test('hold a green spine to preview its title, slide to a neighbour, and release
   await page.getByRole('region',{name:sentence,exact:true}).waitFor({timeout:4500});
 });
 
+async function selectCopyLabel(page,label,touch=false){
+  const original=await label.boundingBox();
+  if(touch)await label.tap();
+  else await label.click();
+  await page.getByRole('button',{name:'Rename',exact:true}).waitFor();
+  const overlayHeight=await page.locator('.ann-selection').evaluate(ring=>{
+    const text=document.createRange();
+    text.selectNodeContents(ring);
+    return text.getBoundingClientRect().height;
+  });
+  const selected=await label.boundingBox();
+  assert.ok(selected.height===original.height && selected.width===original.width && overlayHeight<=original.height,
+    'selecting a label must not enlarge its text over nearby syntax');
+}
+
 test('a reader can carry a saved book to the copying closet, return it untouched or keep a separate copy', {timeout:80_000}, async t => {
   const {page,click,button} = await library(t);
   const read = async () => {
@@ -654,7 +669,7 @@ test('a reader can carry a saved book to the copying closet, return it untouched
   await click('Save note');
   await button('Edit note').waitFor();
   await click('Make a copy');
-  const keep=button('Keep the copy');
+  const keep=button('Copy and edit');
   await keep.waitFor({timeout:8000});
   assert.equal(await page.getByRole('combobox',{name:'Analysis'}).count(),0);
   assert.equal(await button('Put it back').isVisible(),true);
@@ -666,28 +681,278 @@ test('a reader can carry a saved book to the copying closet, return it untouched
   assert.equal(await page.evaluate(async()=> (await (await import('/services/treeBankStore.ts')).library()).entries.length),1);
   await read();
   await click('Make a copy');
-  await click('Keep the copy');
-  await page.getByText('Copy saved with a fresh note',{exact:true}).waitFor({timeout:6000});
+  await click('Copy and edit');
+  await button('Done').waitFor();
+  const graphic=page.locator('svg[data-babel-tree][data-babel-rendered-step]');
+  await graphic.waitFor();
+  const slider=page.getByRole('slider',{name:'Replay frame'});
+  assert.equal(await slider.inputValue(),await slider.getAttribute('max'));
+  assert.ok(await button('Replay').isVisible(),'the finished tree opens paused');
+  const top=graphic.locator('.node-group .category-label').first();
+  const before=await top.innerText().catch(()=>top.textContent());
+  await selectCopyLabel(page,top);
+  await click('Rename');
+  assert.ok(await button('Apply').isDisabled(),'an unchanged label should not add a version');
+  await page.getByRole('textbox',{name:'Label',exact:true}).fill('My CP');
+  await click('Apply');
+  await top.filter({hasText:'My CP'}).waitFor();
+  await click('Undo');
+  await top.filter({hasText:before}).waitFor();
+  await click('Redo');
+  await top.filter({hasText:'My CP'}).waitFor();
+  await top.click();
+  await click('Add a relation');
+  await click('Agree');
+  const [goal]=await page.getByRole('combobox',{name:'Choose goal'}).selectOption({index:1});
+  await click('Done');
+  await click('Keep editing');
+  assert.equal(await page.getByRole('combobox',{name:'Change goal'}).inputValue(),goal,
+    'a participant choice is already an edit before any features are typed');
+  await click('Done');
+  await click('Discard');
+  await button('Edit copy').waitFor();
   assert.equal(await page.evaluate(async()=> (await (await import('/services/treeBankStore.ts')).library()).entries.length),2);
-  await click('Open catalogue');
-  await button('Read Copy of ' + sentence).waitFor();
-  assert.equal(await page.getByText('Copy saved with a fresh note',{exact:true}).count(),0,'the old confirmation covers the catalogue');
-  await click('Read Copy of ' + sentence);
+  await click('Tree Bank, 2 saved');
+  await page.locator('.lib-tree .category-label,.lib-tree text').filter({hasText:'My CP'}).first().waitFor();
   await button('Add a note').waitFor({timeout:5000});
+  await click('Replay');
+  await button('Edit copy').waitFor();
+  await top.filter({hasText:'My CP'}).waitFor();
+  await click('Tree Bank, 2 saved');
+  await button('Catalogue').waitFor();
   await click('Catalogue');
   await click('Read ' + sentence);
   assert.equal(await button('Edit note').innerText(),'Private margin');
 });
 
-test('the copying closet changes the second book and saves just the selected reading', {timeout:70_000},async t=>{
+async function scopeReadings(){
   const example=JSON.parse(await readFile(new URL('../../fixtures/showcase/scope-ellipsis-coordination.json',import.meta.url),'utf8')).cases[0];
-  const readings=JSON.parse(JSON.stringify({...normalizeParseBundle({analyses:example.analyses},'minimalism',
+  return JSON.parse(JSON.stringify({...normalizeParseBundle({analyses:example.analyses},'minimalism',
     example.sentence,'gpt',true,{inputTokens:example.inputTokens}),sentence:example.sentence}));
+}
+
+test('a phone copy keeps editing controls reachable alongside the analysis picker and isolates each reading', {timeout:55_000},async t=>{
+  const readings=await scopeReadings();
+  const {page,button,click}=await library(t,1,{width:390,height:844},{},readings,{isMobile:true,hasTouch:true});
+  await click('Open catalogue');
+  await click('Read '+readings.sentence);
+  await page.locator('.lib-tree .lib-impression svg').waitFor();
+  await click('Make a copy');
+  await page.getByRole('combobox',{name:'Analysis',exact:true}).selectOption({label:'All analyses'});
+  await click('Copy and edit');
+  const tap=name=>button(name).tap({timeout:6000});
+  const label=page.locator('svg[data-babel-tree] .node-group .category-label').first();
+  await selectCopyLabel(page,label,true);
+  await label.tap();
+  await button('Rename').waitFor({state:'hidden',timeout:1600});
+  await tap('More edits');
+  await page.getByRole('heading',{name:'Edit copy',exact:true}).waitFor();
+  await tap('Name analysis');
+  await page.getByRole('textbox',{name:'Analysis 1'}).fill('My first reading');
+  await tap('Apply');
+  await button('Parse 1 of 2, choose a parse').filter({hasText:'My first reading'}).waitFor();
+  await tap('Next parse');
+  await tap('More edits');
+  await tap('Edit source');
+  const source=page.getByRole('textbox',{name:'Source JSON'});
+  const whole=JSON.parse(await source.inputValue());
+  assert.deepEqual(whole.workspaceForest,readings.analyses[1].derivationStages.at(-1).workspaceForest);
+  await source.focus();
+  await keyboardViewport(page,425,1,80);
+  for(const field of [source,button('Apply')]){
+    const b=await field.boundingBox();
+    assert.ok(b.y>=80 && b.y+b.height<=505,'source controls must stay above the keyboard');
+  }
+  await keyboardViewport(page,0);
+  await source.fill('{');
+  await page.getByRole('alert').filter({hasText:'Check the JSON'}).waitFor();
+  assert.ok(await button('Apply').isDisabled());
+  await tap('Previous parse');
+  await tap('Keep editing');
+  assert.equal(await source.inputValue(),'{');
+  await tap('Previous parse');
+  await tap('Discard');
+  await button('Parse 1 of 2, choose a parse').filter({hasText:'My first reading'}).waitFor();
+  await tap('More edits');
+  await tap('Name analysis');
+  await page.getByRole('textbox',{name:'Analysis 1'}).fill('');
+  await tap('Apply');
+  await button('Parse 1 of 2, choose a parse').filter({hasNotText:'My first reading'}).waitFor();
+  await tap('Undo');
+  await button('Parse 1 of 2, choose a parse').filter({hasText:'My first reading'}).waitFor();
+  await tap('Done');
+  await tap('Edit copy');
+  await tap('Next parse');
+  const saved=await page.evaluate(async()=>{
+    const bank=await import('/services/treeBankStore.ts');
+    const {entries}=await bank.library();
+    return (await bank.loadTreeBankEntry(entries.find(e=>e.id!=='book-0').id)).bundle.analyses;
+  });
+  assert.equal(saved[0].annotation.name,'My first reading');
+  assert.deepEqual(saved[1].derivationStages,readings.analyses[1].derivationStages);
+  assert.equal(saved[1].annotation.name,undefined);
+});
+
+async function copyWithNote(t,phone){
+  const {page,button,click}=await library(t,1,phone?{width:390,height:844}:{width:1210,height:840},{},bundle,
+    {isMobile:phone,hasTouch:phone});
+  const activate=el=>phone?el.tap():el.click();
+  await click('Open catalogue');
+  await click('Read '+sentence);
+  await page.locator('.lib-tree .lib-impression svg').waitFor();
+  await click('Make a copy');
+  await click('Copy and edit');
+  const graphic=page.locator('svg[data-babel-tree][data-babel-rendered-step]');
+  const root=graphic.locator('.node-group .category-label').first();
+  await root.waitFor();
+  await activate(button('Add note'));
+  await activate(root);
+  const editor=page.getByRole('region',{name:'Add note'});
+  const field=editor.getByRole('textbox');
+  const empty=await field.boundingBox();
+  if(phone){
+    const card=await editor.boundingBox();
+    assert.ok(card.width<=page.viewportSize().width*.6,'leave room beside the note to see the tree on a phone');
+  }
+  await field.fill('Why here?\nCompare the two readings.');
+  const expanded=await field.boundingBox();
+  assert.ok(expanded.height>empty.height,'a note starts with one line and grows with its text');
+  assert.equal(expanded.x,empty.x,'wrapping should not move the note editor across the tree');
+  await field.fill('Why here?');
+  assert.equal((await field.boundingBox()).height,empty.height,'removing a line returns the space to the tree');
+  await activate(editor.getByRole('button',{name:'Add note'}));
+  const note=graphic.getByRole('img',{name:'Why here?'}).locator('text').first();
+  await note.waitFor();
+  const typeSize=label=>label.evaluate(text=>parseFloat(getComputedStyle(text).fontSize)*text.getScreenCTM().a);
+  const word=graphic.locator('.terminal-label').first();
+  const [noteSize,wordSize]=await Promise.all([typeSize(note),typeSize(word)]);
+  const ratio=noteSize/wordSize;
+  assert.ok(ratio>=1.05 && ratio<=1.1,`a note should read slightly larger than its tree’s words (got ${ratio}×)`);
+  return {page,button,root,note};
+}
+
+test('one click selects a note for Delete or Backspace without intercepting text edits', {timeout:45_000},async t=>{
+  const {page,button,note}=await copyWithNote(t,false);
+  for(const key of ['Delete','Backspace']){
+    await note.click();
+    await page.keyboard.press(key);
+    await note.waitFor({state:'detached',timeout:3000});
+    await button('Undo').click();
+    await note.waitFor();
+  }
+  await note.click();
+  const left=await button('Resize from left').boundingBox();
+  const right=await button('Resize from right').boundingBox();
+  const ink=await note.boundingBox();
+  assert.ok(right.x-left.x<ink.width+3*ink.height,'a short note should hug its text');
+  await note.click();
+  const text=page.getByRole('textbox',{name:'Note text'});
+  await text.fill('Why here?');
+  await text.press('!');
+  assert.equal(await text.inputValue(),'Why here?!');
+  await text.press('Backspace');
+  assert.equal(await text.inputValue(),'Why here?');
+  assert.ok(await button('Apply').isDisabled());
+  await button('Close').click();
+  assert.equal(await page.getByRole('alertdialog').count(),0,'returning to the original text leaves no unsaved draft');
+  assert.ok(await note.isVisible());
+});
+
+test('two tree notes remain individually readable and can be hidden separately', {timeout:45_000},async t=>{
+  const {page,button,note}=await copyWithNote(t,false);
+  const question='Which word is pronounced here?';
+  await button('Add note').click();
+  const word=await page.locator('svg[data-babel-tree] .terminal-label').last().boundingBox();
+  await page.mouse.click(word.x+word.width/2,word.y+word.height/2);
+  await page.getByRole('textbox',{name:'Note text'}).fill(question);
+  await page.getByRole('region',{name:'Add note'}).getByRole('button',{name:'Add note'}).click();
+  const second=page.getByRole('img',{name:question});
+  await second.waitFor();
+  await button('Notes').click();
+  const list=page.getByRole('region',{name:'Notes'});
+  const first=list.getByText('Why here?',{exact:true}),next=list.getByText(question,{exact:true});
+  await first.waitFor();
+  for(const entry of [first,next]) {
+    assert.ok(await entry.evaluate(el=>el.scrollWidth<=el.clientWidth && el.scrollHeight<=el.clientHeight),
+      'each short question fits in the Notes menu');
+  }
+  await button('Hide note 2').click();
+  await second.waitFor({state:'detached'});
+  assert.ok(await note.isVisible());
+  await button('Notes').click();
+  await button('Show note 2').click();
+  await second.waitFor();
+});
+
+test('dragging a note across a phone moves it the full distance and tapping it after Done lets you delete it', {timeout:45_000},async t=>{
+  const {page,button,root,note}=await copyWithNote(t,true);
+  const start=await note.boundingBox(),tree=await root.boundingBox();
+  const x=start.x+start.width/2,y=start.y+start.height/2;
+  const dy=y<280?68:-68;
+  const client=await page.context().newCDPSession(page);
+  const touch=(type,p)=>client.send('Input.dispatchTouchEvent',{type,touchPoints:p?[p]:[]});
+  await touch('touchStart',{x,y});
+  for(let i=1;i<=8;i++)await touch('touchMove',{x,y:y+dy*i/8});
+  const endY=start.y+dy;
+  await page.waitForFunction(y=>Math.abs(document.querySelector('[data-note-text]')?.getBoundingClientRect().y-y)<2,endY);
+  const released=await note.evaluateHandle(text=>{
+    const svg=text.ownerSVGElement;
+    const positions=[];
+    const observer=new MutationObserver(()=>{
+      positions.push(svg.querySelector('[data-note-text]')?.getBoundingClientRect().y);
+    });
+    observer.observe(svg,{subtree:true,childList:true});
+    return ()=>{observer.disconnect();return positions;};
+  });
+  await touch('touchEnd');
+  await client.detach();
+  await button('Delete note').waitFor();
+  const positions=await released.evaluate(read=>read());
+  assert.ok(positions.every(y=>Math.abs(y-endY)<2),'the note snapped back while saving');
+  assert.ok(Math.abs((await note.boundingBox()).y-endY)<2);
+  assert.ok(Math.abs((await root.boundingBox()).y-tree.y)<2);
+  await button('Undo').tap();
+  await page.waitForFunction(y=>Math.abs(document.querySelector('[data-note-text]')?.getBoundingClientRect().y-y)<2,start.y);
+  await button('Done').tap();
+  await note.tap({timeout:3000});
+  const remove=button('Delete note');
+  await remove.waitFor({timeout:3000});
+  assert.match(await remove.innerText(),/Delete/);
+  const action=await remove.boundingBox();
+  assert.ok(Math.abs(action.y+action.height/2-y)<95,'Delete should sit beside the note');
+  // The pointer grip must leave the small note itself available for a second tap.
+  await note.tap({timeout:3000});
+  await page.getByRole('textbox',{name:'Note text'}).waitFor({timeout:3000});
+  await button('Close').tap();
+  await note.tap({timeout:3000});
+  await remove.tap();
+  await note.waitFor({state:'detached'});
+  await button('Undo').tap();
+  await note.waitFor();
+  await button('Done').tap();
+  await button('Tree Bank, 2 saved').tap();
+  const printed=page.locator('.lib-tree .lib-impression [data-note-text]').first();
+  await printed.waitFor();
+  const box=await printed.evaluate(el=>el.getBoundingClientRect().toJSON());
+  await page.touchscreen.tap(box.x+box.width/2,box.y+box.height/2);
+  const {size,visible}=await printed.evaluate(el=>{
+    const r=el.getBoundingClientRect();
+    const view=el.closest('.lib').getBoundingClientRect();
+    return {size:parseFloat(getComputedStyle(el).fontSize)*el.getScreenCTM().d,
+      visible:r.left>=view.left && r.right<=view.right && r.top>=view.top && r.bottom<=view.bottom};
+  });
+  assert.ok(visible,'the magnified note should stay in view');
+  assert.ok(size>=11,`tapping the printed note should bring its text into reading range (got ${size}px)`);
+});
+
+test('the copying closet changes the second book and saves just the selected reading', {timeout:70_000},async t=>{
+  const readings=await scopeReadings();
   const {page,click,button}=await library(t,1,{width:1100,height:800},{},readings);
   await click('Open catalogue');
-  await click('Read '+example.sentence);
+  await click('Read '+readings.sentence);
+  await page.locator('.lib-tree .lib-impression svg').waitFor();
   await click('Make a copy');
-  const keep=button('Keep the copy');
+  const keep=button('Copy and edit');
   await keep.waitFor();
   const choose=page.getByRole('combobox',{name:'Analysis'});
   await choose.waitFor({timeout:4000});
@@ -703,13 +968,18 @@ test('the copying closet changes the second book and saves just the selected rea
   const [left,right]=await pages();
   assert.ok(original.equals(left),'the original book changed');
   assert.ok(!initial.equals(right),'the new book still shows the first reading');
+  const description=page.getByRole('status').filter({hasText:readings.analyses[1].derivationStages.at(-1).statement});
+  assert.equal(await description.count(),1,'the completed second reading should be announced');
+  assert.match(await description.ariaSnapshot(),/4 stages/);
   await choose.selectOption({label:'All analyses'});
   await keep.click({trial:true});
+  assert.equal(await description.count(),0,'the individual reading is no longer selected');
   assert.ok(initial.equals((await pages())[1]),'the full copy should open at the original reading');
   await choose.selectOption('1');
-  await click('Keep the copy');
-  await click('Open catalogue');
-  await page.getByRole('button',{name:/^Read Copy of .*Parse 2/}).click();
+  await click('Copy and edit');
+  await button('Done').waitFor();
+  await click('Tree Bank, 2 saved');
+  await page.getByRole('region',{name:/Copy of .*Parse 2/}).waitFor();
   await page.locator('.lib-tree .lib-impression svg').waitFor();
   const books=await page.evaluate(async()=>{
     const bank=await import('/services/treeBankStore.ts');
@@ -717,9 +987,194 @@ test('the copying closet changes the second book and saves just the selected rea
     const copy=entries.find(e=>e.id!=='book-0');
     return Promise.all([copy.id,'book-0'].map(async id=>(await bank.loadTreeBankEntry(id)).bundle.analyses));
   });
-  assert.deepEqual(books,[[readings.analyses[1]],readings.analyses]);
+  const {annotation,...copied}=books[0][0];
+  assert.ok(annotation);
+  assert.deepEqual([[copied,...books[0].slice(1)],books[1]],[[readings.analyses[1]],readings.analyses]);
   await click('Replay');
   await page.locator('svg[data-babel-tree][data-babel-rendered-step]').waitFor();
+});
+
+test('a failed copy leaves the selector and both ways out clear on a phone', {timeout:45_000},async t=>{
+  const readings=await scopeReadings();
+  const {page,click,button}=await library(t,1,{width:390,height:695},{},readings,{isMobile:true,hasTouch:true});
+  await click('Open catalogue');
+  await click('Read '+readings.sentence);
+  await page.locator('.lib-tree .lib-impression svg').waitFor();
+  await click('Make a copy');
+  const keep=button('Copy and edit');
+  await keep.waitFor();
+  await page.evaluate(async()=>{await (await import('/services/treeBankStore.ts')).editBooks(['book-0'],{removed:true});});
+  await keep.click();
+  const alert=page.getByRole('alert').filter({hasText:/original is no longer/});
+  await alert.waitFor({timeout:4000});
+  for(const [width,height] of [[390,695],[667,375]]){
+    await page.setViewportSize({width,height});
+    const box=await alert.boundingBox();
+    assert.ok(box.y>=0&&box.y+box.height<=height);
+    for(const control of [page.getByRole('combobox',{name:'Analysis'}),button('Put it back'),keep]){
+      const r=await control.boundingBox();
+      assert.ok(r.y+r.height<=box.y||r.y>=box.y+box.height,'the alert covered a copy control at '+width);
+    }
+  }
+  await button('Put it back').tap();
+  await button('Open catalogue').waitFor();
+});
+
+test('a close-up stays on the same ink when the 3D room arrives or loses its context', {timeout:45_000},async t=>{
+  const {page,click}=await library(t,1,{width:390,height:844},{},bundle,{isMobile:true,hasTouch:true});
+  const loading=Promise.withResolvers();
+  await page.route('**/library/hand.glb',async route=>{await loading.promise;await route.continue();});
+  const word=page.locator('.lib-tree .lib-impression g[data-node-group-id]>text').filter({hasText:'Mia'}).first();
+  const measure=()=>word.evaluate(el=>{
+    const r=el.getBoundingClientRect();
+    return {x:r.x+r.width/2,y:r.y+r.height/2,height:r.height};
+  });
+  let original,zoomed,stop;
+  try{
+    await page.reload();
+    await click('Tree Bank, 1 saved');
+    await click('Open catalogue');
+    await click('Read '+sentence);
+    await word.waitFor();
+    original=await measure();
+    await page.touchscreen.tap(original.x,original.y);
+    zoomed=await measure();
+    assert.ok(zoomed.height>original.height,'the book can be studied before the room loads');
+    assert.equal(await page.locator('.lib').getAttribute('data-engine'),'waiting');
+    stop=await word.evaluateHandle(el=>{
+      // The first 3D paint can restore a transform lost on the preceding frame.
+      const frames=[];
+      let id;
+      function record(){
+        const r=el.getBoundingClientRect();
+        frames.push({x:r.x+r.width/2,y:r.y+r.height/2,height:r.height});
+        id=requestAnimationFrame(record);
+      }
+      record();
+      return ()=>{cancelAnimationFrame(id);return frames;};
+    });
+  }finally{loading.resolve();}
+  await page.locator('.lib[data-engine=scene]').waitFor();
+  const scene=await measure();
+  await page.locator('.lib-world').evaluate(canvas=>canvas.getContext('webgl2').getExtension('WEBGL_lose_context').loseContext());
+  await page.locator('.lib[data-engine=flat]').waitFor();
+  const frames=await stop.evaluate(end=>end());
+  for(const frame of [...frames,scene,await measure()]){
+    assert.ok(Math.abs(frame.height-zoomed.height)<.5 && Math.hypot(frame.x-zoomed.x,frame.y-zoomed.y)<2,
+      'the book jumped during the handoff '+JSON.stringify({zoomed,frame}));
+  }
+  await page.touchscreen.tap(zoomed.x,zoomed.y);
+  assert.ok(Math.abs((await measure()).height-original.height)<.5,'a second tap lowers the book');
+});
+
+test('without WebGL a saved book has a green binding and the printed copy is ready immediately', {timeout:45_000},async t=>{
+  const readings=await scopeReadings();
+  const {page,click}=await library(t,1,undefined,{},readings);
+  await page.locator('.lib-world').evaluate(canvas=>canvas.getContext('webgl2').getExtension('WEBGL_lose_context').loseContext());
+  await click('Browse the catalogue');
+  const binding=async()=>{
+    const {x,y,width}=await page.locator('.lib-spread').boundingBox();
+    return medianColour(page,await page.screenshot({clip:{x:x+width/2,y:y-13,width:20,height:3}}));
+  };
+  const [red,green]=await binding();
+  assert.ok(red>green,'the Catalogue stays crimson');
+  await click('Read '+readings.sentence);
+  const tree=page.locator('.lib-tree .lib-impression svg');
+  await tree.waitFor();
+  const [r,g]=await binding();
+  // Observe the first render, even on a machine that can print in a frame.
+  await page.evaluate(()=>{
+    window.blankProof=false;
+    new MutationObserver(()=>{
+      const panel=document.querySelector('dialog[open]');
+      if(panel?.textContent.includes('Printing…'))window.blankProof=true;
+    }).observe(document.body,{subtree:true,childList:true,attributes:true,attributeFilter:['open']});
+  });
+  await click('Make a copy');
+  const panel=page.getByRole('dialog',{name:'Make a copy'});
+  const keep=panel.getByRole('button',{name:'Copy and edit'});
+  await keep.click({trial:true});
+  const choose=panel.getByRole('combobox',{name:'Analysis'});
+  await choose.selectOption({label:'All analyses'});
+  await keep.click({trial:true});
+  assert.equal(await page.evaluate(()=>window.blankProof),false,'a ready tree went back to the press');
+  assert.ok(g>r,'a saved tree should be bound in green');
+  const first=readings.analyses[0].finalForest[0].id;
+  assert.ok(await panel.locator('[data-node-group-id="'+first+'"]').isVisible(),'show the ready proof');
+  const place=await choose.boundingBox();
+  await choose.selectOption('1');
+  assert.deepEqual(await choose.boundingBox(),place,'the picker should not move as a new proof prints');
+  await keep.click({trial:true});
+  assert.match(await panel.ariaSnapshot(),/existential-wide-scope/);
+  await click('Cancel');
+  assert.ok(await tree.isVisible(),'cancel must leave the open book intact');
+});
+
+test('choosing a reading in the book carries its tree through the ribbons and back from Replay', {timeout:65_000},async t=>{
+  const readings=await scopeReadings();
+  readings.analyses[1].provenance.timestamp='2026-03-16T12:00:00Z';
+  const {page,click,button}=await library(t,1,{width:390,height:844},{},readings,{isMobile:true,hasTouch:true});
+  await click('Open catalogue');
+  await click('Read '+readings.sentence);
+  const ink=page.locator('.lib-tree .lib-impression svg');
+  await ink.waitFor();
+  const picker=page.getByRole('combobox',{name:'Book analysis',exact:true});
+  assert.ok(await picker.isVisible(),'the phone page must show the available analyses');
+  assert.match(await picker.locator('option:checked').innerText(),/1 of 2/);
+  const outline=page.getByRole('region',{name:'Tree structure'});
+  const first=await outline.ariaSnapshot();
+  const second=readings.analyses[1].finalForest[0].id;
+  await picker.evaluate(el=>{
+    const record=el.closest('.lib-record');
+    window.printedLabels=new Set();
+    const inspect=()=>window.printedLabels.add(record.querySelector('.lib-book-analysis span').textContent+' '+
+      record.querySelector('.lib-tree [data-node-group-id]')?.getAttribute('data-node-group-id'));
+    inspect();
+    window.watchPage=new MutationObserver(inspect);
+    window.watchPage.observe(record,{childList:true,subtree:true,characterData:true});
+  });
+  await picker.selectOption('1');
+  await ink.locator('[data-node-group-id="'+second+'"]').waitFor({timeout:6000});
+  const labels=await page.evaluate(()=>{window.watchPage.disconnect();return [...window.printedLabels];});
+  assert.deepEqual(labels,['Parse 1 of 2 '+readings.analyses[0].finalForest[0].id,'Parse 2 of 2 '+second],
+    'a printed tree and its parse number should change together');
+  assert.notEqual(await outline.ariaSnapshot(),first);
+  assert.match(await page.locator('.lib-credit:visible').innerText(),/4 stages.*16 Mar 2026/);
+  await picker.selectOption('0');
+  assert.equal(await outline.ariaSnapshot(),first);
+  await picker.selectOption('1');
+  assert.ok(await ink.locator('[data-node-group-id="'+second+'"]').isVisible(),'return to the last comparison immediately');
+  await page.setViewportSize({width:1100,height:800});
+  await page.locator('.lib-folio:not(.is-single)').waitFor();
+  assert.equal(await picker.inputValue(),'1');
+  for(const action of ['Share','Export']){
+    await click(action);
+    const panel=page.getByRole('dialog');
+    assert.equal(await panel.getByRole('combobox',{name:'Analysis'}).inputValue(),'1',action);
+    await panel.getByRole('button',{name:'Close',exact:true}).click();
+  }
+  await click('Replay');
+  await page.locator('svg[data-babel-tree][data-babel-rendered-step] [data-node-group-id]').first().waitFor();
+  await page.getByRole('slider',{name:'Replay frame'}).press('End');
+  await page.locator('svg[data-babel-tree] [data-node-group-id="'+second+'"]').waitFor({timeout:6500});
+  await click('Tree Bank, 1 saved');
+  await ink.locator('[data-node-group-id="'+second+'"]').waitFor();
+  assert.equal(await picker.inputValue(),'1');
+  await click('Make a copy');
+  await button('Copy and edit').waitFor();
+  assert.equal(await page.getByRole('combobox',{name:'Analysis',exact:true}).inputValue(),'1');
+  await click('Copy and edit');
+  await button('Done').waitFor();
+  const result=await page.evaluate(async()=>{
+    const bank=await import('/services/treeBankStore.ts');
+    const {entries}=await bank.library();
+    const original=await bank.loadTreeBankEntry('book-0');
+    const copy=await bank.loadTreeBankEntry(entries.find(e=>e.id!=='book-0').id);
+    return [original.entry.activeParseIndex,original.bundle.analyses,copy.bundle.analyses];
+  });
+  assert.ok(result[2][0].annotation);
+  delete result[2][0].annotation;
+  assert.deepEqual(result,[0,readings.analyses,[readings.analyses[1]]]);
 });
 
 test('the engraved plan assigns the hall no numeral and keeps named galleries in place as the list reorders', {timeout:45_000},async t=>{
@@ -1067,11 +1522,13 @@ test('the empty copying closet brings the selected original straight back, and l
   await click('Copying closet');
   await click('Choose a book');
   await click('Copy Question 1');
-  await button('Keep the copy').waitFor({timeout:6500});
+  await button('Copy and edit').waitFor({timeout:6500});
   assert.equal(await page.locator('.lib').getAttribute('data-mode'),'copy');
   assert.equal(await page.locator('.lib-folio').count(),0);
-  await click('Keep the copy');
-  await click('Open catalogue');
+  await click('Copy and edit');
+  await button('Done').waitFor();
+  await click('Tree Bank, 3 saved');
+  await click('Catalogue');
   await button('Read Copy of Question 1').waitFor({timeout:6000});
   assert.equal(await page.locator('.lib-title').count(),3);
   assert.deepEqual(await page.evaluate(async()=> (await (await import('/services/treeBankStore.ts')).library()).entries.map(e=>e.title).sort()),['','Copy of Question 1','Question 1']);
@@ -4622,6 +5079,14 @@ test('choosing another analysis separates legacy stills, invalid syntax, private
   assert.match(backup,/Do not circulate/);
   assert.equal(JSON.parse(backup).contents.works[0].analysisIds.length,2);
   await button('Share').waitFor();
+  const picker=page.getByRole('combobox',{name:'Book analysis',exact:true});
+  const warning=page.getByText('Invalid analysis',{exact:true});
+  assert.equal(await warning.isVisible(),false,'the valid reading should not inherit the warning');
+  await picker.selectOption('1');
+  await warning.waitFor();
+  assert.match(await page.locator('.lib-colophon').innerText(),/1 stage\b/);
+  await picker.selectOption('0');
+  await warning.waitFor({state:'hidden'});
   await click('Share');
   await panel.getByRole('combobox',{name:'Analysis'}).selectOption('1');
   const share=await get('Save Babel file');

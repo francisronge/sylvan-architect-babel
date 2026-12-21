@@ -1,3 +1,4 @@
+import { validateEdition } from './annotations.ts';
 import type { ParseBundle } from '../types.ts';
 import { canonicalJson, copyJsonData, freezeJsonData, requireExactFields, requirePlainRecord, requireNonemptyString, requireSha256 } from '../derivationalDatabase/jsonData.js';
 
@@ -103,6 +104,7 @@ const analysis = (value: any) => {
     if (typeof stage.statement !== 'string' || typeof stage.stageRecord !== 'string' || !Array.isArray(stage.relations) || !Array.isArray(stage.workspaceForest)) fail('Invalid derivation stage.');
     if (stage.realizations !== undefined && !Array.isArray(stage.realizations)) fail('Invalid realizations.');
   }
+  if (value.annotation !== undefined) validateEdition(value.annotation, value.derivationStages);
   if (value.provenance !== undefined) requirePlainRecord(value.provenance, 'provenance');
   if (value.sentenceCheck !== undefined) {
     const check = value.sentenceCheck;

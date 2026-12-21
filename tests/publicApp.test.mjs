@@ -33,6 +33,8 @@ test('the public first screen is the sentence box and Analyze, without the inter
   const PublicApp = await loadComponent('publicApp/PublicApp.tsx');
   const html = renderToStaticMarkup(React.createElement(PublicApp));
   assert.match(html, /aria-label="Sentence to analyze"/);
+  assert.match(html.match(/<textarea\b[^>]*>.*?<\/textarea>/s)?.[0] ?? '',
+    /placeholder="The farmer ate the pig\."[^>]*><\/textarea>/, 'the example belongs in the empty field');
   assert.match(html, /aria-label="Analyze sentence"/);
   assert.match(html, /aria-label="Tree Bank, 0 saved"/);
   assert.match(html, /aria-label="Babel, parse a new sentence"/, 'the logo returns to the sentence box');

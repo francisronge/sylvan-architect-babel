@@ -50,7 +50,7 @@ function ShareOptions({tree}:{tree:SharedTree}){
   }
   return <div className="lib-sharing">
     <blockquote dir="auto">{tree.sentence}</blockquote>
-    <p>Anyone with {url===null?'the file':'the link or file'} can replay this analysis and save a copy. Your title, note and gallery stay private.</p>
+    <p>Anyone with {url===null?'the file':'the link or file'} can replay this analysis and save a copy. Your title, book note and gallery stay private.{tree.bundle.analyses[0].annotation&&' Visible tree notes are included. Hidden notes and version history stay private.'}</p>
     {url===null?<p>This tree needs a file to share.</p>:url&&url.length>2000?
       <p>Some apps cut long links short. Send the file if that happens.</p>:null}
     {manual&&url&&<label>Copy this link

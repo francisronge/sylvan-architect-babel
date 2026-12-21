@@ -1,3 +1,4 @@
+import { editableCopy, type Editable } from "./annotations.ts";
 import { syntaxCache, SYNTAX } from "./libraryVocabulary.ts";
 import { BOOKS, ROOMS, blankDetails, checkDetails, libraryShelf, numberGalleries, type Book, type Details } from "./libraryShelf.ts";
 import {
@@ -43,6 +44,58 @@ export interface TreeBankIssue {
 // Keep record addresses off the public summary and out of exported metadata.
 const references = new WeakMap<TreeBankEntrySummary, readonly string[]>();
 export const analysisKeys = (entry: TreeBankEntrySummary) => references.get(entry) ?? [];
+function writeRecords(tx: IDBTransaction, records: TreeBankRecord[], fail: (error: unknown) => void) {
+  const s = tx.objectStore("records");
+  for (const record of records) {
+    const r = s.get(record.id);
+    r.onsuccess = () => {
+      try {
+        if (r.result) {
+          if (canonicalJson(r.result) !== canonicalJson(record))
+            fail(new Error("Immutable content collision."));
+        } else s.add(record);
+      } catch (e) {
+        fail(e);
+      }
+    };
+  }
+}
+
+// Erasing a book or replacing its binding can leave an immutable record
+// unreferenced. Check every other binding while still holding the write lock.
+function pruneUnused(tx: IDBTransaction, work: TreeBankWork, remaining: TreeBankWork[]) {
+  if (
+    typeof work.previewId === "string" &&
+    !remaining.some((w) => w.previewId === work.previewId)
+  )
+    tx.objectStore("previews").delete(work.previewId);
+  // Malformed wrappers cannot prove that a content record is unreferenced.
+  if (
+    remaining.every(
+      (w) =>
+        Array.isArray(w.analysisIds) &&
+        w.analysisIds.every(
+          (key: unknown) => typeof key === "string",
+        ) &&
+        typeof w.contextId === "string",
+    ) &&
+    Array.isArray(work.analysisIds) &&
+    work.analysisIds.every(
+      (key: unknown) => typeof key === "string",
+    ) &&
+    typeof work.contextId === "string"
+  ) {
+    const used = new Set(
+      remaining.flatMap((w) => [...w.analysisIds, w.contextId]),
+    );
+    for (const key of [...work.analysisIds, work.contextId])
+      if (!used.has(key)) {
+        tx.objectStore("records").delete(key);
+        tx.objectStore(SYNTAX).delete(key);
+      }
+  }
+}
+
 const DATABASE = "sylvan-architect-babel";
 const STORE = "treeBank";
 const summary = (w: TreeBankWork): TreeBankEntrySummary => ({
@@ -372,20 +425,7 @@ export function createTreeBankStore(
         old.onsuccess = () => {
           if (old.result) fail(new Error("Saved work ID already exists."));
         };
-        const s = tx.objectStore("records");
-        for (const record of prepared.records) {
-          const r = s.get(record.id);
-          r.onsuccess = () => {
-            try {
-              if (r.result) {
-                if (canonicalJson(r.result) !== canonicalJson(record))
-                  fail(new Error("Immutable content collision."));
-              } else s.add(record);
-            } catch (e) {
-              fail(e);
-            }
-          };
-        }
+        writeRecords(tx, prepared.records, fail);
         tx.objectStore("savedWorks").add(prepared.work);
         if (source) {
           // Read the location under the same lock as the new binding. If
@@ -534,36 +574,7 @@ export function createTreeBankStore(
           others.onsuccess = () => {
             const remaining = others.result.filter((w) => w.id !== id);
             s.delete(id);
-            if (
-              typeof work.previewId === "string" &&
-              !remaining.some((w) => w.previewId === work.previewId)
-            )
-              tx.objectStore("previews").delete(work.previewId);
-            // Malformed wrappers cannot prove that a content record is unreferenced.
-            if (
-              remaining.every(
-                (w) =>
-                  Array.isArray(w.analysisIds) &&
-                  w.analysisIds.every(
-                    (key: unknown) => typeof key === "string",
-                  ) &&
-                  typeof w.contextId === "string",
-              ) &&
-              Array.isArray(work.analysisIds) &&
-              work.analysisIds.every(
-                (key: unknown) => typeof key === "string",
-              ) &&
-              typeof work.contextId === "string"
-            ) {
-              const used = new Set(
-                remaining.flatMap((w) => [...w.analysisIds, w.contextId]),
-              );
-              for (const key of [...work.analysisIds, work.contextId])
-                if (!used.has(key)) {
-                  tx.objectStore("records").delete(key);
-                  tx.objectStore(SYNTAX).delete(key);
-                }
-            }
+            pruneUnused(tx, work, remaining);
           };
         };
         set(undefined);
@@ -631,7 +642,8 @@ export function createTreeBankStore(
       }
     };
   };
-  const copyTreeBankEntry = async (
+  const copy = async (
+    edit: boolean,
     original: string | Awaited<ReturnType<typeof loadTreeBankEntry>>, analysisIndex?: number,
   ) => {
     const {entry, bundle, view, replayStep, abstractionMode} =
@@ -646,14 +658,63 @@ export function createTreeBankStore(
       const { ambiguityNote, ...context } = bundle;
       contents = { ...context, analyses: [bundle.analyses[analysisIndex]], ambiguityDetected: false };
     }
+    const activeParseIndex = analysisIndex === undefined ? entry.activeParseIndex : 0;
+    let sentence = entry.sentence;
+    if (edit) {
+      const analyses = contents.analyses.map(parse => editableCopy(parse, sentence, contents.inputTokens));
+      const active = analyses[activeParseIndex].annotation;
+      sentence = active.sentence;
+      contents = { ...contents, analyses, sentence, ...(active.tokens ? {inputTokens: active.tokens} : {}) };
+    }
     const now = new Date().toISOString();
     return save({
-      id: crypto.randomUUID(), sentence: entry.sentence, framework: entry.framework,
-      activeParseIndex: analysisIndex === undefined ? entry.activeParseIndex : 0,
-      bundle: contents, view, replayStep: same ? replayStep : null, abstractionMode,
+      id: crypto.randomUUID(), sentence, framework: entry.framework,
+      activeParseIndex, bundle: contents, view: edit ? "derivation" : view,
+      replayStep: edit ? Number.MAX_SAFE_INTEGER : same ? replayStep : null, abstractionMode: edit ? false : abstractionMode,
       createdAt: now, updatedAt: now,
-      treeSnapshotDataUrl: same && entry.previewId ? await readTreeBankPreview(entry.previewId) : undefined,
+      treeSnapshotDataUrl: !edit && same && entry.previewId ? await readTreeBankPreview(entry.previewId) : undefined,
     }, { entry, bundle, analysisIndex });
+  };
+  type SavedBook = Awaited<ReturnType<typeof loadTreeBankEntry>>;
+  const copyTreeBankEntry = (original: string | SavedBook, index?: number) => copy(false, original, index);
+  const copyAndEdit = (original: string | SavedBook, index?: number) => copy(true, original, index);
+  const saveAnnotation = async (saved: SavedBook, index: number, edited: Editable, step: number): Promise<SavedBook> => {
+    const { entry, bundle } = saved;
+    if (!entry.workHash || !bundle.analyses[index]?.annotation || !edited.annotation)
+      throw new Error("Only annotated copies can be edited.");
+    const { sentence, tokens } = edited.annotation;
+    const { inputTokens: _old, ...context } = bundle;
+    const next = { ...context, sentence, ...(tokens ? {inputTokens: tokens} : {}),
+      analyses: bundle.analyses.map((parse, i) => i === index ? edited : parse) };
+    const prepared = await prepareTreeBankSave({
+      id: entry.id, createdAt: entry.createdAt, updatedAt: new Date(Math.max(Date.now(), Date.parse(entry.updatedAt))).toISOString(),
+      sentence, framework: entry.framework, activeParseIndex: index, bundle: next,
+      view: "derivation", replayStep: step, kept: entry.kept
+    });
+    await transaction<void>(["savedWorks", "records", "previews", BOOKS, SYNTAX], "readwrite", (tx, set, fail) => {
+      const works = tx.objectStore("savedWorks");
+      const books = tx.objectStore(BOOKS);
+      const old = works.get(entry.id);
+      const details = books.get(entry.id);
+      details.onsuccess = () => {
+        try {
+          const previous = old.result;
+          if (!previous || details.result?.removedAt) throw new Error("This copy is no longer on the shelf.");
+          if (previous.sha256 !== entry.workHash) throw new Error("This copy changed in another tab. Reopen it before editing.");
+          writeRecords(tx, prepared.records, fail);
+          works.put(prepared.work);
+          const title = details.result?.title;
+          const prefix = title?.match(/^Copy of (?:Parse [0-9]+ · )?/u)?.[0];
+          if (prefix && title === prefix + previous.sentence && previous.sentence !== sentence)
+            books.put({ ...details.result, title: (prefix + sentence).slice(0,240).replace(/[\uD800-\uDBFF]$/, "") });
+          const all = works.getAll();
+          all.onsuccess = () => pruneUnused(tx, previous, all.result);
+          set(undefined);
+        } catch (error) { fail(error); }
+      };
+    });
+    changed();
+    return {entry: summary(prepared.work), bundle: next, view: "derivation", replayStep: step, abstractionMode: false};
   };
   const backup = async (scope?: import('./libraryFiles.ts').Scope) =>
     (await import('./libraryFiles.ts')).backup(transaction, legacySummary, scope);
@@ -665,7 +726,7 @@ export function createTreeBankStore(
   return {
     ...syntaxCache(transaction),
     ...libraryShelf(transaction, changed, listTreeBankEntries),
-    backup, restore, copyTreeBankEntry,
+    backup, restore, copyTreeBankEntry, copyAndEdit, saveAnnotation,
     listTreeBankEntries,
     saveTreeBankEntry,
     loadTreeBankEntry,
@@ -679,7 +740,7 @@ export function createTreeBankStore(
 const store = createTreeBankStore();
 export const {
   readSyntax, rememberSyntax,
-  library, editBooks, saveGallery, moveToNewGallery, removeGallery, backup, restore, copyTreeBankEntry,
+  library, editBooks, saveGallery, moveToNewGallery, removeGallery, backup, restore, copyTreeBankEntry, copyAndEdit, saveAnnotation,
   listTreeBankEntries,
   saveTreeBankEntry,
   loadTreeBankEntry,

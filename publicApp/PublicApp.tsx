@@ -7,6 +7,7 @@ import { parseSentenceInBackground, PARSE_CHECK_GIVE_UP_MS, type PendingParse } 
 import { deriveAnalysisDisplay } from '../services/analysisDisplay';
 import { reopenedReplayStep } from '../services/treeBankRecords';
 import type { ParseBundle, ParseResult } from '../types';
+import CopyReplay from '../components/annotations/CopyReplay';
 import TreeVisualizer, { preloadTreeVisualizer } from '../components/LazyTreeVisualizer';
 import ViewErrorBoundary from '../components/ViewErrorBoundary';
 import ForestBackdrop from '../components/ForestBackdrop';
@@ -14,7 +15,8 @@ import { TreeBankView, TreeBankDeleteDialog, type TreeBankViewProps } from '../c
 import BabelTitle from '../components/workspace/BabelTitle';
 import TreeBankBranch from '../components/workspace/TreeBankBranch';
 import SentenceBar from '../components/workspace/SentenceBar';
-import { EmptyWorkspace, ParseChoices } from '../components/workspace/WorkspaceStates';
+import ParseBough from './ParseBough';
+import { EmptyWorkspace } from '../components/workspace/WorkspaceStates';
 import WaitingTree from '../components/workspace/WaitingTree';
 import FailureScreen from '../components/workspace/FailureScreen';
 import { PUBLIC_GENERATION } from './publicGeneration';
@@ -68,11 +70,12 @@ const typingInto = (target: EventTarget | null) => target instanceof HTMLElement
 
 const PublicApp: React.FC<{startInLibrary?:boolean}> = ({startInLibrary}) => {
   const sentenceInputRef = useRef<HTMLTextAreaElement>(null);
-  const [input, setInput] = useState('The farmer eats the pig');
+  const [input, setInput] = useState('');
   const { loading, error, generate, clearFailure, dismissFailure } = useGeneration();
   const [analysisBundle, setAnalysisBundle] = useState<ParseBundle | null>(null);
   const [parsedSentence, setParsedSentence] = useState('');
   const [activeParseIndex, setActiveParseIndex] = useState(0);
+  const [choosingParse, setChoosingParse] = useState(false);
   const [initialReplayStep, setInitialReplayStep] = useState<number | null>(null);
   const [waitingForReturn, setWaitingForReturn] = useState(false);
   const [screen, setScreen] = useState<Screen>(startInLibrary?'treeBank':'input');
@@ -146,6 +149,7 @@ const PublicApp: React.FC<{startInLibrary?:boolean}> = ({startInLibrary}) => {
 
   const selectAnalysis = (bundle: ParseBundle, sentence: string, parseIndex: number, replayStep: number | null) => {
     if (replayStep !== null) replayPositions.current.set(bundle.analyses[parseIndex], replayStep);
+    setChoosingParse(false);
     setAnalysisBundle(bundle);
     setParsedSentence(sentence);
     setActiveParseIndex(parseIndex);
@@ -213,6 +217,7 @@ const PublicApp: React.FC<{startInLibrary?:boolean}> = ({startInLibrary}) => {
 
   // The logo returns to the sentence box, leaving any failure screen behind.
   const goHome = () => {
+    setChoosingParse(false);
     dismissFailure();
     setScreen('input');
     window.requestAnimationFrame(() => sentenceInputRef.current?.focus());
@@ -221,6 +226,14 @@ const PublicApp: React.FC<{startInLibrary?:boolean}> = ({startInLibrary}) => {
   // A failed parse shows its failure screen in place of the waiting screen.
   const failedSentence = error?.request?.sentence ?? waiting?.sentence ?? input;
   const showsFailure = Boolean(error) && !loading && screen !== 'treeBank';
+  const parseCount = showsTree && !loading && !showsFailure ? analysisBundle?.analyses.length ?? 0 : 0;
+  const chooseParse = (index: number) => {
+    setChoosingParse(false);
+    if (index === activeParseIndex) return;
+    // Compare finished trees on first visit. Replay bounds the request to its last frame.
+    setInitialReplayStep(resumeStep(analysisBundle?.analyses[index]) ?? Number.MAX_SAFE_INTEGER);
+    setActiveParseIndex(index);
+  };
   const retryFailed = () => { void runParse({ ...PUBLIC_GENERATION, sentence: failedSentence }); };
   const editFailed = () => {
     setInput(failedSentence);
@@ -228,6 +241,7 @@ const PublicApp: React.FC<{startInLibrary?:boolean}> = ({startInLibrary}) => {
     goHome();
   };
   const toggleTreeBank = () => {
+    setChoosingParse(false);
     setInitialReplayStep(resumeStep(activeParse));
     setScreen(current => current === 'treeBank' ? (activeParse ? 'tree' : 'input') : 'treeBank');
   };
@@ -272,7 +286,8 @@ const PublicApp: React.FC<{startInLibrary?:boolean}> = ({startInLibrary}) => {
         </div>
       )}
 
-      <main {...treeBank.workspace} data-babel-workspace="true" className="flex-1 relative flex flex-col overflow-hidden">
+      <main {...treeBank.workspace} data-babel-workspace="true" data-bough={parseCount > 1 ? (choosingParse ? 'open' : 'closed') : undefined}
+        className="flex-1 relative flex flex-col overflow-hidden">
         {screen === 'treeBank' ? (
           <ViewErrorBoundary resetKey={viewResetKey} message="Your saved analyses are unchanged.">
             <TreeBankView
@@ -292,15 +307,12 @@ const PublicApp: React.FC<{startInLibrary?:boolean}> = ({startInLibrary}) => {
           </ViewErrorBoundary>
         ) : (
           <>
-            {showsTree && (analysisBundle?.analyses.length ?? 0) > 1 && (
-              <ParseChoices
-                count={analysisBundle!.analyses.length}
-                active={activeParseIndex}
-                onChoose={(index) => { setInitialReplayStep(resumeStep(analysisBundle?.analyses[index])); setActiveParseIndex(index); }}
-              />
+            {parseCount > 1 && (
+              <ParseBough count={parseCount} active={activeParseIndex} open={choosingParse}
+                onOpenChange={open => open ? treeBank.leave(() => setChoosingParse(true)) : setChoosingParse(false)} names={analysisBundle?.analyses.map(parse => parse.annotation?.name)} onChoose={index => treeBank.leave(() => chooseParse(index))} />
             )}
 
-            <div className="absolute inset-0 z-0">
+            <div className={parseCount > 1 ? "absolute inset-0" : "absolute inset-0 z-0"} inert={choosingParse}>
               <ViewErrorBoundary resetKey={viewResetKey}>
                 {loading && waiting && <WaitingTree sentence={waiting.sentence} startedAt={waiting.startedAt} />}
                 {showsFailure && error && (
@@ -308,14 +320,25 @@ const PublicApp: React.FC<{startInLibrary?:boolean}> = ({startInLibrary}) => {
                     onRetry={retryFailed} onEdit={editFailed} onOpenTreeBank={openTreeBankAfterFailure} />
                 )}
                 {!loading && showsTree && activeParse && activeDisplay?.displayTree ? (
+                  activeParse.annotation && treeBank.copy?.saved.bundle === analysisBundle ?
+                  <CopyReplay key={treeBank.copy.saved.entry.id + '-' + activeParseIndex}
+                    visit={treeBank.copy} index={activeParseIndex} exitGuard={treeBank.exitGuard}
+                    step={initialReplayStep} onStep={rememberReplayPosition} paused={choosingParse}
+                    onChange={visit => {
+                      treeBank.updateCopy(visit);
+                      setAnalysisBundle(visit.saved.bundle);
+                      setParsedSentence(visit.saved.entry.sentence);
+                    }}/> :
                   <TreeVisualizer
+                    annotation={activeParse.annotation}
                     initialReplayStep={initialReplayStep ?? undefined}
+                    pausePlayback={choosingParse}
                     autoPlay={initialReplayStep === null && !waitingForReturn}
                     onReplayStepChange={rememberReplayPosition}
                     data={activeDisplay.displayTree}
                     animated
                     derivationStages={activeParse.derivationStages}
-                    sentence={activeParse.sentenceCheck?.treeReading ?? parsedSentence}
+                    sentence={activeParse.sentenceCheck?.treeReading ?? activeParse.annotation?.sentence ?? parsedSentence}
                     inputTokens={activeDisplay.inputTokens}
                     sentenceCheck={activeParse.sentenceCheck}
                   />
@@ -323,20 +346,19 @@ const PublicApp: React.FC<{startInLibrary?:boolean}> = ({startInLibrary}) => {
               </ViewErrorBoundary>
             </div>
 
-            {showsTree && !loading && hintState === 'showing' && (
+            {showsTree && !loading && !choosingParse && hintState === 'showing' && (
               <div role="status" className="keyboard-hint absolute bottom-6 right-8 z-40 pointer-events-none text-[11px] font-semibold tracking-wide text-emerald-100/70">
                 Press <kbd className="mx-1 px-1.5 py-0.5 rounded border border-white/25 border-b-2 text-emerald-50/90 font-sans">F</kbd> for fullscreen
               </div>
             )}
 
-            {!showsTree && !showsFailure && (
+            {!loading && !showsTree && !showsFailure && (
               <SentenceBar
                 inputRef={sentenceInputRef}
                 value={input}
                 onChange={setInput}
                 onSubmit={() => void handleParse()}
                 loading={loading}
-                placeholder="Plant a Minimalist linguistic seed..."
                 error={null}
                 onDismiss={() => { sentenceInputRef.current?.focus(); dismissFailure(); }}
               />

@@ -8,9 +8,9 @@ import {
 import type { TreeBankViewProps } from '../TreeBankView';
 import type { LibraryLookup } from '../../hooks/useTreeBank';
 import {
-  backup, copyTreeBankEntry, editBooks, moveToNewGallery, removeGallery, restore, saveGallery,
+  backup, copyAndEdit, copyTreeBankEntry, editBooks, moveToNewGallery, removeGallery, restore, saveGallery,
 } from '../../services/treeBankStore.ts';
-import { ALL, FALLEN, titleOf, type Book, type Gallery } from '../../services/libraryShelf.ts';
+import { ALL, FALLEN, bookAnalysis, titleOf, type Book, type Gallery } from '../../services/libraryShelf.ts';
 import { slotAt, slotKey, SLOTS } from './scene/architecture.ts';
 import { readingLayout } from './scene/layout.ts';
 import { address } from './scene/libraryText.ts';
@@ -23,11 +23,12 @@ import { FIRST_ROOM, type Illustration } from './Engraving';
 import { Guide } from './Guide';
 import { LookingGlass } from './LookingGlass';
 import { Ordinary } from './Ordinary';
-import { PagePress, SavedBook, type Field, type PrintedPage } from './SavedBook';
+import { PagePress, cachedReading, prepareReading, SavedBook, type Field, type PrintedPage } from './SavedBook';
+import { Press, type Saved } from './Press';
 import { Dialog, MoveBooks, NameGallery, type Panel } from './Desk';
 import { download } from './download';
 import { facsimile, type Plates } from './facsimile';
-import { paperTransform, type Inspect } from './closeUp';
+import { paperTransform, type CloseUp, type Inspect } from './closeUp';
 import { Edition } from './Edition';
 import { CopyBook } from './CopyBook';
 import { Backups } from './Backups';
@@ -50,6 +51,7 @@ const nameOf:Partial<Record<Destination['kind'],string>>={mirror:'Mirror',
   copy:'Copying closet',passage:'Next gallery',well:'The well'};
 
 type Message={text:string;undo?:string[];arrival?:boolean};
+type Plate={id:string;workHash?:string;page:PrintedPage;resumed:boolean;next?:Saved};
 
 // Only the bookmark carried into Replay can bring a print back to a
 // new Library. Its binding contains no ink and lasts until the first 3D paint.
@@ -67,7 +69,11 @@ export default function Library(props:TreeBankViewProps & {initialSearch?:string
   const file=useRef<HTMLInputElement>(null);
   const control=useRef<Director|null>(null);
   const firstStop=useRef<Destination|null>(null);
+  // The reader can already be studying the paper when the room finishes
+  // loading. Both the binding and the printed ink need the same framing.
+  const closeUp=useRef<CloseUp|undefined>(undefined);
   const inspect=useCallback<Inspect>(frame=>{
+    closeUp.current=frame;
     if(control.current)control.current.inspect(frame);
     else if(viewport.current)paperTransform(viewport.current,frame);
   },[]);
@@ -101,7 +107,7 @@ export default function Library(props:TreeBankViewProps & {initialSearch?:string
   const [drag,setDrag]=useState(false);
   const [reminded,setReminded]=useState(false);
   const due=useMemo(()=>!reminded&&backupDue(entries),[entries,reminded]);
-  const [plate,setPlate]=useState(()=>{
+  const [plate,setPlate]=useState<Plate|null>(()=>{
     if(start.volume?.kind!=='book'||!previous)return null;
     const page=impressions.get(previous)?.page;
     return page?{id:previous.id,workHash:previous.workHash,page,resumed:true}:null;
@@ -132,6 +138,15 @@ export default function Library(props:TreeBankViewProps & {initialSearch?:string
   // continues while the red book shuts and the green one comes into view.
   const edition=book??(focus.printing?findBook(focus.printing):undefined);
   const print=plate&&edition&&plate.id===edition.id&&plate.workHash===edition.workHash?plate:undefined;
+  const analysisIndex=print?.page.current.index;
+  const next=print?.next;
+  function chooseReading(index:number){
+    if(!print)return;
+    setProblem('');
+    const current=cachedReading(print.page,index);
+    if(current)setPlate({...print,page:{...print.page,current},next:undefined});
+    else setPlate({...print,next:bookAnalysis(print.page.saved,index)});
+  }
   const printError=printFailure&&edition?.id===printFailure.book.id&&edition.workHash===printFailure.book.workHash?
     printFailure.message:undefined;
   useLayoutEffect(()=>{
@@ -140,7 +155,7 @@ export default function Library(props:TreeBankViewProps & {initialSearch?:string
   const sheet=ready==='waiting'&&print?.resumed&&binding?.width===size.w&&binding.height===size.h?binding.sheet:undefined;
   function replay(item:Book,keyboard:boolean){
     const origin=typeof bookmark==='object'&&bookmark.id===item.id?bookmark:{id:item.id,room:current,query:'',index:shelf(current).indexOf(item)};
-    const lookup={...origin,workHash:item.workHash,keyboard};
+    const lookup={...origin,workHash:item.workHash,analysisIndex,keyboard};
     if(print)impressions.set(lookup,{page:print.page,binding:control.current?.binding()??binding});
     void onOpen(item,lookup);
   }
@@ -233,7 +248,7 @@ export default function Library(props:TreeBankViewProps & {initialSearch?:string
     // Unversioned books have no such guarantee and go back to the press.
     if(ref.kind==='book'){
       setPrintFailure(undefined);
-      setPlate(last=>last?.workHash&&last.id===ref.id?{...last,resumed:true}:null);
+      setPlate(last=>last?.workHash&&last.id===ref.id?{...last,resumed:true,next:undefined}:null);
     }
     dismiss();
     select(null);
@@ -343,8 +358,16 @@ export default function Library(props:TreeBankViewProps & {initialSearch?:string
   const onReady=useEffectEvent((stage:Director)=>{
     control.current=stage;
     if(!props.loading)stage.setBooks(inventory);
-    if(reading&&volume) {stage.read(volume);stage.settle();}
-    else {
+    if(reading&&volume) {
+      stage.read(volume);
+      stage.settle();
+      if(closeUp.current){
+        // Settling clears the turning page's transform. Restore the paper
+        // synchronously, before the first scheduled paint of the binding.
+        paperTransform(viewport.current!,closeUp.current);
+        stage.inspect(closeUp.current);
+      }
+    }else {
       stage.introduction();
       if(firstStop.current)stage.go(firstStop.current);
     }
@@ -364,7 +387,7 @@ export default function Library(props:TreeBankViewProps & {initialSearch?:string
       control.current=null;
       if(document.activeElement===surface)finding.current='browse';
       setPanel(open=>open?.kind==='places'?null:open);
-      paperTransform(holder);
+      paperTransform(holder,closeUp.current);
       choose(null);
       setBinding(undefined);
       setReady('flat');
@@ -429,7 +452,8 @@ export default function Library(props:TreeBankViewProps & {initialSearch?:string
     if(ready!=='scene'||!control.current){dialog({kind:'copy'});return;}
     if(!print)return;
     void run(async()=>{
-      const sheets=await facsimile(item,print.page.image);
+      const {image,stageCount}=print.page.current;
+      const sheets=await facsimile({...item,stageCount},image);
       control.current?.makeCopy(sheets);
     });
   }
@@ -450,11 +474,18 @@ export default function Library(props:TreeBankViewProps & {initialSearch?:string
       choose({});
     }else {choose({});setProblem('This book has moved. Choose it again.');}
   }
-  function keepCopy(...selection:Parameters<typeof copyTreeBankEntry>) {
+  function keepCopy(original:string|Saved,index:number|undefined,editable:boolean) {
+    if(editable&&opening)return;
     void run(async()=>{
-      await copyTreeBankEntry(...selection);
-      close();
-      notify('Copy saved with a fresh note');
+      if(!editable){
+        await copyTreeBankEntry(original,index);
+        close();
+        notify('Copy saved with a fresh note');
+        return;
+      }
+      const copied=await copyAndEdit(original,index);
+      await onOpen(copied,{room:current,query:'',index:0,id:copied.id,workHash:copied.workHash,
+        analysisIndex:copied.activeParseIndex,editing:true});
     });
   }
   function remove(books:Book[],restore=false) {
@@ -485,14 +516,14 @@ export default function Library(props:TreeBankViewProps & {initialSearch?:string
     <button onClick={()=>{select(new Set());showMap(false);}} disabled={!records.length}><CheckCheck size={15}/>Select</button>
     <button onClick={backups}><Download size={15}/>Backups</button>
   </>:<>
-    {book&&<button className="lib-positive" disabled={opening} onClick={event=>replay(book,event.detail===0)}><Play size={15} fill="currentColor"/>Replay</button>}
+    {book&&<button className="lib-positive" disabled={opening||!!next} onClick={event=>replay(book,event.detail===0)}><Play size={15} fill="currentColor"/>Replay</button>}
     <CatalogueTab onClick={catalogue}/>
     {book&&<>
       {book.removedAt?<><button className="lib-positive" onClick={()=>remove([book],true)}><RotateCcw size={15}/>Restore</button>
         <button className="lib-negative" onClick={()=>onDelete(book)}><Trash2 size={15}/>Erase</button></>:<>
-        <button onClick={()=>dialog({kind:'export'})}><Download size={15}/>Export</button>
-        <button onClick={()=>dialog({kind:'share'})}><Share2 size={15}/>Share</button>
-        <button aria-label="Make a copy" onClick={()=>makeCopy(book)} disabled={busy||ready==='scene'&&!print}>
+        <button disabled={!!next} onClick={()=>dialog({kind:'export'})}><Download size={15}/>Export</button>
+        <button disabled={!!next} onClick={()=>dialog({kind:'share'})}><Share2 size={15}/>Share</button>
+        <button aria-label="Make a copy" onClick={()=>makeCopy(book)} disabled={busy||!!next||ready==='scene'&&!print}>
           <Copy size={15}/>Copy</button>
         <button onClick={()=>dialog({kind:'move',books:[book]})}><FolderInput size={15}/>Move</button>
         <button className="lib-negative" onClick={()=>remove([book])}><Trash2 size={15}/>Delete</button>
@@ -532,7 +563,7 @@ export default function Library(props:TreeBankViewProps & {initialSearch?:string
       {ready!=='flat'&&<button aria-label="Explore library" onClick={()=>dialog({kind:'places'})}><Compass size={17}/> Explore</button>}
     </nav>}
     {mode==='moving'&&<button className="lib-skip" onClick={()=>control.current?.skipJourney()}>Skip</button>}
-    {copying&&<CopyBook {...copying} source={plate?.page.saved} busy={busy} cancel={close} keep={keepCopy}/>}
+    {copying&&<CopyBook {...copying} page={plate?.page} busy={busy} opening={opening} cancel={close} keep={keepCopy}/>}
     {mode!=='gallery'&&mode!=='moving'&&!reading&&!copying&&<div className="lib-destination">
       {mode==='stair'&&<button onClick={takeStair}>{stairName}</button>}
 
@@ -546,6 +577,12 @@ export default function Library(props:TreeBankViewProps & {initialSearch?:string
       initial={volume===start.volume&&props.lookup?.saved?.entry.workHash===edition.workHash?props.lookup?.saved:undefined}
       ready={page=>setPlate({id:edition.id,workHash:edition.workHash,page,resumed:!!focus.printing})}
       failed={message=>setPrintFailure({book:edition,message})}/>}
+    {print&&next&&<Press key={next.entry.activeParseIndex} saved={next} paper
+      ready={({image})=>{
+        const current=prepareReading(image,next);
+        setPlate({...print,next:undefined,page:{...print.page,alternate:current,current}});
+      }}
+      failed={message=>{setPlate({...print,next:undefined});setProblem(message);}}/>}
     {volume&&<Folio moving={!reading} close={close} catalogue={inCatalogue} label={inCatalogue?'Catalogue of catalogues':book?titleOf(book):'Volume'}
       layout={layout} flat={ready!=='scene'&&!sheet} tabs={tabs} fullIndex={!!book&&!book.removedAt} writing={!!edit}>
       {volume.kind==='catalogue'?<Catalogue illustration={props.illustration} books={records} rooms={rooms} room={browsing} choose={setBrowsing}
@@ -565,6 +602,7 @@ export default function Library(props:TreeBankViewProps & {initialSearch?:string
         selected={selection?new Set(marked.map(item=>item.id)):null} select={select} map={map} showMap={showMap}/>:
         volume.id?book?<SavedBook key={book.workHash??book.id} book={book} unavailable={!!lostBook} exitGuard={props.exitGuard}
           page={print?.page} resumed={print?.resumed} error={printError}
+          single={layout.single} pending={next?.entry.activeParseIndex} choose={chooseReading} busy={opening||busy}
           edit={edit} write={write} group={galleryName(book.gallery??ALL)} inspect={inspect}/>:<p className="lib-missing">This book has moved.</p>:
           <Ordinary id={address(current,volume.slot,row)} single={layout.single} inspect={inspect}/>}
     </Folio>}
@@ -611,7 +649,7 @@ export default function Library(props:TreeBankViewProps & {initialSearch?:string
         gallery={browsing&&browsing!==FALLEN?()=>void run(()=>saveFile({gallery:browsing})):undefined}
         choose={()=>file.current?.click()} visit={ready==='scene'?()=>travel({kind:'mirror',side:-1}):undefined}/>}
       {panel.kind==='backup'&&props.footer}
-      {panel.kind==='copy'&&book&&<CopyBook book={book} source={print?.page.saved} busy={busy} cancel={dismiss} keep={keepCopy}/>}
+      {panel.kind==='copy'&&book&&<CopyBook book={book} page={print?.page} busy={busy} opening={opening} cancel={dismiss} keep={keepCopy}/>}
       {panel.kind==='import'&&<>
         <p>{panel.file.name}</p><p>Existing copies keep their notes and titles. A damaged file or a conflicting tree stops the import.</p>
         <footer><button onClick={dismiss} disabled={busy}>Cancel</button><button className="lib-primary" disabled={busy}
@@ -621,10 +659,10 @@ export default function Library(props:TreeBankViewProps & {initialSearch?:string
           })}>{busy?'Importing…':'Import'}</button></footer>
       </>}
       {panel.kind==='share'&&book&&<Suspense fallback={<p role="status">Preparing the link…</p>}>
-        <Edition id={book.id}>{saved=><Share saved={saved}/>}</Edition>
+        <Edition id={book.id} initial={print?.page.saved} start={analysisIndex}>{saved=><Share saved={saved}/>}</Edition>
       </Suspense>}
       {panel.kind==='export'&&book&&<Suspense fallback={<p role="status">Preparing the tree…</p>}>
-        <Edition id={book.id}>{saved=><Export saved={saved} backup={()=>void run(()=>saveFile({ids:[book.id]}))}/>}</Edition>
+        <Edition id={book.id} initial={print?.page.saved} start={analysisIndex}>{saved=><Export saved={saved} backup={()=>void run(()=>saveFile({ids:[book.id]}))}/>}</Edition>
       </Suspense>}
       {problem&&<p role="alert">{problem}</p>}
     </Dialog>}
@@ -643,7 +681,7 @@ function PrepareCopy({book,ready,failed}:{
   useEffect(()=>{
     if(!page)return;
     let live=true;
-    facsimile(book,page.image).then(sheets=>{if(live)deliver(sheets,page);},()=>{
+    facsimile(book,page.current.image).then(sheets=>{if(live)deliver(sheets,page);},()=>{
       if(live)fail('Could not print this tree. Try opening the book again.');
     });
     return ()=>{live=false;};

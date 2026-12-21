@@ -73,11 +73,10 @@ does not control backend research retention by the official hosted service.
 _Avoid_: Generation Archive, Reviewed Derivational Corpus
 
 **Annotated copy**:
-A planned editor for a copy of a saved analysis. The copying closet already
-makes a separate book with a blank note. In the editor the reader marks it up
-(notes on nodes, text boxes, arrows, hidden relations, triangles) or edits.
-Babel checks an edited copy's derivation and rebuilds its Replay; the original
-analysis and its Replay never change.
+An independent book made in the copying closet. Its owner can edit the
+chosen analysis in Replay, including labels, words, relations, feature
+plaques, notes and the written Stage Record. Each analysis has its own
+local history. The original book and its Replay stay unchanged.
 _Avoid_: sandbox, fork, edited analysis
 
 **Generation Archive**:

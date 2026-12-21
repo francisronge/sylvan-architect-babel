@@ -133,7 +133,12 @@ function bounds(image:SVGSVGElement,prose:boolean) {
       const across=frame.width/(b.x-a.x),down=frame.height/(b.y-a.y);
       const target=clamp(across*2/3,11.5/size,12/size);
       const zoom=clamp(Math.min(target,.92*across,.92*down),1,maxZoom);
-      const view=at({x:frame.left+(a.x+b.x)/2,y:frame.top+(a.y+b.y)/2},zoom);
+      const centre={x:(a.x+b.x)/2,y:(a.y+b.y)/2};
+      // Notes often sit at the edge of a branch. Pan towards the text
+      // until the edge of the tree is in view, keeping its words in frame.
+      const view=plaque.grid.hasAttribute('data-note-body')
+        ? pan(at(middle,zoom),(left+width/2-centre.x)*zoom,(top+height/2-centre.y)*zoom)
+        : at({x:frame.left+centre.x,y:frame.top+centre.y},zoom);
       view.x=clamp(view.x,frame.width*.04-zoom*a.x,frame.width*.96-zoom*b.x);
       view.y=clamp(view.y,frame.height*.04-zoom*a.y,frame.height*.96-zoom*b.y);
       return view;

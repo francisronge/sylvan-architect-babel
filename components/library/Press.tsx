@@ -32,7 +32,7 @@ function onPaper(image: SVGSVGElement) {
   for (const element of image.querySelectorAll<SVGElement>('*')) {
     const paint=element.style;
     const type=element.matches('text,tspan');
-    if(element.matches('.babel-feature-plaque,.babel-theta-grid-plate'))element.dataset.paperPlaque='';
+    if(element.matches('.babel-feature-plaque,.babel-theta-grid-plate,[data-note-body]'))element.dataset.paperPlaque='';
     if (type&&paint.fontFamily.includes('Quicksand')) {
       // A printer's serif has a smaller x-height. Apply its optical size
       // to the masks too, so trajectories still pass under every letter.
@@ -65,7 +65,7 @@ function onPaper(image: SVGSVGElement) {
     }
     // Keep fine type on a constant paper tone across the shadow of
     // the binding. Leave the space outside each frame transparent.
-    if(element.matches('.babel-feature-plaque-shell,.babel-theta-grid-shell')){
+    if(element.matches('.babel-feature-plaque-shell,.babel-theta-grid-shell,[data-note-outline]')){
       paint.fill='#f2ead5';
       paint.fillOpacity='1';
     }else if(smallPrint)paint.fillOpacity='1';
@@ -174,7 +174,7 @@ export function Press({saved,step=Number.MAX_SAFE_INTEGER,paper=false,ready,fail
   },[step,paper,displayTree,entry.sentence]);
   return createPortal(<div className={'lib-press'+(paper?'':' lib-press-export')} inert aria-hidden="true" ref={host}>
     {displayTree&&<LazyTreeVisualizer data={displayTree} sentence={parse.sentenceCheck?.treeReading??entry.sentence} animated={Boolean(parse.derivationStages?.length)}
-      derivationStages={parse.derivationStages} inputTokens={inputTokens} sentenceCheck={parse.sentenceCheck}
+      annotation={parse.annotation} derivationStages={parse.derivationStages} inputTokens={inputTokens} sentenceCheck={parse.sentenceCheck}
       initialReplayStep={step} autoPlay={false} printTarget={paper?'paper':'export'} abstractionMode={saved.abstractionMode}/>}
   </div>,document.body);
 }

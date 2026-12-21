@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
-import { blankDetails, type Book, type Gallery } from '../services/libraryShelf.ts';
+import { blankDetails, bookAnalysis, type Book, type Gallery } from '../services/libraryShelf.ts';
 import {
   library, saveTreeBankEntry, loadTreeBankEntry, removeTreeBankEntry,
   subscribeTreeBankChanges, type TreeBankEntrySummary, type TreeBankSaveInput
@@ -27,7 +27,9 @@ type CurrentTreeBankSave = Omit<TreeBankSaveInput, 'id' | 'createdAt' | 'updated
 export type LibraryExitGuard = RefObject<((leave: () => void) => void) | null>;
 export type LibraryLookup = {
   workHash?: string;
+  analysisIndex?: number;
   keyboard?: boolean;
+  editing?: boolean;
   room: string;
   query: string;
   id: string;
@@ -51,6 +53,13 @@ export function useTreeBank(screen?: 'input' | 'tree' | 'treeBank') {
   // Retain a bookmark only for the trip into Replay. The next library
   // mount takes its own copy. Going home drops the query as well.
   const [lookup, setLookup] = useState<LibraryVisit>();
+  // The Library takes its bookmark on mount. A copy can also be resumed
+  // with the header toggle, without opening a different book first.
+  const [copy, setCopy] = useState<LibraryVisit>();
+  const updateCopy = (visit: LibraryVisit) => {
+    setCopy(visit);
+    setLookup(visit);
+  };
   // The Replay ribbon disappears on activation. Give its keyboard
   // reader a named destination while the first frame is being prepared.
   const workspace = useRef<HTMLElement>(null);
@@ -158,8 +167,11 @@ export function useTreeBank(screen?: 'input' | 'tree' | 'treeBank') {
     setTreeBankOpening(true);
     try {
       const saved = await loadTreeBankEntry(id);
-      accept(saved);
-      setLookup(from && { bookmark: from, saved });
+      if (from?.workHash && from.workHash !== saved.entry.workHash) throw new Error('This book has changed. Open it again.');
+      accept(bookAnalysis(saved, from?.analysisIndex));
+      const visit = from && { bookmark: from, saved };
+      setLookup(visit);
+      setCopy(saved.bundle.analyses[from?.analysisIndex ?? saved.entry.activeParseIndex].annotation ? visit : undefined);
       setTreeBankError(null);
     } catch (error) {
       setTreeBankError(treeBankFailureMessage(error, 'This saved entry could not be opened. Its data has been preserved.'));
@@ -192,6 +204,6 @@ export function useTreeBank(screen?: 'input' | 'tree' | 'treeBank') {
     entries: treeBankEntries, removed, galleries, loading: !treeBankLoaded, error: treeBankError,
     saveSuccess: treeBankSaveSuccess, saving: treeBankSaving, opening: treeBankOpening,
     pendingDelete: entryPendingDelete, setPendingDelete, deleteError,
-    save, open, deletePending, exitGuard, leave, lookup
+    save, open, deletePending, exitGuard, leave, lookup, copy, updateCopy
   };
 }

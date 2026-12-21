@@ -7,17 +7,22 @@ import ViewErrorBoundary, { ViewFailure } from './ViewErrorBoundary';
 
 type AsyncTreeVisualizerProps = Omit<TreeVisualizerProps, 'preparedReplay' | 'manualCameraState'>;
 
+// Both views use the same renderer and compiler. Keep them behind one
+// retryable import so a failed shared download cannot strand either view.
+export { default as AnnotatedReplay } from './annotations/AnnotatedReplay';
+
 const PreparedTreeVisualizer: React.FC<AsyncTreeVisualizerProps> = (props) => {
   const manualCameraState = useRef<TreeCameraState | null>(null);
   const input = useMemo<ReplayPreparationInput>(() => ({
     derivationStages: props.derivationStages,
+    placements: props.annotation?.placements,
     sentence: props.sentence ?? '',
     inputTokens: props.inputTokens,
     // The Canopy lays out the last Replay frame, so it needs the playback too.
     includePlayback: true
   // Each view still mounts its own tree from its own preparation.
   // eslint-disable-next-line react-hooks/exhaustive-deps -- switching views prepares again.
-  }), [props.derivationStages, props.sentence, props.inputTokens, props.animated]);
+  }), [props.derivationStages, props.sentence, props.inputTokens, props.animated, props.annotation?.placements]);
   const [attempt, setAttempt] = useState(0);
   const [state, setState] = useState<{
     input: ReplayPreparationInput; attempt: number; result?: PreparedReplay; error?: Error;
