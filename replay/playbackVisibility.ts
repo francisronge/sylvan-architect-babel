@@ -1,24 +1,9 @@
 /** Normalize the compiled step sequence while preserving visible material and relation ownership. */
 import { type ResolvedRelationLink } from '../relationLinks.ts';
-import { authoredWord } from '../server/babelParser/nodePronunciation.js';
-import { type DerivationOperation, type SyntaxNode } from '../types.ts';
-import { isReplayDisplayChild, replayOwnerId } from './displayIdentity.ts';
-import {
-  isMoveLikeOperation,
-  isResolvedMovementLink,
-  normalizeTrajectoryKind,
-  stepRepresentsMovement
-} from './movementLinks.ts';
-import {
-  buildReplayProgressLabel,
-  buildStructuralReplayFallback,
-  getReplayPlanStage,
-  pickPreferredReplayText
-} from './playbackFormatting.ts';
-import { isFrontingMovementIdentity } from './relations/movementIdentities.ts';
-import { EXPLICIT_NULL_TERMINAL } from './replayCanvas.ts';
-import { mergeReplayDetailBlocks } from './replayPanelFormatting.ts';
-import { isNullLike, isStructuralCategorySurface, isTraceLike } from './replaySurfaceNotation.ts';
+import { type SyntaxNode } from '../types.ts';
+import { isReplayDisplayChild } from './displayIdentity.ts';
+import { isResolvedMovementLink } from './movementLinks.ts';
+import { buildReplayProgressLabel, getReplayPlanStage } from './playbackFormatting.ts';
 import {
   collectExactNodesByIdInForest,
   collectReplayCanvasNodes,
@@ -26,12 +11,7 @@ import {
   collectSubtreeNodeIds,
   findExactNodeByIdInForest,
   findNodeByIdInForest,
-  findParentNodeIdInForest,
   getReplayVisibleNodeIdSet,
-  getSyntaxNodeSurface,
-  isLexicalLeaf,
-  isNotationLeaf,
-  normalizeToken,
   resolvedRelationLinkKey
 } from './syntaxForest.ts';
 import { type DerivationReplayPlan, type PlaybackStep } from './types.ts';
@@ -87,174 +67,6 @@ export const recountReplayProgress = (steps: PlaybackStep[], replayPlan?: Deriva
   });
 };
 
-const squashAdjacentStructuralReplayDuplicates = (steps: PlaybackStep[]): PlaybackStep[] => {
-  if (steps.length < 2)
-    return steps;
-  const squashed: PlaybackStep[] = [];
-  steps.forEach((step) => {
-    const previous = squashed[squashed.length - 1];
-    const sameVisualFrame = previous &&
-      Number.isInteger(previous.visualFrameIndex) &&
-      Number.isInteger(step.visualFrameIndex) &&
-      previous.visualFrameIndex === step.visualFrameIndex;
-    const sameOperation = previous &&
-      String(previous.operation || '').trim() === String(step.operation || '').trim();
-    const sameTarget = previous &&
-      String(previous.targetNodeId || '') &&
-      String(previous.targetNodeId || '') === String(step.targetNodeId || '');
-    const structuralOnly = !stepRepresentsMovement(previous) &&
-      !stepRepresentsMovement(step) &&
-      !previous?.preserveReplayStep &&
-      !step.preserveReplayStep &&
-      previous?.sourceKind !== 'derivation-effect' &&
-      step.sourceKind !== 'derivation-effect';
-    if (sameVisualFrame && sameOperation && sameTarget && structuralOnly && previous) {
-      squashed[squashed.length - 1] = {
-        ...previous,
-        stepId: step.stepId || previous.stepId,
-        recipe: pickPreferredReplayText(previous.recipe, step.recipe) || previous.recipe || step.recipe,
-        note: pickPreferredReplayText(previous.note, step.note) || previous.note || step.note,
-        workspaceAfter: (Array.isArray(step.workspaceAfter) && step.workspaceAfter.length > 0)
-          ? step.workspaceAfter
-          : previous.workspaceAfter,
-        sourceNodeIds: (Array.isArray(previous.sourceNodeIds) ? previous.sourceNodeIds : []).length > 0
-          ? previous.sourceNodeIds
-          : step.sourceNodeIds,
-        sourceLabels: (Array.isArray(previous.sourceLabels) ? previous.sourceLabels : []).length > 0
-          ? previous.sourceLabels
-          : step.sourceLabels,
-        detailBlocks: (Array.isArray(step.detailBlocks) && step.detailBlocks.length > 0)
-          ? step.detailBlocks
-          : previous.detailBlocks,
-      };
-      return;
-    }
-    squashed.push(step);
-  });
-  return squashed;
-};
-
-const buildReplayVisualStateSignature = (step?: PlaybackStep | null): string => {
-  if (!step)
-    return '';
-  const visibleNodeIds = Array.isArray(step.replayVisibleNodeIds)
-    ? step.replayVisibleNodeIds.map((id) => String(id || '')).filter(Boolean).sort()
-    : [];
-  const relationLinks = (Array.isArray(step.replayRelationLinks) ? step.replayRelationLinks : [])
-    .map((link) => ({
-      relationIndex: String(link?.relationIndex || '').trim(),
-      relation: String(link?.relation || link?.operation || '').trim(),
-      sourceNodeId: String(link?.sourceNodeId || ''),
-      targetNodeId: String(link?.targetNodeId || ''),
-      witnessNodeId: String(link?.witnessNodeId || ''),
-      renderFamily: link?.renderFamily || undefined,
-      trajectoryKind: normalizeTrajectoryKind(link?.trajectoryKind) || undefined,
-      stepIndex: Number.isInteger(link?.stepIndex) ? Number(link.stepIndex) : null,
-      operation: String(link?.operation || '').trim(),
-      chainId: String(link?.chainId || '')
-    }))
-    .sort((left, right) => JSON.stringify(left).localeCompare(JSON.stringify(right)));
-  return JSON.stringify({
-    canvasData: step.replayCanvasData || null,
-    visibleNodeIds,
-    relationLinks
-  });
-};
-
-const collapseZeroDeltaReplaySteps = (steps: PlaybackStep[]): PlaybackStep[] => {
-  if (steps.length < 2)
-    return steps;
-  const collapsed: PlaybackStep[] = [];
-  steps.forEach((step) => {
-    const previous = collapsed[collapsed.length - 1];
-    const sameVisualState = previous &&
-      previous.sourceKind !== 'derivation-effect' &&
-      step.sourceKind !== 'derivation-effect' &&
-      !previous.preserveReplayStep &&
-      !step.preserveReplayStep &&
-      String(previous.operation || '').trim() !== 'LexicalSelect' &&
-      String(step.operation || '').trim() !== 'LexicalSelect' &&
-      buildReplayVisualStateSignature(previous) === buildReplayVisualStateSignature(step);
-    if (!sameVisualState || !previous) {
-      collapsed.push(step);
-      return;
-    }
-    collapsed[collapsed.length - 1] = {
-      ...previous,
-      recipe: pickPreferredReplayText(previous.recipe, step.recipe) || previous.recipe || step.recipe,
-      note: pickPreferredReplayText(previous.note, step.note) || previous.note || step.note,
-      workspaceAfter: (Array.isArray(step.workspaceAfter) && step.workspaceAfter.length > 0)
-        ? step.workspaceAfter
-        : previous.workspaceAfter,
-      detailBlocks: mergeReplayDetailBlocks(previous.detailBlocks, step.detailBlocks)
-    };
-  });
-  return collapsed;
-};
-
-export const insertPreMovementLandingMergeSteps = (steps: PlaybackStep[]): PlaybackStep[] => {
-  if (steps.length < 2)
-    return steps;
-  const expanded: PlaybackStep[] = [];
-  steps.forEach((step) => {
-    const previous = expanded[expanded.length - 1];
-    const relationLinks = Array.isArray(step.replayRelationLinks) ? step.replayRelationLinks : [];
-    const landingRelation = relationLinks.find((link) => {
-      const operation = String(link?.operation || link?.relation || step.operation || '').trim();
-      if (!isMoveLikeOperation(operation) || isFrontingMovementIdentity(operation))
-        return false;
-      const targetNodeId = String(link?.targetNodeId || '');
-      if (!targetNodeId || !previous?.replayCanvasData)
-        return false;
-      const previousVisibleIds = getReplayVisibleNodeIdSet(previous);
-      if (!previousVisibleIds.has(targetNodeId))
-        return false;
-      const parentNodeId = findParentNodeIdInForest([previous.replayCanvasData], targetNodeId);
-      if (!parentNodeId || previousVisibleIds.has(parentNodeId))
-        return false;
-      const currentVisibleIds = getReplayVisibleNodeIdSet(step);
-      return currentVisibleIds.has(parentNodeId);
-    });
-    if (previous && landingRelation && previous.replayCanvasData) {
-      const targetNodeId = String(landingRelation.targetNodeId || '');
-      const parentNodeId = findParentNodeIdInForest([previous.replayCanvasData], targetNodeId);
-      const parentNode = parentNodeId
-        ? findNodeByIdInForest([previous.replayCanvasData], parentNodeId)
-        : null;
-      const targetNode = targetNodeId
-        ? findNodeByIdInForest([previous.replayCanvasData], targetNodeId)
-        : null;
-      const parentLabel = String(parentNode?.label || '').trim() || 'Workspace';
-      const targetLabel = String(targetNode?.label || '').trim() || String(previous.targetLabel || '').trim() || 'XP';
-      const visibleNodeIds = getReplayVisibleNodeIdSet(previous);
-      visibleNodeIds.add(parentNodeId);
-      /*
-       * A generated pre-movement landing merge is a STRUCTURAL state: it
-       * must never inherit relation identity from the step it was cloned
-       * from, or it would count as a second played relation moment and
-       * reveal/focus a relation twice.
-       */
-      expanded.push({
-        ...previous,
-        operation: 'ExternalMerge' as DerivationOperation,
-        replayKind: 'micro',
-        replayRelationIdentity: undefined,
-        targetNodeId: parentNodeId,
-        targetLabel: parentLabel,
-        sourceNodeIds: [targetNodeId].filter(Boolean),
-        sourceLabels: [targetLabel].filter(Boolean),
-        recipe: buildStructuralReplayFallback('ExternalMerge', parentLabel, [targetLabel]),
-        workspaceAfter: [parentLabel],
-        replayVisibleNodeIds: Array.from(visibleNodeIds),
-        replayRelationLinks: previous.replayRelationLinks,
-        preserveReplayStep: true
-      });
-    }
-    expanded.push(step);
-  });
-  return expanded;
-};
-
 const buildVisibleReplayStateSignature = (step?: PlaybackStep | null): string => {
   if (!step?.replayCanvasData || !Array.isArray(step.replayVisibleNodeIds))
     return '';
@@ -294,247 +106,20 @@ const buildVisibleReplayStateSignature = (step?: PlaybackStep | null): string =>
   });
 };
 
-export const collectVisibleReplayOvertTokenCounts = (step?: PlaybackStep | null): Map<string, number> => {
-  const counts = new Map<string, number>();
-  if (!step?.replayCanvasData || !Array.isArray(step.replayVisibleNodeIds))
-    return counts;
-  const visibleIds = new Set(step.replayVisibleNodeIds
-    .map((nodeId) => String(nodeId || ''))
-    .filter(Boolean));
-  const countedLeafIds = new Set<string>();
-  const nodesByName = new Map<string, SyntaxNode>();
-  const index = (node: SyntaxNode) => {
-    for (const name of [node.id, ...(Array.isArray(node.aliasIds) ? node.aliasIds : [])]) {
-      const key = String(name || '');
-      if (!nodesByName.has(key))
-        nodesByName.set(key, node);
-    }
-    (Array.isArray(node.children) ? node.children : []).forEach(index);
-  };
-  index(step.replayCanvasData);
-  const countedSubtrees = new Set<SyntaxNode>();
-  const countLeaves = (node: SyntaxNode): boolean => {
-    if (countedSubtrees.has(node))
-      return true;
-    const children = Array.isArray(node.children) ? node.children : [];
-    let complete: boolean;
-    if (children.length) {
-      // Visit every child even when an earlier child contains an unnamed leaf.
-      complete = true;
-      for (const child of children) {
-        if (!countLeaves(child))
-          complete = false;
-      }
-    }
-    else {
-      const leafId = String(node.id || '');
-      complete = Boolean(leafId);
-      if ((!leafId || visibleIds.has(leafId)) && (!leafId || !countedLeafIds.has(leafId))) {
-        if (leafId)
-          countedLeafIds.add(leafId);
-        const key = isLexicalLeaf(node) ? normalizeToken(authoredWord(node)) : '';
-        if (key)
-          counts.set(key, (counts.get(key) || 0) + 1);
-      }
-    }
-    // Named leaves are counted once. Preserve the existing multiplicity of
-    // unnamed leaves when several visible ancestors expose the same subtree.
-    if (complete)
-      countedSubtrees.add(node);
-    return complete;
-  };
-  step.replayVisibleNodeIds.forEach((nodeIdValue) => {
-    const nodeId = String(nodeIdValue || '');
-    if (!nodeId)
-      return;
-    const node = nodesByName.get(nodeId);
-    if (node)
-      countLeaves(node);
-  });
-  return counts;
-};
-
-const stepDropsVisibleOvertMaterial = (previousStep: PlaybackStep | undefined, step: PlaybackStep): boolean => {
-  if (!previousStep)
-    return false;
-  const operation = String(step.operation || '').trim();
-  if (!operation
-    || operation === 'StageRecord') {
-    return false;
-  }
-  const previousCounts = collectVisibleReplayOvertTokenCounts(previousStep);
-  if (previousCounts.size === 0)
-    return false;
-  const currentCounts = collectVisibleReplayOvertTokenCounts(step);
-  for (const [token, previousCount] of previousCounts) {
-    if ((currentCounts.get(token) || 0) < previousCount)
-      return true;
-  }
-  return false;
-};
-
-const stepIntroducesVisibleOvertMaterial = (previousStep: PlaybackStep | undefined, step: PlaybackStep): boolean => {
-  const currentCounts = collectVisibleReplayOvertTokenCounts(step);
-  if (currentCounts.size === 0)
-    return false;
-  const previousCounts = collectVisibleReplayOvertTokenCounts(previousStep);
-  for (const [token, currentCount] of currentCounts) {
-    if (currentCount > (previousCounts.get(token) || 0))
-      return true;
-  }
-  return false;
-};
-
-const stepCanIntroduceVisibleOvertMaterial = (previousStep: PlaybackStep | undefined, step: PlaybackStep): boolean => {
-  const operation = String(step.operation || '').trim();
-  if (operation !== 'LexicalSelect')
-    return false;
-  const target = String(step.targetLabel || step.recipe || '').trim();
-  if (!target
-    || isTraceLike(target)
-    || isNullLike(target)
-    || isStructuralCategorySurface(target)) {
-    return false;
-  }
-  const targetKey = normalizeToken(target);
-  if (!targetKey)
-    return false;
-  const previousCounts = collectVisibleReplayOvertTokenCounts(previousStep);
-  const currentCounts = collectVisibleReplayOvertTokenCounts(step);
-  let introducedTarget = false;
-  for (const [token, currentCount] of currentCounts) {
-    const previousCount = previousCounts.get(token) || 0;
-    if (currentCount <= previousCount)
-      continue;
-    if (token !== targetKey)
-      return false;
-    if (currentCount - previousCount > 1)
-      return false;
-    introducedTarget = true;
-  }
-  if (!introducedTarget)
-    return false;
-  return true;
-};
-
-const stepIsRedundantOvertLexicalSelect = (previousStep: PlaybackStep | undefined, step: PlaybackStep): boolean => {
-  if (!previousStep || String(step.operation || '').trim() !== 'LexicalSelect')
-    return false;
-  const targetNodeId = String(step.targetNodeId || '');
-  if (!targetNodeId)
-    return false;
-  return getReplayVisibleNodeIdSet(previousStep).has(targetNodeId);
-};
-
-const findCollapsedNullSelectionInProjectStep = (previousStep: PlaybackStep | undefined, step: PlaybackStep): {
-  leafId: string;
-  leafSurface: string;
-} | null => {
-  if (String(step.operation || '').trim() !== 'Project')
-    return null;
-  if (!step.replayCanvasData)
-    return null;
-  const previousVisibleIds = getReplayVisibleNodeIdSet(previousStep);
-  const currentVisibleIds = getReplayVisibleNodeIdSet(step);
-  const newlyVisibleIds = Array.from(currentVisibleIds).filter((nodeId) => !previousVisibleIds.has(nodeId));
-  if (newlyVisibleIds.length < 2)
-    return null;
-  const nullLeafIds = newlyVisibleIds.filter((nodeId) => {
-    const node = findNodeByIdInForest([step.replayCanvasData as SyntaxNode], nodeId);
-    return isNotationLeaf(node);
-  });
-  if (nullLeafIds.length !== 1)
-    return null;
-  const leafId = nullLeafIds[0];
-  const leafParentId = findParentNodeIdInForest([step.replayCanvasData as SyntaxNode], leafId);
-  const targetNodeId = replayOwnerId(step.replayCanvasData, String(step.targetNodeId || ''));
-  const leafIsInsideProjectTarget = Boolean(leafParentId && newlyVisibleIds.includes(leafParentId))
-    || Boolean(targetNodeId && leafParentId === targetNodeId);
-  if (!leafIsInsideProjectTarget)
-    return null;
-  const leafNode = findNodeByIdInForest([step.replayCanvasData as SyntaxNode], leafId);
-  const leafSurface = getSyntaxNodeSurface(leafNode) || EXPLICIT_NULL_TERMINAL;
-  return { leafId, leafSurface };
-};
-
-const splitCollapsedNullSelectionProjectSteps = (steps: PlaybackStep[]): PlaybackStep[] => {
-  if (steps.length < 2)
-    return steps;
-  const expanded: PlaybackStep[] = [];
-  steps.forEach((step) => {
-    const previous = expanded[expanded.length - 1];
-    const collapsedNullSelection = findCollapsedNullSelectionInProjectStep(previous, step);
-    if (!collapsedNullSelection) {
-      expanded.push(step);
-      return;
-    }
-    const previousVisibleIds = getReplayVisibleNodeIdSet(previous);
-    previousVisibleIds.add(collapsedNullSelection.leafId);
-    expanded.push({
-      ...step,
-      operation: 'LexicalSelect' as DerivationOperation,
-      targetNodeId: collapsedNullSelection.leafId,
-      targetLabel: collapsedNullSelection.leafSurface,
-      sourceNodeIds: [collapsedNullSelection.leafId],
-      sourceLabels: [collapsedNullSelection.leafSurface],
-      recipe: buildStructuralReplayFallback('LexicalSelect', collapsedNullSelection.leafSurface, [collapsedNullSelection.leafSurface]),
-      workspaceAfter: [collapsedNullSelection.leafSurface],
-      replayVisibleNodeIds: Array.from(previousVisibleIds)
-    });
-    expanded.push(step);
-  });
-  return expanded;
-};
-
-/**
- * Exactly a genuine authored relation playback moment: relation kind AND the
- * exact authored `{stageIndex, relationIndex}` identity. A generic
- * `preserveReplayStep` flag is NOT proof — synthetic preserved structural
- * states (pre-movement landing merges, detached placements) carry that flag
- * and must not bypass overt-material guards.
- */
-export const isAuthoredRelationReplayMoment = (step: PlaybackStep): boolean => step.replayKind === 'relation'
-  && Number.isInteger(step.replayRelationIdentity?.stageIndex)
-  && Number.isInteger(step.replayRelationIdentity?.relationIndex);
-
-export const removeInvalidReplayVisibilityTransitions = (steps: PlaybackStep[]): PlaybackStep[] => {
+/** Skip a step that shows exactly what the step before it shows, such as the
+ * selection of an unlabelled silent head. */
+const skipUnchangedReplaySteps = (steps: PlaybackStep[]): PlaybackStep[] => {
   const kept: PlaybackStep[] = [];
   steps.forEach((step) => {
     const previous = kept[kept.length - 1];
-    const operation = String(step.operation || '').trim();
-    const isPlannedStructuralMicrostep = Boolean(String(step.replayProgressLabel || '').trim())
-      && step.replayKind !== 'macro'
-      && ['LexicalSelect', 'Project', 'ExternalMerge'].includes(operation);
-    if (stepIsRedundantOvertLexicalSelect(previous, step)) {
-      return;
-    }
-    const addsOvert = stepIntroducesVisibleOvertMaterial(previous, step);
-    if (addsOvert
-      && operation !== 'StageRecord'
-      && !isMoveLikeOperation(operation)
-      && !isPlannedStructuralMicrostep
-      // An AUTHORED RELATION MOMENT draws marks, not material: its snapshot
-      // reflects the frame's own structural state, which can legitimately
-      // differ from a mid-assembly neighbor. Only the exact identity-proven
-      // moment is exempt — a generic preserved flag alone never authorizes
-      // an otherwise-invalid overt-material jump.
-      && !isAuthoredRelationReplayMoment(step)
-      && !stepCanIntroduceVisibleOvertMaterial(previous, step)) {
-      return;
-    }
-    const dropsOvert = stepDropsVisibleOvertMaterial(previous, step);
-    if (dropsOvert && !step.preserveReplayStep && !isPlannedStructuralMicrostep) {
-      return;
-    }
-    const sameVisibleState = previous &&
-      !previous.preserveReplayStep &&
-      !step.preserveReplayStep &&
-      String(previous.operation || '').trim() !== 'StageRecord' &&
-      String(step.operation || '').trim() !== 'StageRecord' &&
-      buildVisibleReplayStateSignature(previous) === buildVisibleReplayStateSignature(step);
-    if (sameVisibleState)
-      return;
-    kept.push(step);
+    const unchanged = previous
+      && !previous.preserveReplayStep
+      && !step.preserveReplayStep
+      && previous.operation !== 'StageRecord'
+      && step.operation !== 'StageRecord'
+      && buildVisibleReplayStateSignature(previous) === buildVisibleReplayStateSignature(step);
+    if (!unchanged)
+      kept.push(step);
   });
   return kept;
 };
@@ -725,20 +310,15 @@ const stabilizeStructuralReplayVisibility = (steps: PlaybackStep[]): PlaybackSte
   });
 };
 
-/** Keep sequence repair ordered: visibility precedes persistence, then atomic landings and progress. */
+/** What was shown stays shown before unchanged steps are skipped, and relations are carried over the steps kept. */
 export const normalizePlaybackSequence = (
   steps: PlaybackStep[],
   pendingProjections: Array<{ nodeId: string; firstStageIndex: number; stageIndex: number; relationIndexes: number[] }>,
   replayPlan?: DerivationReplayPlan | null
 ): PlaybackStep[] => {
-  const squashed = squashAdjacentStructuralReplayDuplicates(steps);
-  const visible = stabilizeStructuralReplayVisibility(squashed);
-  const selected = splitCollapsedNullSelectionProjectSteps(visible);
-  const valid = removeInvalidReplayVisibilityTransitions(selected);
-  const persistent = carryReplayRelationLinksForward(valid);
-  const changed = collapseZeroDeltaReplaySteps(persistent);
-  const attached = insertPreMovementLandingMergeSteps(changed);
-  const projected = deferPendingMovementProjections(attached, pendingProjections);
+  const persistent = stabilizeStructuralReplayVisibility(steps);
+  const carried = carryReplayRelationLinksForward(skipUnchangedReplaySteps(persistent));
+  const projected = deferPendingMovementProjections(carried, pendingProjections);
   // A withheld node remains layout context, not a visible construction
   // claim. Apply the final visibility refinement before counting its steps.
   const constructed = projected.filter(step => step.replayKind !== 'micro'

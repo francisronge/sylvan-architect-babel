@@ -1,4 +1,3 @@
-import { collectVisibleReplayOvertTokenCounts } from '../replay/playbackVisibility.ts';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
@@ -12,9 +11,6 @@ import { collectPronouncedLeafNodeIdsInOrder, findNodeByIdInForest } from '../re
 import { boundedStringTransform } from '../replay/boundedStringTransform.ts';
 import { normalizeTier2Synonym } from '../replay/relations/tier2Synonyms.ts';
 
-const counts = (tree, ids) => collectVisibleReplayOvertTokenCounts({
-  replayCanvasData: tree, replayVisibleNodeIds: ids
-});
 const leaf = (id, word = 'the') => ({ id, label: word, word });
 const freeze = value => {
   if (value && typeof value === 'object') { Object.values(value).forEach(freeze); Object.freeze(value); }
@@ -34,14 +30,6 @@ test('casing preserves inherited silence, future layout hiding and exact target 
   assert.equal(result.targetLabel, 'To');
   assert.equal(tree.children[2].children[0].word, 'To');
   assert.equal(tree.children[3].children[0].word, 'to');
-});
-
-test('visible token counts deduplicate overlapping subtrees and preserve unnamed-leaf multiplicity', () => {
-  const tree = { id: 'root', label: 'XP', children: [{ id: 'p', label: 'DP', children: [
-    { ...leaf('ada', 'Ada'), aliasIds: ['alias'] }, leaf('ben', 'Ben'), leaf('', 'word')
-  ] }] };
-  assert.deepEqual([...counts(tree, ['root', 'p', 'ada', 'alias', 'ben'])], [['ada', 1], ['ben', 1], ['word', 2]]);
-  assert.deepEqual([...counts(tree, ['p', 'ben'])], [['ben', 1], ['word', 1]]);
 });
 
 test('feature annotations do not disable position-sensitive casing or change authored labels', () => {
@@ -162,30 +150,6 @@ test('a determiner with a nominal complement still loses sentence casing before 
     assert.equal(before.replayCanvasData.children[1].children[0].children[0].word, 'which');
     assert.equal(after.replayCanvasData.children[0].children[0].children[0].word, 'Which');
   }
-});
-
-test('visible token lookup preserves first-preorder ID and alias matches', () => {
-  const tree = { id: 'root', children: [
-    { ...leaf('first', 'Ada'), aliasIds: ['second'] }, leaf('second', 'Ben')
-  ] };
-  assert.deepEqual([...counts(tree, ['second'])], []);
-  assert.deepEqual([...counts(tree, ['root', 'first', 'second'])], [['ada', 1], ['ben', 1]]);
-});
-
-test('visible token accounting does bounded lookup work across a deep tree', () => {
-  let reads = 0, tree;
-  const ids = [];
-  const node = (id, extra) => {
-    ids.push(id);
-    return { ...extra, get id() { reads++; return id; } };
-  };
-  for (let i = 0; i < 80; i++) {
-    const word = node(`w${i}`, { label: 'word', word: 'word' });
-    tree = tree ? node(`p${i}`, { label: 'XP', children: [tree, word] }) : word;
-  }
-  const result = counts(tree, ids);
-  assert.equal(result.get('word'), 80);
-  assert.ok(reads < ids.length * 8, `${reads} ID reads for ${ids.length} nodes`);
 });
 
 test('interpreted relations are reused only within their own preparation', () => {
