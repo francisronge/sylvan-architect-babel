@@ -5152,7 +5152,8 @@ test('one crimson catalogue rises from the next well after the reader passes the
       gl.readPixels(0,0,width,height,gl.RGBA,gl.UNSIGNED_BYTE,pixels);
       let crimson=0;
       for(let i=0;i<pixels.length;i+=4){
-        if(pixels[i]>55&&pixels[i]>2.65*pixels[i+1]&&pixels[i]>2.2*pixels[i+2])crimson++;
+        // The red leather on the shelves stays below 2.8 to 1.
+        if(pixels[i]>55&&pixels[i]>2.9*pixels[i+1]&&pixels[i]>2.2*pixels[i+2])crimson++;
       }
       window.crimson=crimson;
     }));
