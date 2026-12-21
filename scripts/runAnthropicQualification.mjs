@@ -24,7 +24,7 @@ const { values } = parseArgs({ options: {
 if (values.help) {
   console.log(`Babel-only generation through the Anthropic Messages API.
   --sentence TEXT --framework minimalism|xbar
-  [--model anthropic:claude-opus-5-5|anthropic:claude-opus-5|anthropic:claude-fable-5-1]
+  [--model anthropic:claude-opus-5-5|anthropic:claude-opus-5|anthropic:claude-fable-5-1|anthropic:claude-fable-5-2]
   --out NEW_DIRECTORY [--effort high] [--keychain-service NAME] [--run]
 Without --run, only saves the exact request and contract fingerprint; no key or network access.
 Each invocation makes at most one request. No retries, model fallbacks, tools or agent context.

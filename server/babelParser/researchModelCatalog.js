@@ -107,6 +107,31 @@ export const RESEARCH_MODEL_CATALOG = deepFreeze([
     }
   },
   {
+    // Qualification-only entry. Keep the public generation route unchanged until
+    // this model has its own route qualification.
+    id: 'openai:gpt-6.3-astra',
+    label: 'GPT-6.3 Astra',
+    provider: 'openai',
+    providerRoute: 'gpt',
+    providerModel: 'gpt-6.3-astra',
+    qualificationStatus: 'unqualified',
+    qualificationConfiguration: 'configured',
+    api: 'codex-responses',
+    controls: [
+      {
+        id: 'reasoning.effort',
+        label: 'Reasoning effort',
+        values: ['low', 'medium', 'high', 'xhigh', 'max', 'ultra'],
+        qualificationDefault: 'high'
+      }
+    ],
+    requestPolicy: { store: false, stream: true },
+    documentation: {
+      retrievedOn: '2026-12-21',
+      source: 'OpenAI account model catalog'
+    }
+  },
+  {
     id: 'openai:gpt-5.6-sol',
     label: 'GPT 5.6 Sol',
     provider: 'openai',
@@ -225,6 +250,41 @@ export const RESEARCH_MODEL_CATALOG = deepFreeze([
     documentation: {
       retrievedOn: '2026-09-05',
       url: 'https://platform.claude.com/docs/en/models/fable-5-1/migration-guide'
+    }
+  },
+  {
+    // Qualification-only entry. Keep the public generation route unchanged until
+    // this model has its own route qualification.
+    id: 'anthropic:claude-fable-5-2',
+    label: 'Claude Fable 5.2',
+    provider: 'anthropic',
+    providerRoute: 'claude',
+    providerModel: 'claude-fable-5-2',
+    qualificationStatus: 'unqualified',
+    qualificationConfiguration: 'configured',
+    api: 'messages',
+    controls: [
+      {
+        id: 'output_config.effort',
+        label: 'Effort',
+        values: EFFORT_LEVELS,
+        qualificationDefault: 'high'
+      }
+    ],
+    requestPolicy: {
+      maxOutputTokens: 128000,
+      thinking: {
+        requestMode: 'implicit-always-on'
+      },
+      omitSamplingParameters: true
+    },
+    constraints: {
+      dataRetention: '30-days-required',
+      zeroDataRetention: 'requires-explicit-authorization'
+    },
+    documentation: {
+      retrievedOn: '2026-12-21',
+      source: 'Anthropic account model catalog'
     }
   },
   {

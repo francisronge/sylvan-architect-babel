@@ -39,6 +39,11 @@ test('catalog settings retain each provider native parameter name', () => {
   assert.equal(fable.requestPolicy.thinking.requestMode, 'implicit-always-on');
   assert.equal(fable.constraints.dataRetention, '30-days-required');
   assert.equal(fable.constraints.zeroDataRetention, 'requires-explicit-authorization');
+
+  const fable52 = resolveResearchModelSelection('anthropic:claude-fable-5-2');
+  assert.equal(fable52.providerModel, 'claude-fable-5-2');
+  assert.deepEqual(fable52.nativeSettings, { 'output_config.effort': 'high' });
+  assert.equal(fable52.requestPolicy.thinking.requestMode, 'implicit-always-on');
 });
 
 test('Astra qualifies at high and accepts only its supported reasoning efforts', () => {
@@ -58,6 +63,15 @@ test('Astra qualifies at high and accepts only its supported reasoning efforts',
     () => resolveResearchModelSelection('openai:gpt-6-astra', { 'reasoning.effort': 'none' }),
     /must be one of/
   );
+});
+
+test('GPT-6.3 Astra is available for qualification without changing the generation routes', () => {
+  const astra = resolveResearchModelSelection('openai:gpt-6.3-astra');
+  assert.equal(astra.providerModel, 'gpt-6.3-astra');
+  assert.equal(astra.providerRoute, 'gpt');
+  assert.deepEqual(astra.nativeSettings, { 'reasoning.effort': 'high' });
+  assert.deepEqual(astra.requestPolicy, { store: false, stream: true });
+  assert.equal(GENERATION_MODEL_IDS.includes('openai:gpt-6.3-astra'), false);
 });
 
 test('GPT-6 Sol is selectable for qualification with its native effort settings', () => {

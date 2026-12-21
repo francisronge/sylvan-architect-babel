@@ -11,7 +11,7 @@ export const CODEX_RESPONSES_URL = 'https://chatgpt.com/backend-api/codex/respon
 
 export const DEFAULT_CODEX_QUALIFICATION_MODEL = 'openai:gpt-6.1-sol';
 const CODEX_QUALIFICATION_MODEL_IDS = new Set([
-  DEFAULT_CODEX_QUALIFICATION_MODEL, 'openai:gpt-6-astra', 'openai:gpt-6-sol'
+  DEFAULT_CODEX_QUALIFICATION_MODEL, 'openai:gpt-6-astra', 'openai:gpt-6.3-astra', 'openai:gpt-6-sol'
 ]);
 
 /** Babel's exact prompts: the system instruction and the sentence alone. */
@@ -21,7 +21,7 @@ export const buildCodexQualificationRequest = ({
   if (typeof sentence !== 'string' || !sentence.trim()) throw new Error('A sentence is required.');
   if (!['xbar', 'minimalism'].includes(framework)) throw new Error('Use xbar or minimalism.');
   if (!CODEX_QUALIFICATION_MODEL_IDS.has(model)) {
-    throw new Error('Codex OAuth requires an OpenAI model: GPT-6.1 Sol, GPT-6 Astra or GPT-6 Sol.');
+    throw new Error('Codex OAuth requires an OpenAI model: GPT-6.1 Sol, GPT-6 Astra, GPT-6.3 Astra or GPT-6 Sol.');
   }
   const selection = resolveResearchModelSelection(model, effort ? { 'reasoning.effort': effort } : {});
   if (selection.provider !== 'openai') throw new Error('Codex OAuth requires an OpenAI model.');
