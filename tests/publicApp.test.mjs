@@ -57,11 +57,11 @@ test('the waiting tree grows on the measured wait, bottom-up, and never complete
   const { waitingTreeProgress, branchDrawn, WAITING_TREE_BRANCHES } = await loadTsx('components/workspace/WaitingTree.tsx');
   assert.equal(waitingTreeProgress(0), 0);
   assert.equal(waitingTreeProgress(-500), 0, 'a clock behind the start shows no growth');
-  assert.ok(waitingTreeProgress(210_000) > 0.9);
+  assert.ok(waitingTreeProgress(71_000) > 0.9);
   assert.ok(waitingTreeProgress(3_600_000) < 1, 'an hour on, the tree is still short of complete');
   const lastBranch = WAITING_TREE_BRANCHES.length - 1;
   assert.ok(branchDrawn(waitingTreeProgress(3_600_000), lastBranch) > 0.99);
-  assert.ok(branchDrawn(waitingTreeProgress(144_000), lastBranch) === 0, 'at the median wait the root is not yet joined');
+  assert.ok(branchDrawn(waitingTreeProgress(44_000), lastBranch) === 0, 'at the median wait the root is not yet joined');
   // Merge builds upward: each branch starts at its daughter, and a mother joins only after her daughters' phrases.
   for (const branch of WAITING_TREE_BRANCHES) {
     const motherOfDaughter = WAITING_TREE_BRANCHES.findIndex(other => other.mother === branch.daughter);

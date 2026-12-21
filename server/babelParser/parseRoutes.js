@@ -20,9 +20,11 @@ import {
   startOpenAIBackgroundResponse,
   readOpenAIBackgroundResponse,
   cancelOpenAIBackgroundResponse,
+  startAnthropicHeldResponse,
+  readAnthropicHeldResponse,
   writeDebugModelPayload
 } from './modelRuntime.js';
-import { PARSE_GENERATION_DEADLINE_MS, PARSE_TICKET_LIFETIME_MS, readParseTicket, signParseTicket } from './parseTicket.js';
+import { HELD_GENERATION_DEADLINE_MS, PARSE_GENERATION_DEADLINE_MS, PARSE_TICKET_LIFETIME_MS, readParseTicket, readTicketKey, signParseTicket } from './parseTicket.js';
 import { runProviderAttempt, withTimeout } from './providerTransport.js';
 import { assertGenerationComplete, buildGenerationOutcome, summarizeGeneration } from './generationOutcome.js';
 import {
@@ -45,6 +47,12 @@ export const createParseRoutes = ({
   startOpenAI = startOpenAIBackgroundResponse,
   readOpenAI = readOpenAIBackgroundResponse,
   cancelOpenAI = cancelOpenAIBackgroundResponse,
+  startClaude = startAnthropicHeldResponse,
+  readClaude = readAnthropicHeldResponse,
+  // Where answers wait that Babel's own server keeps reading (heldResponses.js),
+  // and what keeps the server alive while it reads.
+  held,
+  keepAlive = () => {},
   // The provider calls behind a ticket are quick (creating a response, then
   // one look at it), so each is bounded: a provider that goes silent never
   // holds a request open. A look that times out is retried by the browser.
@@ -53,8 +61,14 @@ export const createParseRoutes = ({
 }) => {
   /** Each catalog provider's server key, display label, runtime and request body. */
   const providers = {
-    openai: { key: 'OPENAI_API_KEY', label: 'OpenAI', generate: generateOpenAI, buildRequest: buildOpenAIRequestBody },
-    anthropic: { key: 'ANTHROPIC_API_KEY', label: 'Anthropic', generate: generateClaude, buildRequest: buildAnthropicRequestBody },
+    openai: { key: 'OPENAI_API_KEY', label: 'OpenAI', generate: generateOpenAI, buildRequest: buildOpenAIRequestBody,
+      background: { start: startOpenAI, read: readOpenAI, cancel: cancelOpenAI, deadlineMs: PARSE_GENERATION_DEADLINE_MS } },
+    // Anthropic has no background responses, so Babel's server reads the stream and holds the answer.
+    anthropic: { key: 'ANTHROPIC_API_KEY', label: 'Anthropic', generate: generateClaude, buildRequest: buildAnthropicRequestBody,
+      background: {
+        start: options => startClaude({ ...options, held, keepAlive }), read: options => readClaude({ ...options, held }),
+        cancel: async () => {}, deadlineMs: HELD_GENERATION_DEADLINE_MS
+      } },
     moonshot: { key: 'MOONSHOT_API_KEY', label: 'Kimi', generate: generateKimi, buildRequest: buildKimiRequestBody },
     xai: { key: 'XAI_API_KEY', label: 'xAI', generate: generateGrok, buildRequest: buildGrokRequestBody }
   };
@@ -312,7 +326,7 @@ export const createParseRoutes = ({
    * Everything a generation sends and records, built from the request alone,
    * so a ticket check rebuilds exactly what its start sent.
    */
-  const prepareGeneration = (sentence, framework, modelId, settings) => {
+  const prepareGeneration = (sentence, framework, modelId, settings, { ticket = false } = {}) => {
     if (!GENERATION_MODEL_IDS.includes(modelId)) {
       throw new ParseApiError('INVALID_REQUEST', 'This model is not enabled for generation.', 400);
     }
@@ -329,7 +343,8 @@ export const createParseRoutes = ({
       effort: reasoningEffort,
       ...(selection.provider === 'openai' ? { background: selection.requestPolicy.background } : {}),
       ...(selection.provider === 'anthropic' ? {
-        thinking: selection.requestPolicy.thinking?.value ?? null
+        thinking: selection.requestPolicy.thinking?.value ?? null,
+        stream: ticket
       } : {})
     };
     return {
@@ -525,12 +540,13 @@ export const createParseRoutes = ({
 
   /**
    * Starts a background generation and returns a ticket for checking back,
-   * or the finished parse when the provider answered at once. Only a route
-   * that generates in the background (OpenAI's) can start one.
+   * or the finished parse when the provider answered at once. OpenAI writes in
+   * the background itself; an Anthropic answer is read and held by this server.
    */
   const startParseTicket = async (sentence, framework, modelId, options = {}) => {
-    const prepared = prepareGeneration(sentence, framework, modelId, options.settings);
-    if (prepared.selection.provider !== 'openai' || !prepared.generationOptions.background) {
+    const prepared = prepareGeneration(sentence, framework, modelId, options.settings, { ticket: true });
+    const { background } = prepared.provider;
+    if (!background) {
       throw new ParseApiError('INVALID_REQUEST', 'This model cannot generate in the background; send one parse request instead.', 400);
     }
     requireApiKey(prepared);
@@ -544,7 +560,8 @@ export const createParseRoutes = ({
         run: ({ runId: id }) => {
           runId = id;
           return withTimeout(
-            (signal) => startOpenAI({ apiKey: prepared.apiKey, ...prepared.generationOptions, abortSignal: signal }),
+            (signal) => background.start({ apiKey: prepared.apiKey, ...prepared.generationOptions, abortSignal: signal,
+              deadlineAt: Math.min(options.deadlineAt ?? Infinity, generationStartedAt + background.deadlineMs) }),
             backgroundStartTimeoutMs, `Background generation start (${prepared.selectedModel})`, options.abortSignal
           );
         }
@@ -565,7 +582,7 @@ export const createParseRoutes = ({
       startedAt: generationStartedAt,
       sentRequestSha256: sha256Hex(JSON.stringify(prepared.sentRequest))
     };
-    if (started.pending) return pendingTicket(signParseTicket(prepared.apiKey, ticket));
+    if (started.pending) return pendingTicket(signParseTicket(readTicketKey(process.env), ticket));
     return finishGeneration({
       prepared, generation: started.generation, runId,
       attempts: [ticketAttempt(ticket, started.generation, 'completed')], generationStartedAt, timing: TICKET_TIMING
@@ -578,13 +595,13 @@ export const createParseRoutes = ({
    */
   const checkParseTicket = async (signedTicket, options = {}) => {
     const invalid = () => new ParseApiError('INVALID_TICKET', 'This parse ticket is not valid. Analyze the sentence again.', 400);
-    // Only OpenAI's background route starts tickets, so its key signs and verifies them.
-    const fields = readParseTicket(String(process.env[providers.openai.key] || '').trim(), signedTicket);
+    const fields = readParseTicket(readTicketKey(process.env), signedTicket);
     const age = fields ? Date.now() - fields.startedAt : Infinity;
     if (age > PARSE_TICKET_LIFETIME_MS) throw invalid();
-    const prepared = prepareGeneration(fields.sentence, fields.framework, fields.modelId, fields.settings);
+    const prepared = prepareGeneration(fields.sentence, fields.framework, fields.modelId, fields.settings, { ticket: true });
+    const { background } = prepared.provider;
     // Awaited, since a hosted instance may stop as soon as it has answered.
-    const cancel = () => cancelOpenAI({ apiKey: prepared.apiKey, responseId: fields.responseId });
+    const cancel = () => background.cancel({ apiKey: prepared.apiKey, responseId: fields.responseId });
     if (sha256Hex(JSON.stringify(prepared.sentRequest)) !== fields.sentRequestSha256) {
       // The record must name what was sent, and this server would now send something else.
       await cancel();
@@ -593,12 +610,12 @@ export const createParseRoutes = ({
     let state;
     try {
       state = await withTimeout(
-        (signal) => readOpenAI({ apiKey: prepared.apiKey, responseId: fields.responseId, model: prepared.selectedModel, abortSignal: signal }),
+        (signal) => background.read({ apiKey: prepared.apiKey, responseId: fields.responseId, model: prepared.selectedModel, abortSignal: signal }),
         backgroundCheckTimeoutMs, `Background generation check (${prepared.selectedModel})`, options.abortSignal
       );
     } catch (error) {
-      if (error?.completedStopState) {
-        // A failed or cancelled response: the generation ended badly.
+      if (error?.completedStopState || error?.generationEnded) {
+        // A failed, cancelled or broken-off response: the generation ended badly.
         error.providerRunId = fields.runId;
         error.providerAttempts = [{ ...ticketAttempt(fields, null, 'terminal_failure'), finishReason: error.finishReason }];
         throw generationFailure({ prepared, error, generationStartedAt: fields.startedAt });
@@ -607,7 +624,7 @@ export const createParseRoutes = ({
       // Looking failed, not the generation: the browser checks again.
       throw new ParseApiError('CHECK_UNAVAILABLE', 'Babel could not check on this analysis just now; it will check again.', 503);
     }
-    if (state.pending && age > PARSE_GENERATION_DEADLINE_MS) {
+    if (state.pending && age > background.deadlineMs) {
       await cancel();
       // Classified as a provider timeout, as a long request reaching its deadline is.
       const timeout = Object.assign(new Error('The background generation timed out.'), {

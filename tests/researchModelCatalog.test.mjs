@@ -101,8 +101,7 @@ test('GPT-6.1 Sol keeps its Codex subscription transport for qualification', () 
   }), /must be one of/);
 });
 
-test('public Babel\'s GPT-6.1 Sol request is a generation route through the OpenAI API', () => {
-  // The fixed request in publicApp/publicGeneration.ts.
+test('GPT-6.1 Sol is a generation route through the OpenAI API', () => {
   const request = { framework: 'minimalism', modelId: 'openai:gpt-6.1-sol', settings: { 'reasoning.effort': 'high' } };
   assert.deepEqual(validateParseBody({ sentence: 'What did Mia see?', ...request }),
     { sentence: 'What did Mia see?', ...request });
@@ -139,7 +138,8 @@ test('every other generation route is its catalog entry unchanged', () => {
 // the routes fails here until it gets a new MODEL_ROUTE_CONFIG_VERSION and its own row.
 const ROUTE_CONFIG_FINGERPRINTS = {
   'model-routes-v1': 'b955defd64d2bf8548839f2c5f504a52095bf9d7dd5fb5375acb8034205a0cbb',
-  'model-routes-v2': '9f61f5638d259a91c4d287a195b8e14a8d6a73cfd410927bf033738c3edf3c62'
+  'model-routes-v2': '9f61f5638d259a91c4d287a195b8e14a8d6a73cfd410927bf033738c3edf3c62',
+  'model-routes-v3': '6f239ca3cdabdcddafc2a33bcfbcad809416ffcbb34a54a6639505dce12ef3ff'
 };
 
 test('the generation routes match their recorded version', () => {

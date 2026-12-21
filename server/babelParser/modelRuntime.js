@@ -1,7 +1,9 @@
 import { delayWithAbort, fetchProvider, mutableProviderError, readResponseText, withTimeout } from './providerTransport.js';
+import { randomUUID } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { OPENAI_BACKGROUND_POLL_INTERVAL_MS } from './routeConfig.js';
+import { drainSseEvents, sseEventData } from './sseEvents.js';
 
 /** A file-name piece; `dots` keeps periods, as in model names and response ids. */
 const fileNamePart = (value, fallback, { dots = true } = {}) =>
@@ -286,26 +288,19 @@ export const buildAnthropicRequestBody = ({
   systemInstruction,
   maxOutputTokens,
   effort,
-  thinking
+  thinking,
+  stream
 }) => ({
   model,
   system: systemInstruction,
   messages: [{ role: 'user', content: contents }],
   ...(thinking ? { thinking } : {}),
   output_config: { effort },
-  max_tokens: maxOutputTokens
+  max_tokens: maxOutputTokens,
+  ...(stream ? { stream: true } : {})
 });
 
-export const generateAnthropicStructuredContent = async ({
-  apiKey,
-  model,
-  contents,
-  systemInstruction,
-  maxOutputTokens,
-  effort,
-  thinking,
-  abortSignal
-}) => {
+const requestAnthropic = async ({ apiKey, abortSignal, ...request }) => {
   const response = await fetchProvider('https://api.anthropic.com/v1/messages', {
     method: 'POST',
     headers: {
@@ -313,22 +308,15 @@ export const generateAnthropicStructuredContent = async ({
       'anthropic-version': '2023-06-01',
       'Content-Type': 'application/json'
     },
-    body: JSON.stringify(buildAnthropicRequestBody({
-      model,
-      contents,
-      systemInstruction,
-      maxOutputTokens,
-      effort,
-      thinking
-    })),
+    body: JSON.stringify(buildAnthropicRequestBody(request)),
     signal: abortSignal
   });
-
+  if (response.ok) return response;
   const payload = await readResponseText(response, abortSignal);
-  if (!response.ok) {
-    throw providerHttpError(providerErrorMessage(payload, `Anthropic request failed (${response.status})`), response, payload);
-  }
+  throw providerHttpError(providerErrorMessage(payload, `Anthropic request failed (${response.status})`), response, payload);
+};
 
+const anthropicGeneration = (payload) => {
   const outputText = Array.isArray(payload.json?.content)
     ? payload.json.content
       .filter((part) => part?.type === 'text')
@@ -352,6 +340,84 @@ export const generateAnthropicStructuredContent = async ({
       ) || undefined
     }
   };
+};
+
+export const generateAnthropicStructuredContent = async (options) =>
+  anthropicGeneration(await readResponseText(await requestAnthropic(options), options.abortSignal));
+
+/** Reads a streamed message into the body one unstreamed response would have carried. */
+const readAnthropicStream = async (response) => {
+  let message = null;
+  let stopped = false;
+  const accept = (block) => {
+    const data = sseEventData(block);
+    if (!data) return;
+    const event = JSON.parse(data);
+    if (event.type === 'message_start') message = { ...event.message, content: [] };
+    else if (event.type === 'content_block_start') message.content[event.index] = { ...event.content_block };
+    else if (event.type === 'content_block_delta') {
+      const { type: _type, ...pieces } = event.delta;
+      const content = message.content[event.index];
+      for (const [field, piece] of Object.entries(pieces)) {
+        if (typeof piece === 'string') content[field] = (content[field] ?? '') + piece;
+      }
+    } else if (event.type === 'message_delta') {
+      Object.assign(message, event.delta, { usage: { ...message.usage, ...event.usage } });
+    } else if (event.type === 'message_stop') stopped = true;
+    else if (event.type === 'error') {
+      throw Object.assign(new Error(`Anthropic stopped writing: ${event.error?.type || 'error'}.`), { status: 502 });
+    }
+  };
+  const decoder = new TextDecoder();
+  let buffer = '';
+  for await (const chunk of response.body) buffer = drainSseEvents(buffer + decoder.decode(chunk, { stream: true }), accept);
+  if (!stopped) throw Object.assign(new Error('Anthropic closed the connection before the answer was finished.'), { status: 502 });
+  return anthropicGeneration({ text: JSON.stringify(message), json: message });
+};
+
+/**
+ * Anthropic writes only while its connection is open, unlike OpenAI's
+ * background responses. This returns once Anthropic has accepted the request,
+ * then keeps reading: `keepAlive` holds the host's instance until the finished
+ * answer, or how it failed, is in `held` for a check to collect.
+ */
+export const startAnthropicHeldResponse = async ({ abortSignal, deadlineAt, held, keepAlive, ...request }) => {
+  const responseId = `held_${randomUUID()}`;
+  const writing = new AbortController();
+  const giveUp = () => writing.abort(abortSignal.reason);
+  abortSignal?.throwIfAborted();
+  abortSignal?.addEventListener('abort', giveUp, { once: true });
+  let response;
+  try {
+    response = await requestAnthropic({ ...request, stream: true, abortSignal: writing.signal });
+  } finally {
+    // From here the parse no longer depends on the visitor staying connected.
+    abortSignal?.removeEventListener('abort', giveUp);
+  }
+  const finish = async () => {
+    const timeout = Object.assign(new Error('The background generation timed out.'), { code: 'PROVIDER_TIMEOUT' });
+    const timer = setTimeout(() => writing.abort(timeout), Math.max(0, deadlineAt - Date.now()));
+    let outcome;
+    try {
+      outcome = { generation: await readAnthropicStream(response) };
+    } catch (error) {
+      const { message, code, status } = writing.signal.aborted ? timeout : error;
+      outcome = { failure: { message, ...(typeof code === 'string' ? { code } : {}), status: status ?? 502 } };
+    } finally {
+      clearTimeout(timer);
+    }
+    await held.put(responseId, outcome);
+  };
+  keepAlive(finish().catch(error => console.error('[api/parse] could not keep a finished answer:', error?.message || 'error')));
+  return { pending: true, responseId };
+};
+
+/** One look at a held answer. An answer not there yet is still being written. */
+export const readAnthropicHeldResponse = async ({ responseId, held }) => {
+  const outcome = await held.get(responseId);
+  if (!outcome) return { pending: true };
+  if (outcome.failure) throw Object.assign(new Error(outcome.failure.message), outcome.failure, { generationEnded: true });
+  return { pending: false, generation: outcome.generation };
 };
 
 export const buildKimiRequestBody = ({ model, contents, systemInstruction, maxOutputTokens, reasoningEffort }) => ({

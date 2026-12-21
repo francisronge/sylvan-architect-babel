@@ -2,7 +2,6 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { parseVisitor } from '../server/parseVisitor.js';
 import {
-  AllowanceUnavailableError,
   createMemoryCounterStore,
   createParseAllowance,
   createRedisRestCounterStore,
@@ -10,6 +9,7 @@ import {
   readParseAllowanceLimits,
   visitorKey
 } from '../server/parseAllowance.js';
+import { RedisUnavailableError } from '../server/redisRest.js';
 
 const DAY = 86_400_000;
 
@@ -53,7 +53,7 @@ test('the per-minute limit counts every request and resets each minute', async (
 });
 
 test('a store that cannot count refuses parses but lets requests through', async () => {
-  const down = async () => { throw new AllowanceUnavailableError('down'); };
+  const down = async () => { throw new RedisUnavailableError('down'); };
   const broken = { shared: true, add: down, takeWithin: down };
   const allowance = createParseAllowance({ store: broken, perVisitorPerDay: 5, totalPerDay: 100, perVisitorPerMinute: 30 });
   const refused = await allowance.admitParse('203.0.113.1');
@@ -100,7 +100,7 @@ test('the Redis store counts in one atomic script and reports a store that canno
     async () => new Response('not json', { status: 200 }),
     async () => new Response(JSON.stringify({ error: 'WRONGPASS' }), { status: 200 })
   ]) {
-    await assert.rejects(createRedisRestCounterStore({ url: 'https://redis.example', token: 't', fetchImpl }).add('k', 1, 60), AllowanceUnavailableError);
+    await assert.rejects(createRedisRestCounterStore({ url: 'https://redis.example', token: 't', fetchImpl }).add('k', 1, 60), RedisUnavailableError);
   }
 });
 
@@ -109,7 +109,7 @@ test('the shared store is read from either pair of names, and deployed servers d
   assert.equal(readCounterStore({ UPSTASH_REDIS_REST_URL: 'https://r', UPSTASH_REDIS_REST_TOKEN: 't' }).shared, true);
   assert.equal(readCounterStore({ KV_REST_API_URL: 'https://r', KV_REST_API_TOKEN: 't' }).shared, true);
   assert.equal(readCounterStore({ KV_REST_API_URL: 'https://r' }), null, 'a URL without its token is no store');
-  assert.deepEqual(readParseAllowanceLimits({}, { deployed: true }), { perVisitorPerDay: 5, perNetworkPerDay: 100, totalPerDay: 100, perVisitorPerMinute: 30 });
+  assert.deepEqual(readParseAllowanceLimits({}, { deployed: true }), { perVisitorPerDay: 5, perNetworkPerDay: 20, totalPerDay: 20, perVisitorPerMinute: 30 });
   assert.deepEqual(readParseAllowanceLimits({}, { deployed: false }), { perVisitorPerDay: 1200, perNetworkPerDay: Infinity, totalPerDay: Infinity, perVisitorPerMinute: 30 });
   assert.deepEqual(readParseAllowanceLimits({ BABEL_PARSE_DAILY_LIMIT_PER_IP: '3', BABEL_PARSE_DAILY_LIMIT_PER_NETWORK: '25', BABEL_PARSE_DAILY_LIMIT_TOTAL: '50' }, { deployed: true }),
     { perVisitorPerDay: 3, perNetworkPerDay: 25, totalPerDay: 50, perVisitorPerMinute: 30 });
@@ -121,7 +121,7 @@ test('one class can start examples behind one campus address until the site cap'
   t.after(() => { if (prior === undefined) delete process.env.OPENAI_API_KEY; else process.env.OPENAI_API_KEY = prior; });
   let time = Date.UTC(2026, 10, 5, 23, 55);
   const now = () => time, campus = '203.0.113.8';
-  const allowance = createParseAllowance({ store: createMemoryCounterStore({ now }), now, ...readParseAllowanceLimits({}, { deployed: true }) });
+  const allowance = createParseAllowance({ store: createMemoryCounterStore({ now }), now, ...readParseAllowanceLimits({ BABEL_PARSE_DAILY_LIMIT_TOTAL: '100' }, { deployed: true }) });
   const visit = cookie => parseVisitor({ body: { start: true }, headers: { 'x-babel-allowance': 'browser', cookie } }, campus, true, time);
   const newCookie = () => visit().cookie.split(';')[0];
   const cookies = Array.from({ length: 30 }, newCookie);
@@ -141,7 +141,7 @@ test('a failed admission spends nothing, so a visitor keeps every parse after th
   const memory = createMemoryCounterStore();
   let failures = 5;
   const flaky = { ...memory, add: memory.add, takeWithin: async (...args) => {
-    if (failures > 0) { failures--; throw new AllowanceUnavailableError('down'); }
+    if (failures > 0) { failures--; throw new RedisUnavailableError('down'); }
     return memory.takeWithin(...args);
   } };
   const allowance = createParseAllowance({ store: flaky, perVisitorPerDay: 5, totalPerDay: 100 });
@@ -253,7 +253,7 @@ test('the Redis store gives back in one script that sets the once-marker and tak
     async () => new Response(JSON.stringify({ error: 'NOSCRIPT' }), { status: 200 })
   ]) {
     const failing = createRedisRestCounterStore({ url: 'https://r', token: 't', fetchImpl });
-    await assert.rejects(failing.giveBack('k', 'm', 60), AllowanceUnavailableError);
+    await assert.rejects(failing.giveBack('k', 'm', 60), RedisUnavailableError);
     assert.equal(await createParseAllowance({ store: failing, perVisitorPerDay: 5 }).refundParse('203.0.113.1'), 'unavailable',
       'a failed refund is reported, never thrown');
   }

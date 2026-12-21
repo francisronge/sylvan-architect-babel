@@ -5,7 +5,7 @@ import { buildSystemInstruction } from '../server/babelParser/systemInstruction.
 import { buildParseContentsPrompt } from '../server/babelParser/prompts.js';
 import { resolveResearchModelSelection } from '../server/babelParser/researchModelCatalog.js';
 import { buildAnthropicRequestBody } from '../server/babelParser/modelRuntime.js';
-import { drainSseEvents, sseEventData } from './sseEvents.js';
+import { drainSseEvents, sseEventData } from '../server/babelParser/sseEvents.js';
 import { qualificationResponseHeaders, qualificationTransportError } from './telemetry.js';
 
 // Qualification transport only; Babel's public Anthropic route is unchanged.

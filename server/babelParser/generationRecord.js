@@ -65,7 +65,8 @@ const describeSentRequest = (provider, body = {}) => {
       thinkingType: body.thinking?.type,
       thinkingDisplay: body.thinking?.display,
       effort: body.output_config?.effort,
-      maxTokens: body.max_tokens
+      maxTokens: body.max_tokens,
+      stream: body.stream
     });
   }
 

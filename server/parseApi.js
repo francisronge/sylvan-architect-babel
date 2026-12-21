@@ -131,8 +131,8 @@ const withDerivedInputTokens = async (run) => {
 const DEFAULT_PROVIDERS = { research: parseSentenceWithResearchModel, start: startParseTicket, check: checkParseTicket };
 
 /**
- * Public Babel's request: Minimalism, GPT-6.1 Sol at high effort (Francis,
- * 3 Nov 2026). A deployed server sends this whatever the browser names, so no
+ * Public Babel's request: Minimalism, Claude Opus 5.6 at medium effort
+ * (Francis, 21 Dec 2026). A deployed server sends this whatever the browser names, so no
  * visitor can choose a costlier model or effort, or another framework; only
  * the sentence comes from the browser. The local runtimes keep the internal
  * app's model and effort menus. `publicApp/publicGeneration.ts` sends the same
@@ -140,8 +140,8 @@ const DEFAULT_PROVIDERS = { research: parseSentenceWithResearchModel, start: sta
  */
 export const PUBLIC_PARSE_REQUEST = Object.freeze({
   framework: 'minimalism',
-  modelId: 'openai:gpt-6.1-sol',
-  settings: Object.freeze({ 'reasoning.effort': 'high' })
+  modelId: 'anthropic:claude-opus-5-6',
+  settings: Object.freeze({ 'output_config.effort': 'medium' })
 });
 
 /**

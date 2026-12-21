@@ -9,15 +9,15 @@ import {
  * 2026, choosing option A: "I love how simple it is").
  *
  * The server reports no progress, so the tree grows on the measured wait: a
- * parse took 2.4 min at the median and 3.5 min at the 90th percentile (GPT-6.1
- * Sol at high effort, 29 Oct 2026 held-out batch). Growth is quick at first and
+ * parse took 44 s at the median and 71 s at the 90th percentile (Claude Opus
+ * 5.6 at medium effort, 150 sentences, 21 Dec 2026). Growth is quick at first and
  * slows, and the last branch never closes before the analysis arrives; the
  * tree view then replaces this screen. It never loops, since starting over
  * would read as lost progress.
  */
 
-// progress = 1 - e^(-t/τ): 87% at the median wait, 95% at the 90th percentile.
-const GROWTH_TIME_CONSTANT_MS = 70_000;
+// progress = 1 - e^(-t/τ): 86% at the median wait, 94% at the 90th percentile.
+const GROWTH_TIME_CONSTANT_MS = 20_000;
 // The tree stops short of complete; only the analysis completes it.
 const MOST_GROWTH = 0.97;
 const TICK_MS = 200;
@@ -69,7 +69,7 @@ const WaitingTree: React.FC<{ sentence: string; startedAt: number }> = ({ senten
         })}
       </svg>
       <p role="status" className="serif italic text-[16px] md:text-[17px] leading-relaxed text-emerald-300/90 text-center max-w-[22rem] shrink-0 mb-auto">
-        Usually about two minutes. Switch tabs or get a coffee; your tree will be in your Tree Bank.
+        Usually about a minute. Switch tabs or get a coffee; your tree will be in your Tree Bank.
       </p>
     </div>
   );

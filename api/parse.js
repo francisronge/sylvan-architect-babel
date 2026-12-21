@@ -2,7 +2,7 @@ import { describeArchivedFailure, describeArchivedResponse, failureEndsParse, fo
 import { createMemoryCounterStore, createParseAllowance, readCounterStore, readParseAllowanceLimits } from '../server/parseAllowance.js';
 import { readArchiveStore } from '../server/archiveStore.js';
 import { createGenerationArchive } from '../server/generationArchive.js';
-import { readParseTicket } from '../server/babelParser/parseTicket.js';
+import { readParseTicket, readTicketKey } from '../server/babelParser/parseTicket.js';
 import { issueAllowance, parseVisitor } from '../server/parseVisitor.js';
 import {
   MALFORMED_JSON,
@@ -43,7 +43,7 @@ const archive = archiveStore
 const archiveParse = async (kind, body, validated, outcome) => {
   if (!archive) return;
   if (kind === 'check') {
-    const fields = readParseTicket(String(process.env.OPENAI_API_KEY || '').trim(), body.ticket);
+    const fields = readParseTicket(readTicketKey(process.env), body.ticket);
     if (!fields) return;
     await archive.record({ request: fields, outcome, responseId: fields.responseId, startedAt: fields.startedAt });
     return;

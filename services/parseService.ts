@@ -145,7 +145,7 @@ export interface BackgroundParseOptions {
  * Starts a parse that the model writes in the background, then checks back
  * until it is finished. No request stays open while the model writes, so a
  * slow parse never meets a host's time limit, and a phone that sleeps or a
- * page that reloads loses nothing: OpenAI keeps writing, and the next check
+ * page that reloads loses nothing: the model keeps writing, and the next check
  * picks the result up.
  */
 export const parseSentenceInBackground = async (

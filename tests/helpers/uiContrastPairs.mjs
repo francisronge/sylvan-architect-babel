@@ -30,7 +30,7 @@ export const UI_CONTRAST_PAIRS = [
   { where: 'Save to Tree Bank / Tree Bank / Fullscreen buttons', file: 'App.tsx', snippet: 'border-white/10 bg-white/5 text-white/50 hover:text-emerald-400', fg: 'white/50', bg: [...HEADER, 'white/5'], min: TEXT },
   { where: 'Save / Tree Bank buttons, active or saved', file: 'App.tsx', snippet: "'bg-emerald-500/20 border-emerald-500 text-emerald-300'", fg: 'emerald-300', bg: [...HEADER, 'emerald-500/20'], min: TEXT },
   { where: 'Tree Bank Library label', file: 'App.tsx', snippet: 'bg-emerald-950/20 text-emerald-300/90', fg: 'emerald-300/90', bg: [...HEADER, 'emerald-950/20'], min: TEXT },
-  ...[['openai:gpt-6.1-sol', '#f6bf69'], ['openai:gpt-6-astra', '#eef59a'], ['anthropic:claude-opus-5', '#d8ac86'],
+  ...[['openai:gpt-6.1-sol', '#f6bf69'], ['openai:gpt-6-astra', '#eef59a'], ['anthropic:claude-opus-5-6', '#d8ac86'], ['anthropic:claude-opus-5', '#d8ac86'],
     ['anthropic:claude-fable-5-1', '#93baf3'], ['moonshot:kimi-k3', '#8ebfba'], ['xai:grok-4.6', '#d7dce2']]
     .flatMap(([id, color]) => [
       { where: `Model menu, ${id}`, file: 'components/ModelControls.tsx', snippet: `'${id}': '${color}'`, ...accent(color), min: TEXT },
@@ -54,7 +54,7 @@ export const UI_CONTRAST_PAIRS = [
   { where: 'Parse selector, selected', file: 'components/workspace/WorkspaceStates.tsx', snippet: "'moss-gradient text-white border border-emerald-400/50'", fg: 'white', bg: ['#065f46'], min: TEXT },
   { where: 'Loading: "Deep Parsing … Structures"', file: 'components/workspace/WorkspaceStates.tsx', snippet: 'text-emerald-500/75 font-black uppercase text-[9px]', fg: 'emerald-500/75', bg: [...SHELL, 'rgba(2,8,6,0.95)'], min: TEXT },
   { where: 'Waiting tree: the sentence', file: 'components/workspace/WaitingTree.tsx', snippet: 'leading-snug text-emerald-50 text-center', fg: 'emerald-50', bg: [...SHELL, 'rgba(2,8,6,0.95)'], min: TEXT },
-  { where: 'Waiting tree: "Usually about two minutes…"', file: 'components/workspace/WaitingTree.tsx', snippet: 'leading-relaxed text-emerald-300/90 text-center', fg: 'emerald-300/90', bg: [...SHELL, 'rgba(2,8,6,0.95)'], min: TEXT },
+  { where: 'Waiting tree: "Usually about a minute…"', file: 'components/workspace/WaitingTree.tsx', snippet: 'leading-relaxed text-emerald-300/90 text-center', fg: 'emerald-300/90', bg: [...SHELL, 'rgba(2,8,6,0.95)'], min: TEXT },
   { where: 'Waiting and failure trees: branches', file: 'components/workspace/syntaxTreeArt.ts', snippet: "export const BARK = '#c9a46a'", fg: '#c9a46a', bg: [...SHELL, 'rgba(2,8,6,0.95)'], min: ICON },
   { where: 'Failure screen: the sentence', file: 'components/workspace/FailureScreen.tsx', snippet: 'leading-snug text-emerald-50 max-w-xl', fg: 'emerald-50', bg: [...SHELL, 'rgba(2,8,6,0.95)'], min: TEXT },
   { where: 'Failure screen: what happened', file: 'components/workspace/FailureScreen.tsx', snippet: 'leading-tight text-emerald-50', fg: 'emerald-50', bg: [...SHELL, 'rgba(2,8,6,0.95)'], min: TEXT },

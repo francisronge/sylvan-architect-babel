@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import { buildSystemInstruction } from '../server/babelParser/systemInstruction.js';
 import { buildParseContentsPrompt } from '../server/babelParser/prompts.js';
 import { resolveResearchModelSelection } from '../server/babelParser/researchModelCatalog.js';
-import { drainSseEvents, sseEventData } from './sseEvents.js';
+import { drainSseEvents, sseEventData } from '../server/babelParser/sseEvents.js';
 import { qualificationResponseHeaders, qualificationTransportError } from './telemetry.js';
 
 // Subscription transport only; this module is not part of Babel's public provider routes.
