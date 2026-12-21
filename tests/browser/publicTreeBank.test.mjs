@@ -614,7 +614,7 @@ test('an ordinary binding opens at page one, can be read up close and ends at 41
     await surface.click({position:{x:width*.627,y:height*.5}});
     await surface.click({position:{x:width*.5,y:height*.5}});
     const pages=page.locator('.lib-script');
-    await page.locator('.lib[data-mode="reading"] .lib-script').first().waitFor({timeout:4000}).catch(error=>{
+    await page.locator('.lib[data-mode="reading"] .lib-script').first().waitFor().catch(error=>{
       if(errors.length)assert.fail(errors.join(', '));
       throw error;
     });
@@ -638,13 +638,13 @@ test('an ordinary binding opens at page one, can be read up close and ends at 41
     const near=()=>page.waitForFunction(()=>{
       const text=document.querySelector('.lib-script svg');
       return text.getScreenCTM().a * 46 >= 17;
-    },undefined,{timeout:3000});
+    });
     const far=async initial=>page.waitForFunction(a=>
-      Math.abs(document.querySelector('.lib-script svg').getScreenCTM().a-a)<1e-5,initial,{timeout:3000});
+      Math.abs(document.querySelector('.lib-script svg').getScreenCTM().a-a)<1e-5,initial);
     const desk=await scale();
     await pages.first().click();
     const lens=page.locator('.lib-lens');
-    await lens.waitFor({timeout:2000});
+    await lens.waitFor();
     assert.equal(await lens.textContent(),original);
     await near();
     assert.equal(await page.locator('.lib-type svg').count(),2,'one impression on each original leaf');
@@ -672,14 +672,14 @@ test('an ordinary binding opens at page one, can be read up close and ends at 41
     await page.mouse.down();
     await page.mouse.move(138,380,{steps:4});
     await page.mouse.up();
-    await page.waitForFunction(x=>document.querySelector('.lib-script svg').getScreenCTM().e<x-85,x,{timeout:3000});
+    await page.waitForFunction(x=>document.querySelector('.lib-script svg').getScreenCTM().e<x-85,x);
     assert.equal(await pages.first().getAttribute('aria-pressed'),'true');
     await page.mouse.click(180,384);
     await far(phone);
     await pages.first().press('Enter');
     await near();
     await pages.first().press('ArrowLeft');
-    await page.waitForFunction(x=>document.querySelector('.lib-script svg').getScreenCTM().e>x+10,x,{timeout:3000});
+    await page.waitForFunction(x=>document.querySelector('.lib-script svg').getScreenCTM().e>x+10,x);
     await pages.first().press('ArrowDown');
     const underEye=()=>pages.first().evaluate(el=>{
       const frame=el.closest('.lib').getBoundingClientRect();

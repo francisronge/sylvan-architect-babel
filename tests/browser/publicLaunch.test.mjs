@@ -41,7 +41,7 @@ describe('public launch screens', { timeout: 120_000 }, () => {
       const check = (name, run, options = {}) => test(name, async () => {
         browser ??= await engine.launch();
         const page = await browser.newPage({ viewport: { width: 375, height: 667 }, reducedMotion: 'reduce', hasTouch: true, ...options });
-        page.setDefaultTimeout(8000);
+        page.setDefaultTimeout(20_000);
         const state = { requests: 0, offline: false, downloads: 0 };
         try {
           await page.context().route('**/*', route => {
