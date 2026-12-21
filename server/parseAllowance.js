@@ -29,9 +29,11 @@ const REFUND_MARKER_SECONDS = 2 * Math.ceil(PARSE_TICKET_LIFETIME_MS / 1000);
 
 export const PUBLIC_PARSES_PER_VISITOR_PER_DAY = 5;
 export const PUBLIC_PARSES_PER_DAY = 100;
-// Enough for two examples per student in a class of 30. A browser can
-// discard its cookie, so the shared network and site still have hard caps.
-export const PUBLIC_PARSES_PER_NETWORK_PER_DAY = 60;
+// A classroom may put many browsers behind one university address. Keep the
+// network ceiling equal to the site's spend ceiling, so the per-browser cap
+// remains the abuse control without imposing a second, smaller classroom cap.
+// The site-wide counter still bounds the total number of provider calls.
+export const PUBLIC_PARSES_PER_NETWORK_PER_DAY = PUBLIC_PARSES_PER_DAY;
 
 export class AllowanceUnavailableError extends Error {}
 

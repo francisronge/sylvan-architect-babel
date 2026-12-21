@@ -16,7 +16,8 @@ export function placeBranches(svg:SVGSVGElement,label:Label,outer:DOMRect,ink:DO
   const half=width/2,tall=height/2;
   const compact=outer.width<620;
   const clearance=compact?1:2;
-  let best=Infinity,fan:Fan;
+  let best=Infinity;
+  let fan:Fan|undefined;
   function consider(left:boolean,gap:number,top:number,bias:number) {
     const sign=left?-1:1;
     const preferred=cx+sign*(half+gap)-(left?w:0);

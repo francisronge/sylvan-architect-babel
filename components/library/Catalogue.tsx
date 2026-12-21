@@ -233,7 +233,7 @@ export function Catalogue({books,illustration,rooms,room,choose,create,read,prin
     <ChevronLeft size={14} aria-hidden="true"/>All trees
   </button>;
   return <>
-    {opening&&<PagePress key={opening.id} book={opening} ready={page=>open(opening,request.via,page)}
+    {opening&&request&&<PagePress key={opening.id} book={opening} ready={page=>open(opening,request.via,page)}
       failed={()=>open(opening,request.via)}/>}
     <Leaf left heading={verso?reading.name:"The Library of Babel"} numero={verso?numbers(left):"i"} show={map}>
       {map?<Directory rooms={rooms} room={reading.id} choose={change} create={create}/>:verso?<Register single={single}>

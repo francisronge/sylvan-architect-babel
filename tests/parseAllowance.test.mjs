@@ -109,13 +109,13 @@ test('the shared store is read from either pair of names, and deployed servers d
   assert.equal(readCounterStore({ UPSTASH_REDIS_REST_URL: 'https://r', UPSTASH_REDIS_REST_TOKEN: 't' }).shared, true);
   assert.equal(readCounterStore({ KV_REST_API_URL: 'https://r', KV_REST_API_TOKEN: 't' }).shared, true);
   assert.equal(readCounterStore({ KV_REST_API_URL: 'https://r' }), null, 'a URL without its token is no store');
-  assert.deepEqual(readParseAllowanceLimits({}, { deployed: true }), { perVisitorPerDay: 5, perNetworkPerDay: 60, totalPerDay: 100, perVisitorPerMinute: 30 });
+  assert.deepEqual(readParseAllowanceLimits({}, { deployed: true }), { perVisitorPerDay: 5, perNetworkPerDay: 100, totalPerDay: 100, perVisitorPerMinute: 30 });
   assert.deepEqual(readParseAllowanceLimits({}, { deployed: false }), { perVisitorPerDay: 1200, perNetworkPerDay: Infinity, totalPerDay: Infinity, perVisitorPerMinute: 30 });
   assert.deepEqual(readParseAllowanceLimits({ BABEL_PARSE_DAILY_LIMIT_PER_IP: '3', BABEL_PARSE_DAILY_LIMIT_PER_NETWORK: '25', BABEL_PARSE_DAILY_LIMIT_TOTAL: '50' }, { deployed: true }),
     { perVisitorPerDay: 3, perNetworkPerDay: 25, totalPerDay: 50, perVisitorPerMinute: 30 });
 });
 
-test('one class can start two examples each without resetting the school limit or spending another network’s allowance', async t => {
+test('one class can start examples behind one campus address until the site cap', async t => {
   const prior = process.env.OPENAI_API_KEY;
   process.env.OPENAI_API_KEY = 'test-key';
   t.after(() => { if (prior === undefined) delete process.env.OPENAI_API_KEY; else process.env.OPENAI_API_KEY = prior; });
@@ -130,7 +130,7 @@ test('one class can start two examples each without resetting the school limit o
   assert.ok(visit(cookies[0] + 'a').cookie, 'the server refuses a changed cookie');
   const examples = await Promise.all(students.flatMap(browser => [allowance.admitParse(campus, browser), allowance.admitParse(campus, browser)]));
   assert.ok(examples.every(result => result.ok));
-  assert.equal((await allowance.admitParse(campus, visit(newCookie()).browser)).body.error.code, 'NETWORK_CAPACITY_REACHED');
+  assert.ok((await allowance.admitParse(campus, visit(newCookie()).browser)).ok, 'a shared campus address is not capped below the site total');
   assert.ok((await allowance.admitParse('203.0.113.9', students[0])).ok);
   time += 5 * 60_000;
   assert.ok(visit(cookies[0]).cookie, 'yesterday’s cookie expires at midnight UTC');

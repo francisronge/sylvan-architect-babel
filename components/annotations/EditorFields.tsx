@@ -31,7 +31,7 @@ export function Browse({reading,stage,visible,steps,pick}:{
   reading:Editable;stage:number;visible:Set<string>;steps:PlaybackStep[];pick:(target:Picked)=>void;
 }) {
   const [relations,select]=useState(false);
-  const claims=steps.map(s=>s.replayRelationIdentity).filter(Boolean);
+  const claims=steps.map(s=>s.replayRelationIdentity).filter((claim): claim is {stageIndex:number;relationIndex:number} => !!claim);
   return <>
     <div className="ann-switch">
       <button aria-pressed={!relations} onClick={()=>select(false)}>Nodes</button>

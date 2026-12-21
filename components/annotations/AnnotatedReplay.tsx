@@ -110,7 +110,7 @@ export default function AnnotatedReplay({visit,index,step,paused,exitGuard,onSte
     setPanel(next);anchor(at);report('');markDirty(false);
     if(preview){previewScene(undefined);setBase({...base,start:frame});}
   };
-  const pickTarget=panel && ('target' in panel?panel.target:panel.kind==='node'||panel.kind==='relation'?panel:undefined);
+  const pickTarget=panel ? ('target' in panel ? panel.target : panel.kind==='node'||panel.kind==='relation' ? panel : undefined) : undefined;
   useLayoutEffect(()=>highlight(host,pickTarget),[pickTarget]);
   function zoomIn(event:React.MouseEvent) {
     const root=surface(host);
