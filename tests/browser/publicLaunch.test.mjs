@@ -89,6 +89,21 @@ describe('public launch screens', { timeout: 120_000 }, () => {
         assert.equal(state.requests, 1);
       });
 
+      check('the public input screen gives a transient privacy link without cluttering the sentence card', async page => {
+        await page.clock.install();
+        await page.goto('https://babel.test/');
+        const link = page.getByRole('link', { name: 'Privacy policy', exact: true });
+        await link.waitFor();
+        assert.equal(await link.getAttribute('href'), 'https://github.com/francisronge/sylvan-architect-babel/blob/main/PRIVACY.md');
+        assert.equal(await link.getAttribute('target'), '_blank');
+        assert.equal(await page.locator('[data-babel-tree-controls="bottom"] .glass-dark a').count(), 0);
+        assert.equal(await page.locator('[data-babel-privacy-peek]').count(), 1);
+        assert.equal(await page.locator('.privacy-peek-label').textContent(), 'Privacy');
+        assert.equal(await page.locator('.privacy-peek').locator('span').count(), 1, 'the welcome notice is only one word');
+        await page.clock.runFor(7100);
+        assert.equal(await page.locator('[data-babel-privacy-peek]').count(), 0, 'the welcome link disappears after its brief introduction');
+      });
+
       check('the bough pauses Replay in place and restores each parse', async (page, state, submit) => {
         state.bundle = detectiveBundle;
         await page.goto('https://babel.test/');

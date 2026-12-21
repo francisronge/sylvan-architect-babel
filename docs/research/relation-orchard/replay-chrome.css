@@ -2176,6 +2176,42 @@ Constrain images and videos to the parent width and preserve their intrinsic asp
   box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
 }
 
+/* Privacy is available to a new visitor without becoming part of the
+   sentence card. It is one quiet editorial word, then fades away during the
+   initial welcome. */
+:where(.babel-render-mount) .privacy-peek {
+  position: absolute;
+  right: max(1.65rem, env(safe-area-inset-right, 0px));
+  bottom: max(1.55rem, env(safe-area-inset-bottom, 0px));
+  z-index: 40;
+  display: inline-block;
+  padding: .15rem .1rem;
+  color: rgba(167, 243, 208, .48);
+  font: 500 .8rem/1 'Quicksand', sans-serif;
+  letter-spacing: .045em;
+  text-decoration: none;
+  animation: privacy-peek-fade 7s ease-in-out forwards;
+}
+:where(.babel-render-mount) .privacy-peek:hover,
+:where(.babel-render-mount) .privacy-peek:focus-visible {
+  color: #ecfdf5;
+  outline: none;
+}
+@keyframes privacy-peek-fade {
+  0%, 12% { opacity: 0; }
+  20%, 62% { opacity: 1; }
+  78%, 100% { opacity: 0; pointer-events: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  :where(.babel-render-mount) .privacy-peek { animation: none; }
+}
+@media (max-width: 640px) {
+  :where(.babel-render-mount) .privacy-peek {
+    right: max(1rem, env(safe-area-inset-right, 0px));
+    bottom: calc(1rem + 5.75rem + env(safe-area-inset-bottom, 0px));
+  }
+}
+
 :where(.babel-render-mount) #root {
   height: 100vh;
   height: 100dvh;
