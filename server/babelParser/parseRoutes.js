@@ -22,7 +22,7 @@ import {
   cancelOpenAIBackgroundResponse,
   writeDebugModelPayload
 } from './modelRuntime.js';
-import { PARSE_TICKET_LIFETIME_MS, readParseTicket, signParseTicket } from './parseTicket.js';
+import { PARSE_GENERATION_DEADLINE_MS, PARSE_TICKET_LIFETIME_MS, readParseTicket, signParseTicket } from './parseTicket.js';
 import { runProviderAttempt, withTimeout } from './providerTransport.js';
 import { assertGenerationComplete, buildGenerationOutcome, summarizeGeneration } from './generationOutcome.js';
 import {
@@ -580,27 +580,15 @@ export const createParseRoutes = ({
     const invalid = () => new ParseApiError('INVALID_TICKET', 'This parse ticket is not valid. Analyze the sentence again.', 400);
     // Only OpenAI's background route starts tickets, so its key signs and verifies them.
     const fields = readParseTicket(String(process.env[providers.openai.key] || '').trim(), signedTicket);
-    if (!fields) throw invalid();
+    const age = fields ? Date.now() - fields.startedAt : Infinity;
+    if (age > PARSE_TICKET_LIFETIME_MS) throw invalid();
     const prepared = prepareGeneration(fields.sentence, fields.framework, fields.modelId, fields.settings);
-    const cancel = () => { void cancelOpenAI({ apiKey: prepared.apiKey, responseId: fields.responseId }); };
-    // An expired ticket's failure is marked, so it gives no parse back (see
-    // `refundsFailedParse`): Babel cancels the response without reading it.
-    const expired = Date.now() - fields.startedAt > PARSE_TICKET_LIFETIME_MS;
-    const marked = (error) => (expired ? Object.assign(error, { ticketExpired: true }) : error);
+    // Awaited, since a hosted instance may stop as soon as it has answered.
+    const cancel = () => cancelOpenAI({ apiKey: prepared.apiKey, responseId: fields.responseId });
     if (sha256Hex(JSON.stringify(prepared.sentRequest)) !== fields.sentRequestSha256) {
       // The record must name what was sent, and this server would now send something else.
-      cancel();
-      throw marked(new ParseApiError('BABEL_UPDATED', 'Babel was updated while this analysis was being written. Analyze the sentence again.', 409));
-    }
-    if (expired) {
-      cancel();
-      // Classified as a provider timeout, as a long request reaching its deadline is.
-      const timeout = Object.assign(new Error('The background generation timed out before its parse ticket expired.'), {
-        code: 'PROVIDER_TIMEOUT',
-        providerRunId: fields.runId,
-        providerAttempts: [{ ...ticketAttempt(fields, null, 'terminal_failure'), retryReason: 'deadline_exhausted' }]
-      });
-      throw marked(generationFailure({ prepared, error: timeout, generationStartedAt: fields.startedAt }));
+      await cancel();
+      throw new ParseApiError('BABEL_UPDATED', 'Babel was updated while this analysis was being written. Analyze the sentence again.', 409);
     }
     let state;
     try {
@@ -618,6 +606,16 @@ export const createParseRoutes = ({
       if (error?.status === 404) throw invalid();
       // Looking failed, not the generation: the browser checks again.
       throw new ParseApiError('CHECK_UNAVAILABLE', 'Babel could not check on this analysis just now; it will check again.', 503);
+    }
+    if (state.pending && age > PARSE_GENERATION_DEADLINE_MS) {
+      await cancel();
+      // Classified as a provider timeout, as a long request reaching its deadline is.
+      const timeout = Object.assign(new Error('The background generation timed out.'), {
+        code: 'PROVIDER_TIMEOUT',
+        providerRunId: fields.runId,
+        providerAttempts: [{ ...ticketAttempt(fields, null, 'terminal_failure'), retryReason: 'deadline_exhausted' }]
+      });
+      throw generationFailure({ prepared, error: timeout, generationStartedAt: fields.startedAt });
     }
     if (state.pending) return pendingTicket(signedTicket);
     const bundle = finishGeneration({

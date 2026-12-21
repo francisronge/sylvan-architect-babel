@@ -83,20 +83,27 @@ const CHECK_FAILURES_KEPT = new Set(['CHECK_UNAVAILABLE', 'INVALID_TICKET', 'INV
  * the visitor is still connected (a visitor who leaves gets nothing back).
  * A long request or a start was admitted as a parse, so any failure refunds
  * it. A check refunds only a terminal failure of the parse its valid ticket
- * names, and not an expired ticket's: Babel cancels that response without
- * looking at it, so it cannot tell a generation that ran out of time from a
- * finished one the visitor let lapse to get their parse back.
+ * names.
  */
 export const refundsFailedParse = (kind, error) => {
   if (kind !== 'check') return true;
-  return error instanceof ParseApiError && !CHECK_FAILURES_KEPT.has(error.code) && error.ticketExpired !== true;
+  return error instanceof ParseApiError && !CHECK_FAILURES_KEPT.has(error.code);
 };
+
+// The provider's own refusals of a start: a rejected key, an exhausted quota,
+// a missing model or a malformed request. None of them generates or charges.
+// A timeout or a server error may have started one, so it is not listed.
+const START_REFUSALS = new Set(['API_KEY_INVALID', 'PROVIDER_QUOTA', 'MODEL_UNAVAILABLE', 'INVALID_REQUEST']);
+
+/** Whether a failed start cost nothing, so the site's count is given back too. */
+export const startWasRefused = (kind, error) =>
+  kind === 'start' && error instanceof ParseApiError && START_REFUSALS.has(error.code);
 
 /**
  * Whether a failed request ended a parse, so the Generation Archive records it.
  * A long request or a start ends its parse when it fails; a check ends one only
- * with a terminal failure of the parse its valid ticket names, including an
- * expired ticket's timeout, which is a real attempt that ran out of time.
+ * with a terminal failure of the parse its valid ticket names, including a
+ * timeout, which is a real attempt that ran out of time.
  */
 export const failureEndsParse = (kind, error) => {
   if (kind !== 'check') return true;

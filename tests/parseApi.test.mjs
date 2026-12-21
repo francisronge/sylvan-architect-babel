@@ -111,7 +111,7 @@ test('a ticket check that fails after the spell-out check keeps the derived word
   }
 });
 
-test('a failed long request or start gives its parse back; a check only for a terminal failure of a valid, unexpired ticket', () => {
+test('a failed long request or start gives its parse back; a check only for a terminal failure of a valid ticket', () => {
   const failed = new ParseApiError('MODEL_FAILED', 'Scripted', 502);
   for (const error of [failed, new Error('unexpected'), new ParseApiError('PROVIDER_TIMEOUT', 'Scripted', 504)]) {
     assert.equal(refundsFailedParse('parse', error), true);
@@ -122,6 +122,5 @@ test('a failed long request or start gives its parse back; a check only for a te
   for (const code of ['CHECK_UNAVAILABLE', 'INVALID_TICKET', 'INVALID_REQUEST']) {
     assert.equal(refundsFailedParse('check', new ParseApiError(code, 'Scripted', 400)), false, code);
   }
-  assert.equal(refundsFailedParse('check', Object.assign(new ParseApiError('PROVIDER_TIMEOUT', 'Scripted', 504), { ticketExpired: true })), false);
   assert.equal(refundsFailedParse('check', new Error('unexpected')), false, 'an unexpected error proves no valid ticket');
 });

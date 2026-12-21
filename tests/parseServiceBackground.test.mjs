@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { parseSentenceInBackground, PARSE_CHECK_GIVE_UP_MS } from '../services/parseService.ts';
+import { parseSentenceInBackground, PARSE_CHECKS_UNANSWERED } from '../services/parseService.ts';
 
 const bundle = { sentence: 'Mia laughed.', ambiguityDetected: false, analyses: [{ derivationStages: [] }] };
 const json = (status, body) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
@@ -63,15 +63,23 @@ test("the parse's own failure ends it, with the server's evidence", async t => {
     error => error.code === 'PROVIDER_ERROR' && error.generationRecord?.provider === 'gpt');
 });
 
-test('a resumed parse only checks, and a parse past its time gives up without asking again', async t => {
+test('a resumed parse asks the server first, however long ago it started', async t => {
   const sent = scriptFetch(t, [json(200, bundle)]);
-  const resumed = await parseSentenceInBackground(...args, { wait: noWait, resume: { ticket: 'R', sentence: 'Mia laughed.', startedAt: Date.now() } });
+  const resumed = await parseSentenceInBackground(...args, {
+    wait: () => assert.fail('a finished tree is collected without waiting'),
+    resume: { ticket: 'R', sentence: 'Mia laughed.', startedAt: Date.now() - 9 * 3_600_000 }
+  });
   assert.deepEqual(resumed, bundle);
   assert.deepEqual(sent, [{ ticket: 'R' }]);
+});
+
+test('a parse no server answers for gives up after a bounded number of checks', async t => {
+  let checks = 0;
+  t.mock.method(globalThis, 'fetch', async () => { checks++; throw new TypeError('Failed to fetch'); });
   await assert.rejects(parseSentenceInBackground(...args, {
-    wait: noWait, resume: { ticket: 'R', sentence: 'Mia laughed.', startedAt: Date.now() - PARSE_CHECK_GIVE_UP_MS - 1 }
+    wait: noWait, resume: { ticket: 'R', sentence: 'Mia laughed.', startedAt: Date.now() }
   }), { code: 'PROVIDER_TIMEOUT' });
-  assert.equal(sent.length, 1);
+  assert.equal(checks, PARSE_CHECKS_UNANSWERED);
 });
 
 test('a start the server finished at once returns its bundle without checking', async t => {

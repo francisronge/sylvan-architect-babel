@@ -1,4 +1,4 @@
-import { describeArchivedFailure, describeArchivedResponse, failureEndsParse, formatApiError, parseFromRequest, parseRequestKind, readPublicRequestOnly, refundsFailedParse, validateParseRequest } from '../server/parseApi.js';
+import { describeArchivedFailure, describeArchivedResponse, failureEndsParse, formatApiError, parseFromRequest, parseRequestKind, readPublicRequestOnly, refundsFailedParse, startWasRefused, validateParseRequest } from '../server/parseApi.js';
 import { createMemoryCounterStore, createParseAllowance, readCounterStore, readParseAllowanceLimits } from '../server/parseAllowance.js';
 import { readArchiveStore } from '../server/archiveStore.js';
 import { createGenerationArchive } from '../server/generationArchive.js';
@@ -139,7 +139,9 @@ export default async function handler(req, res) {
     // sent, since the instance may stop once it answers. A store that cannot
     // is logged and the failure sent unchanged.
     if (allowance && refundsFailedParse(kind, error)) {
-      const refund = await allowance.refundParse(address, { ...visitor, onceKey: kind === 'check' ? body.ticket : undefined });
+      const refund = await allowance.refundParse(address, {
+        ...visitor, onceKey: kind === 'check' ? body.ticket : undefined, unpaid: startWasRefused(kind, error)
+      });
       if (refund === 'unavailable') console.error('[api/parse] could not give back a failed parse: the counter store did not answer');
       if (res.destroyed) return;
     }

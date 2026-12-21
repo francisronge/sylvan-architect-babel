@@ -181,6 +181,14 @@ test('a failed parse gives the visitor their parse back but still counts toward 
   assert.equal((await allowance.admitParse('203.0.113.3')).body.error.code, 'DAILY_CAPACITY_REACHED');
 });
 
+test('a start the provider refused gives back every count, so an outage never spends the day', async () => {
+  const allowance = createParseAllowance({ store: createMemoryCounterStore(), perVisitorPerDay: 1, totalPerDay: 1, perNetworkPerDay: 1 });
+  for (let attempt = 0; attempt < 5; attempt++) {
+    assert.equal((await allowance.admitParse('203.0.113.1', 'a'.repeat(32))).ok, true);
+    assert.equal(await allowance.refundParse('203.0.113.1', { browser: 'a'.repeat(32), unpaid: true }), 'refunded');
+  }
+});
+
 test('a refund never takes a visitor below 0, and a once-key refunds only once', async () => {
   const store = createMemoryCounterStore();
   const allowance = createParseAllowance({ store, perVisitorPerDay: 1 });

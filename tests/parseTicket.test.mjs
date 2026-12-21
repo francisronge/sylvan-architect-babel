@@ -157,7 +157,7 @@ test('public HTTP parse tickets start, check and finish as one request would, an
   });
 });
 
-test('a late or outdated ticket cancels its response and fails plainly, never regenerating', async () => {
+test('a tree finished while the reader was away is still theirs, and only an unfinished or outdated parse is cancelled', async () => {
   const { createParseRoutes } = await import('../server/babelParser/parseRoutes.js');
   const { ParseApiError } = await import('../server/babelParser/error.js');
   const { normalizeParseBundle } = await import('../server/babelParser/parseNormalization.js');
@@ -166,26 +166,33 @@ test('a late or outdated ticket cancels its response and fails plainly, never re
   process.env.OPENAI_API_KEY = 'unit-test-key';
   try {
     const cancelled = [], read = [];
+    let state = { pending: true };
     const routes = createParseRoutes({
       ParseApiError, normalizeParseBundle, parseModelJsonDetailed,
       startOpenAI: async () => ({ responseId: 'resp_unit', pending: true }),
-      readOpenAI: async ({ responseId }) => { read.push(responseId); return { pending: true }; },
+      readOpenAI: async ({ responseId }) => { read.push(responseId); return state; },
       cancelOpenAI: async ({ responseId }) => { cancelled.push(responseId); return true; },
       generateOpenAI: async () => assert.fail('a ticket never makes a long request')
     });
     const { ticket } = await routes.startParseTicket(fixture.sentence, fixture.framework, request.modelId, { settings: request.settings });
     const fields = readParseTicket('unit-test-key', ticket);
 
-    const late = signParseTicket('unit-test-key', { ...fields, startedAt: Date.now() - 21 * 60 * 1000 });
-    // An expired ticket's failure is marked, so it gives the visitor no parse back.
-    await assert.rejects(routes.checkParseTicket(late), error => /timed out|timeout|deadline/i.test(`${error.code} ${error.message}`)
-      && error.details?.generationRecord?.outcome?.runId === fields.runId && error.ticketExpired === true);
+    const hoursAgo = hours => signParseTicket('unit-test-key', { ...fields, startedAt: Date.now() - hours * 3_600_000 });
+    state = { pending: false, generation: { text: rawOutput, status: 'completed', candidates: [{ finishReason: 'COMPLETED' }] } };
+    const collected = await routes.checkParseTicket(hoursAgo(9));
+    assert.equal(collected.sentence, fixture.sentence, 'a phone that slept all night still collects its tree');
+    assert.ok(collected.analyses.length > 0);
+    assert.deepEqual(cancelled, []);
+
+    state = { pending: true };
+    await assert.rejects(routes.checkParseTicket(hoursAgo(.35)), error => error.code === 'PROVIDER_TIMEOUT'
+      && error.details?.generationRecord?.outcome?.runId === fields.runId);
     const outdated = signParseTicket('unit-test-key', { ...fields, sentRequestSha256: 'b'.repeat(64) });
-    await assert.rejects(routes.checkParseTicket(outdated), error => error.code === 'BABEL_UPDATED' && error.status === 409 && !error.ticketExpired);
-    const lateOutdated = signParseTicket('unit-test-key', { ...fields, startedAt: Date.now() - 21 * 60 * 1000, sentRequestSha256: 'b'.repeat(64) });
-    await assert.rejects(routes.checkParseTicket(lateOutdated), { code: 'BABEL_UPDATED', ticketExpired: true });
-    assert.deepEqual(cancelled, ['resp_unit', 'resp_unit', 'resp_unit']);
-    assert.deepEqual(read, [], 'none looks at the response');
+    await assert.rejects(routes.checkParseTicket(outdated), { code: 'BABEL_UPDATED', status: 409 });
+    assert.deepEqual(cancelled, ['resp_unit', 'resp_unit']);
+    read.length = 0;
+    await assert.rejects(routes.checkParseTicket(hoursAgo(25)), { code: 'INVALID_TICKET' });
+    assert.deepEqual(read, [], 'after a day the ticket is over');
 
     assert.deepEqual(await routes.checkParseTicket(ticket), { status: 'pending', ticket });
     await assert.rejects(routes.startParseTicket(fixture.sentence, fixture.framework, 'anthropic:claude-opus-5-5', { settings: {} }),

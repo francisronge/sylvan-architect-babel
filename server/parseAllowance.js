@@ -16,7 +16,9 @@ import { PARSE_TICKET_LIFETIME_MS } from './babelParser/parseTicket.js';
  *
  * A parse that fails gives the visitor's parse back but not the site's: the
  * provider was paid either way, so the site total still bounds spend (Francis,
- * 5 Nov 2026: "a failed parse shouldn't count against a visitors 5").
+ * 5 Nov 2026: "a failed parse shouldn't count against a visitors 5"). A start
+ * the provider refused cost nothing, so it gives every count back. Otherwise
+ * an outage would spend the whole site's day on refusals.
  */
 
 const DAY_MS = 86_400_000;
@@ -269,12 +271,16 @@ export const createParseAllowance = ({
      * Use the signed ticket's day and browser when present, even if a phone
      * switches networks or checks after midnight.
      */
-    async refundParse(address, { onceKey, browser, startedAt } = {}) {
+    async refundParse(address, { onceKey, browser, startedAt, unpaid = false } = {}) {
       const key = `babel:parses:${day(startedAt)}:${browser ?? visitorKey(address)}`;
       const marker = onceKey ? `babel:refunded:${createHash('sha256').update(String(onceKey)).digest('hex')}` : undefined;
       let given;
       try {
         given = await store.giveBack(key, marker, REFUND_MARKER_SECONDS);
+        if (unpaid) {
+          await store.giveBack(`babel:parses:${day(startedAt)}:all`);
+          if (counted(perNetworkPerDay)) await store.giveBack(`babel:network:${day(startedAt)}:${visitorKey(address)}`);
+        }
       } catch {
         return 'unavailable';
       }

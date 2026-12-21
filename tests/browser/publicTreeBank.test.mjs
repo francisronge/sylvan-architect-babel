@@ -198,32 +198,57 @@ test('a reload while the tree grows picks the same parse back up, with no second
     const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
     const page = await context.newPage(), errors = [], sent = [];
     page.on('pageerror', error => errors.push(String(error)));
-    let checks = 0;
+    let checks = 0, finished = false;
     await context.route('**/api/parse', route => {
       const body = route.request().postDataJSON();
       sent.push(body);
       if (body.start) return route.fulfill({ status: 200, json: { status: 'pending', ticket: 'ticket-1' } });
       assert.deepEqual(body, { ticket: 'ticket-1' });
       checks++;
-      // The first two checks find the model still writing.
-      return route.fulfill({ status: 200, json: checks <= 2 ? { status: 'pending', ticket: 'ticket-1' } : bundle });
+      return route.fulfill({ status: 200, json: finished ? bundle : { status: 'pending', ticket: 'ticket-1' } });
     });
     await page.goto(server.url);
     await page.getByRole('textbox', { name: 'Sentence to analyze' }).fill('Mia laughed.');
     await page.getByRole('button', { name: 'Analyze sentence', exact: true }).click();
     await page.locator('[data-babel-waiting-tree]').waitFor();
-    await page.waitForFunction(() => window.sessionStorage.getItem('babel.pendingParse')?.includes('ticket-1'));
+    await page.waitForFunction(() => Object.keys(localStorage).some(key => key.startsWith('babel.pendingParse.') && localStorage.getItem(key).includes('ticket-1')));
     while (checks < 1) await page.waitForTimeout(100);
 
     await page.reload();
     await page.locator('[data-babel-waiting-tree]').waitFor();
     assert.match(await page.locator('[data-babel-waiting-tree]').textContent(), /Mia laughed\./, 'the waiting screen names the resumed sentence');
+    finished = true;
     await replayShown(page);
     await page.getByRole('button', { name: 'Tree Bank, 1 saved', exact: true }).waitFor();
     assert.equal(sent.filter(body => body.start).length, 1, 'one start across the reload');
-    assert.equal(await page.evaluate(() => window.sessionStorage.getItem('babel.pendingParse')), null, 'a finished parse is forgotten');
+    await page.waitForFunction(() => !Object.keys(localStorage).some(key => key.startsWith('babel.pendingParse.')));
     assert.deepEqual(errors, []);
     await context.close();
+  } finally { await browser.close(); }
+});
+
+test('a tab closed while the tree grows leaves it for the next visit', { timeout: 120_000 }, async () => {
+  const browser = await chromium.launch({ headless: true });
+  try {
+    const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+    let starts = 0, finished = false;
+    await context.route('**/api/parse', route => {
+      if (route.request().postDataJSON().start) starts++;
+      return route.fulfill({ status: 200, json: finished ? bundle : { status: 'pending', ticket: 'ticket-1' } });
+    });
+    const first = await context.newPage();
+    await first.goto(server.url);
+    await first.getByRole('textbox', { name: 'Sentence to analyze' }).fill('Mia laughed.');
+    await first.getByRole('button', { name: 'Analyze sentence', exact: true }).click();
+    await first.waitForFunction(() => Object.keys(localStorage).some(key => key.startsWith('babel.pendingParse.')));
+    await first.close();
+    finished = true;
+    const next = await context.newPage();
+    await next.goto(server.url);
+    await replayShown(next);
+    await next.getByRole('button', { name: 'Tree Bank, 1 saved', exact: true }).waitFor();
+    assert.equal(starts, 1);
+    await next.waitForFunction(() => !Object.keys(localStorage).some(key => key.startsWith('babel.pendingParse.')));
   } finally { await browser.close(); }
 });
 

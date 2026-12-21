@@ -14,8 +14,11 @@ import { createHmac, timingSafeEqual } from 'node:crypto';
  * retires every outstanding ticket.
  */
 export const PARSE_TICKET_VERSION = 1;
-// A check after this long cancels the response and reports a timeout.
-export const PARSE_TICKET_LIFETIME_MS = 20 * 60 * 1000;
+// A response still being written after this long is cancelled as timed out.
+export const PARSE_GENERATION_DEADLINE_MS = 20 * 60 * 1000;
+// A finished response can be collected for a day: the reader was told to go
+// and do something else, and a sleeping phone may not ask until morning.
+export const PARSE_TICKET_LIFETIME_MS = 24 * 60 * 60 * 1000;
 
 const signingKey = (providerKey) => createHmac('sha256', String(providerKey)).update('babel-parse-ticket-v1').digest();
 const signature = (providerKey, body) => createHmac('sha256', signingKey(providerKey)).update(body).digest('base64url');
