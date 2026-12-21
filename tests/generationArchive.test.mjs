@@ -131,10 +131,16 @@ test('the hosted function archives each finished parse, success or failure, with
   });
   const { port } = await message('ready');
   const script = async replies => { const configured = message('configured'); child.send({ type: 'replies', replies }); await configured; };
+  let cookie;
   const post = async body => {
     const response = await fetch(`http://127.0.0.1:${port}/api/parse`, {
-      method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Forwarded-For': VISITOR }, body: JSON.stringify(body)
+      method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Forwarded-For': VISITOR,
+        ...(cookie ? { cookie } : { 'X-Babel-Allowance': 'browser' }) }, body: JSON.stringify(body)
     });
+    if (response.status === 204 && !cookie) {
+      cookie = response.headers.get('set-cookie').split(';')[0];
+      return post(body);
+    }
     return { status: response.status, body: await response.json() };
   };
   const record = put => JSON.parse(gunzipSync(Buffer.from(put.body, 'base64')).toString('utf8'));
@@ -186,10 +192,12 @@ test('the hosted function archives each finished parse, success or failure, with
   assert.equal(JSON.parse(providerFailure).outcome, 'failed');
   assert.ok(!providerFailure.includes('org-acme-secret') && !providerFailure.includes('sk-proj-abcd'), providerFailure.slice(0, 2000));
 
-  // Nothing in any record names the visitor: no address, no ticket, no key.
+  const browser = JSON.parse(Buffer.from(started.body.ticket.split('.')[0], 'base64url')).browser;
+  assert.ok(browser && cookie);
+  // Neither the cookie nor the signed ticket's temporary refund counter belongs in the archive.
   for (const put of puts) {
     const text = gunzipSync(Buffer.from(put.body, 'base64')).toString('utf8');
-    for (const secret of [VISITOR, started.body.ticket, second.body.ticket, 'test-only-provider-key', 'test-secret']) {
+    for (const secret of [VISITOR, browser, cookie.split('=')[1], started.body.ticket, second.body.ticket, 'test-only-provider-key', 'test-secret']) {
       assert.ok(!text.includes(secret), `a record must not hold ${secret.slice(0, 12)}`);
     }
     assert.doesNotMatch(text, /"(?:ticket|address|ip|visitor)"/i);

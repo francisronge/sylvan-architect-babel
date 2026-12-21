@@ -22,6 +22,17 @@ const scriptFetch = (t, replies) => {
 const noWait = async () => {};
 const args = ['Mia laughed.', 'minimalism', 'openai:gpt-6.1-sol', { 'reasoning.effort': 'high' }];
 
+test('a new browser accepts its daily allowance before one paid start, even with cookies blocked', async t => {
+  const headers = [];
+  t.mock.method(globalThis, 'fetch', async (_url, init) => {
+    headers.push(new Headers(init.headers).get('X-Babel-Allowance'));
+    return headers.length === 1 ? new Response(null, { status: 204, headers: { 'X-Babel-Allowance': 'issued' } })
+      : json(200, bundle);
+  });
+  assert.deepEqual(await parseSentenceInBackground(...args, { wait: noWait }), bundle);
+  assert.deepEqual(headers, ['browser', null]);
+});
+
 test('a background parse starts once, rides out failed looks and returns the finished bundle', async t => {
   const sent = scriptFetch(t, [
     json(200, { status: 'pending', ticket: 'T' }),

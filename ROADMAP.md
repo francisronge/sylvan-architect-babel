@@ -455,10 +455,15 @@ and no server-side storage of anyone's Tree Bank.
    parse at list price (mean of 121 completed parses; 90th percentile
    $0.14, most $0.22). A deployed server allows each visitor 5 parses and
    the whole site 100 a day (Francis, 5 Nov 2026: "You can build it with 5
-   per visitor and 100 a day"), and each visitor 30 requests a minute,
-   ticket checks included (`server/parseAllowance.js`). A refused parse
+   per visitor and 100 a day"). Public Babel distinguishes browsers with a
+   signed cookie that expires at midnight UTC. Browsers blocking cookies
+   share the address allowance. A network (IPv4 address or IPv6 /64) can
+   start 60 parses a day, enough for two examples each in a class of 30.
+   The network and site limits still apply when cookies are cleared. Each
+   signed ticket gets its own 30 checks per minute, separate from the
+   visitor's 30 requests per minute (`server/parseAllowance.js`). A refused parse
    calls no provider. A failed parse gives the visitor's parse back (once per
-   ticket) but still counts toward the site's 100, since the provider was
+   ticket) but still counts toward both shared limits, since the provider was
    paid (Francis, 5 Nov 2026: "a failed parse shouldn't count against a
    visitors 5"). The hosted function counts in a shared Upstash Redis
    store (`UPSTASH_REDIS_REST_URL` and `_TOKEN`, or the Vercel marketplace's

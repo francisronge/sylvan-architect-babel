@@ -311,7 +311,8 @@ Saving and reopening Tree Bank entries also need a secure page (`https://` or
 - Output quality can vary with model behavior and service availability.
 - Any single tree should be treated as a committed analysis proposal, not final theoretical truth.
 - The former public Vercel app is temporarily paused; current development and benchmark work run locally.
-- On the hosted app, a generation that runs past about 4¾ minutes stops with a "Generation took too long" message. Nothing is retried automatically; try again, or choose a lower effort, which usually answers faster.
+- Public Babel allows five analyses per browser each day. Browsers blocking cookies share five on the same network. A network can start up to 60 analyses and the site up to 100 each day. Limits reset at midnight UTC. A failed analysis gives you back your turn, while still counting towards the network and site limits.
+- Public analyses run in the background for up to 20 minutes. If you reload the same tab, Babel checks on the existing analysis. Reading, editing and sharing saved trees use no turns.
 
 ## Project direction
 

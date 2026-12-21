@@ -555,6 +555,7 @@ export const createParseRoutes = ({
       throw generationFailure({ prepared, error, generationStartedAt });
     }
     const ticket = {
+      ...(options.browser ? { browser: options.browser } : {}),
       responseId: started.responseId,
       sentence,
       framework,

@@ -11,8 +11,13 @@ found and deleted for you. Don't type personal information.
 [OpenAI's API data policy](https://developers.openai.com/api/docs/guides/your-data).
 The site runs on Vercel.
 
-**Limits.** To enforce the daily limit, a one-way hash of your IP address is
-kept for up to two days.
+**Limits.** When you submit a sentence, Babel uses a temporary first-party
+cookie to give browsers on the same network separate allowances. It contains
+a random identifier, expires at midnight UTC and is sent only to Babel’s
+parse endpoint. If cookies are blocked, browsers on the same network share
+one allowance. The counter store keeps counts under hashes of the identifier
+and network address for up to two days. The research archive receives none
+of these identifiers.
 
 **Your Tree Bank** stays in this browser. Babel keeps your saved analyses,
 titles, notes, galleries and recently deleted trees here. A full backup

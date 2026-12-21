@@ -7,7 +7,8 @@ import rateLimit from 'express-rate-limit';
 import helmet from 'helmet';
 
 import { trackProviderCalls } from './babelParser/providerTransport.js';
-import { createMemoryCounterStore, createParseAllowance, readCounterStore, readParseAllowanceLimits } from './parseAllowance.js';
+import { createMemoryCounterStore, createParseAllowance, readCounterStore, readParseAllowanceLimits, visitorKey } from './parseAllowance.js';
+import { issueAllowance, parseVisitor } from './parseVisitor.js';
 import { formatApiError, parseFromRequest, parseRequestKind, readPublicRequestOnly, refundsFailedParse, validateParseRequest } from './parseApi.js';
 import {
   MALFORMED_JSON,
@@ -77,7 +78,7 @@ const getClientIp = (req) => String(req.ip || req.socket?.remoteAddress || 'unkn
 // a store that cannot is logged and the failure sent unchanged.
 const refundFailedParse = async (req, kind, error) => {
   if (!refundsFailedParse(kind, error)) return;
-  const refund = await parseAllowance.refundParse(getClientIp(req), kind === 'check' ? { onceKey: req.body.ticket } : {});
+  const refund = await parseAllowance.refundParse(getClientIp(req), { ...req.visitor, onceKey: kind === 'check' ? req.body.ticket : undefined });
   if (refund === 'unavailable') console.error('[api/parse] could not give back a failed parse: the counter store did not answer');
 };
 
@@ -117,7 +118,8 @@ app.use(express.json({ limit: MAX_PARSE_BODY_BYTES }));
 
 const parseLimiter = rateLimit({
   windowMs: 60 * 1000,
-  limit: parseRateLimitPerMinute,
+  keyGenerator: req => visitorKey(req.visitor.rateKey),
+  limit: req => req.visitor.minuteLimit ?? parseRateLimitPerMinute,
   standardHeaders: 'draft-8',
   legacyHeaders: false,
   message: { error: { code: 'RATE_LIMITED', message: 'Too many parse requests. Please retry shortly.' } }
@@ -130,6 +132,7 @@ app.get('/healthz', (_, res) => {
 app.all('/api/parse', (req, res, next) => {
   for (const [name, value] of Object.entries(PARSE_RESPONSE_HEADERS)) res.setHeader(name, value);
   if (req.method !== 'POST') return res.status(METHOD_NOT_ALLOWED.status).json(METHOD_NOT_ALLOWED.body);
+  req.visitor = parseVisitor(req, getClientIp(req), publicRequestOnly);
   return next();
 });
 
@@ -160,6 +163,7 @@ app.post('/api/parse', parseLimiter, enforceParseRequestSecurity, async (req, re
     const formatted = formatApiError(error);
     return res.status(formatted.status).json(formatted.body);
   }
+  if (req.visitor.cookie) return issueAllowance(res, req.visitor.cookie);
   if (inFlightParses >= maxInFlightParses) {
     return res.status(503).json({
       error: { code: 'SERVER_BUSY', message: 'Too many parse requests are in-flight. Please retry shortly.' }
@@ -169,7 +173,7 @@ app.post('/api/parse', parseLimiter, enforceParseRequestSecurity, async (req, re
   inFlightParses += 1;
   let admitted;
   try {
-    admitted = await parseAllowance.admitParse(getClientIp(req));
+    admitted = await parseAllowance.admitParse(getClientIp(req), req.visitor.browser);
   } catch (error) {
     inFlightParses -= 1;
     console.error('[api/parse] allowance error', error?.name || 'error');
@@ -180,7 +184,7 @@ app.post('/api/parse', parseLimiter, enforceParseRequestSecurity, async (req, re
     return res.status(admitted.status).json(admitted.body);
   }
   // The slot stays taken after the response ends until every provider call settles.
-  const generation = trackProviderCalls(() => parseFromRequest(req, res, undefined, { publicRequestOnly }));
+  const generation = trackProviderCalls(() => parseFromRequest(req, res, undefined, { publicRequestOnly, browser: req.visitor.browser }));
   generation.settled.then(() => { inFlightParses -= 1; });
 
   try {

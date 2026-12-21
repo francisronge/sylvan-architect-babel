@@ -61,8 +61,8 @@ export const validateParseBody = (body) => {
 /**
  * What a parse request body asks for. `start: true` starts a background
  * generation and answers with a ticket; `{ ticket }` checks one; any other
- * body is one request held open until the parse is finished. Hosts count only
- * the first two kinds against their parse allowances: a check starts nothing.
+ * body is one request held open until the parse is finished. Only starts and
+ * long requests use the daily allowance. A check starts nothing.
  */
 export const parseRequestKind = (body) => {
   if (body && typeof body === 'object' && !Array.isArray(body)) {
@@ -207,7 +207,7 @@ const withoutWordOrderMisses = (bundle) => {
 export const parseFromBodyWithProviders = async (
   requestBody,
   providers = DEFAULT_PROVIDERS,
-  { abortSignal, deadlineAt, publicRequestOnly = false } = {}
+  { abortSignal, deadlineAt, publicRequestOnly = false, browser } = {}
 ) => {
   abortSignal?.throwIfAborted();
   const kind = parseRequestKind(requestBody);
@@ -222,7 +222,9 @@ export const parseFromBodyWithProviders = async (
   }
   const { sentence, framework, modelId, settings } = validateParseRequest(requestBody, { publicRequestOnly });
   return withDerivedInputTokens(async () => {
-    const bundle = await (kind === 'start' ? providers.start : providers.research)(sentence, framework, modelId, { settings, abortSignal, deadlineAt });
+    const bundle = await (kind === 'start' ? providers.start : providers.research)(sentence, framework, modelId, {
+      settings, abortSignal, deadlineAt, ...(kind === 'start' && browser ? { browser } : {})
+    });
     return bundle.status === 'pending' ? bundle : finished({ ...bundle, sentence });
   });
 };
@@ -235,7 +237,7 @@ export const parseFromBody = async (body, options) => parseFromBodyWithProviders
  * hosted function passes one, the Express runtime does not.
  * `publicRequestOnly` sends the public request instead of the browser's choice.
  */
-export const parseFromRequest = async (req, res, parse = parseFromBody, { deadlineAt, publicRequestOnly = false } = {}) => {
+export const parseFromRequest = async (req, res, parse = parseFromBody, { deadlineAt, publicRequestOnly = false, browser } = {}) => {
   const controller = new AbortController();
   const onClose = () => {
     if (!res.writableFinished) {
@@ -248,6 +250,7 @@ export const parseFromRequest = async (req, res, parse = parseFromBody, { deadli
     controller.signal.throwIfAborted();
     return await parse(req.body, {
       abortSignal: controller.signal,
+      ...(browser ? { browser } : {}),
       ...(deadlineAt === undefined ? {} : { deadlineAt }),
       ...(publicRequestOnly ? { publicRequestOnly } : {})
     });

@@ -103,9 +103,9 @@ export const PARSE_CHECK_GIVE_UP_MS = 22 * 60 * 1000;
 // failure is the parse's own and ends it.
 const RETRYABLE_CHECK_CODES = new Set(['CHECK_UNAVAILABLE', 'RATE_LIMITED', 'HTTP_ERROR']);
 
-const postParse = (body: unknown) => fetch('/api/parse', {
+const postParse = (body: unknown, requestAllowance = false) => fetch('/api/parse', {
   method: 'POST',
-  headers: { 'Content-Type': 'application/json' },
+  headers: { 'Content-Type': 'application/json', ...(requestAllowance ? { 'X-Babel-Allowance': 'browser' } : {}) },
   body: JSON.stringify(body)
 });
 
@@ -153,7 +153,12 @@ export const parseSentenceInBackground = async (
 ): Promise<ParseBundle> => {
   let pending = resume;
   if (!pending) {
-    const response = await postParse({ sentence, framework, modelId, settings, start: true });
+    const body = { sentence, framework, modelId, settings, start: true };
+    let response = await postParse(body, true);
+    // Only this explicit empty response guarantees no provider call was made.
+    if (response.status === 204 && response.headers.get('X-Babel-Allowance') === 'issued') {
+      response = await postParse(body);
+    }
     if (!response.ok) throw await parseErrorFromResponse(response);
     const started = await response.json();
     if (started?.status !== 'pending') return finishedBundle(started);
