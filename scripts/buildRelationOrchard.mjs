@@ -14,14 +14,14 @@ await build({
   entryPoints: ['docs/design/visual-relations-current-lab.tsx'],
   outfile: 'docs/design/visual-relations-current-lab.production-only-audit.r96.bundle.js',
   bundle: true, format: 'iife', jsx: 'automatic', minify: true,
-  define: { 'process.env.NODE_ENV': '"production"' }
+  define: { 'process.env.NODE_ENV': '"production"', 'import.meta.env.DEV': 'false' }
 });
 await copyFile(
   new URL('../docs/design/visual-relations-current-lab.production-only-audit.r96.bundle.js', import.meta.url),
   new URL('../docs/research/relation-orchard/relation-orchard.bundle.js', import.meta.url)
 );
 // The published research site cannot reach components/, so it keeps an exact
-// copy of the app's drawing stylesheet; tests/relationVisualStyles.test.mjs checks it.
+// copy of the app's drawing stylesheet; tests/orchardAppParity.test.mjs checks it.
 await copyFile(
   new URL('../components/renderer/relation-visuals.css', import.meta.url),
   new URL('../docs/research/relation-orchard/relation-visuals.css', import.meta.url)

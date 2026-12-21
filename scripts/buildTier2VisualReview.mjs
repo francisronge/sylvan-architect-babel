@@ -32,7 +32,7 @@ await build({
   globalName: 'BabelTier2VisualReview',
   outfile: path.join(repoRoot, 'docs/design/visual-relations-tier2-review.bundle.js'),
   jsx: 'automatic',
-  define: { 'process.env.NODE_ENV': '"production"' },
+  define: { 'process.env.NODE_ENV': '"production"', 'import.meta.env.DEV': 'false' },
   minify: true,
   logLevel: 'info'
 });

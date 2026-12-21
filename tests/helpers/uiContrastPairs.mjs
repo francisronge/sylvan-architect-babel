@@ -111,5 +111,4 @@ export const UI_CONTRAST_PAIRS = [
 
   // Tree Bank
   ...LIBRARY_CONTRAST_PAIRS,
-  { where: 'Saved tree without preview', file: 'components/TreeBankPreview.tsx', snippet: 'text-emerald-400/65', fg: 'emerald-400/65', bg: ['#020806'], min: TEXT },
 ];

@@ -12,6 +12,7 @@ export async function bundleTsxEntry(contents) {
   const compiled = await build({
     plugins: [inlineWorkerPlugin()], absWorkingDir: repoRoot,
     stdin: { contents, loader: 'tsx', resolveDir: repoRoot },
-    bundle: true, write: false, format: 'iife', jsx: 'automatic', define: { 'process.env.NODE_ENV': '"production"' } });
+    bundle: true, write: false, format: 'iife', jsx: 'automatic',
+    define: { 'process.env.NODE_ENV': '"production"', 'import.meta.env.DEV': 'false' } });
   return compiled.outputFiles[0].text;
 }
