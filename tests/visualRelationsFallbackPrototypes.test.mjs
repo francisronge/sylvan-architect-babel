@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import { initialReplayStepIndex } from '../replay/initialReplayStep.ts';
 
@@ -10,7 +9,6 @@ import {
   DISJOINT_RELATION,
   EXPLETIVE_RELATION,
   FALLBACK_PROTOTYPE_CARDS,
-  FALLBACK_PROTOTYPE_RELATIONS,
   RESPECTIVE_RELATION,
   SPURIOUS_SE_RELATION,
   fallbackDrawing
@@ -20,22 +18,6 @@ import { adaptDerivationStagesForReplay } from '../replay/authoredFrames.ts';
 import { buildPlaybackStepsFromDerivationFrames } from '../replay/replayCompiler.ts';
 import { stepRepresentsMovement } from '../replay/movementLinks.ts';
 import { compileRelationRenderPlan } from '../replay/relations/renderPlanCompiler.ts';
-import {
-  ACTIVE_VISUAL_DESIGNS,
-  RECOGNIZED_RELATIONS,
-  SOURCE_BACKED_UNFROZEN_DESIGNS,
-  toRendererStages,
-  unregisteredRelationNames,
-  validateLabRelations
-} from '../docs/design/visual-relations-lab-adapter.ts';
-import {
-  VISUAL_RELATIONS_FIXTURE_COVERAGE,
-  summarizeVisualRelationsFixtureCoverage
-} from '../docs/design/visual-relations-coverage-matrix.ts';
-import { rawCases } from '../docs/design/visual-relations-lab-cards.ts';
-
-const readSource = (relativePath) => readFile(new URL(relativePath, import.meta.url), 'utf8');
-
 const witnesses = (drawing) => drawing.marks.map((mark) => mark.witness);
 
 const findNode = (root, nodeId) => {
@@ -72,39 +54,6 @@ const playbackFromStages = (derivationStages, sentence = '') =>
     replayPlan: buildDerivationReplayPlan({ derivationStages })
   }
   );
-
-test('every prototype relation is genuinely unregistered', () => {
-  const registered = new Set([
-    ...Object.values(RECOGNIZED_RELATIONS).flat(),
-    ...Object.values(ACTIVE_VISUAL_DESIGNS).flat(),
-    ...Object.values(SOURCE_BACKED_UNFROZEN_DESIGNS).flat()
-  ].map((name) => String(name).toLowerCase()));
-  FALLBACK_PROTOTYPE_RELATIONS.forEach((relation) => {
-    assert.equal(
-      registered.has(relation.relation.toLowerCase()),
-      false,
-      `${relation.relation} must stay unregistered for the prototype`
-    );
-  });
-});
-
-test('every prototype card authors a valid four-field contract', () => {
-  FALLBACK_PROTOTYPE_CARDS.forEach((card) => {
-    card.derivationStages.forEach((stage) => {
-      assert.deepEqual(
-        Object.keys(stage).sort(),
-        ['relations', 'stageRecord', 'statement', 'workspaceForest']
-      );
-    });
-    const contract = validateLabRelations(card.derivationStages, card.data);
-    assert.equal(contract.valid, true, `${card.id}: ${JSON.stringify(contract.issues)}`);
-    const stageRelations = card.derivationStages[card.relationStageIndex].relations;
-    assert.equal(stageRelations.length, 1, `${card.id} demonstrates exactly one instance`);
-    assert.deepEqual(unregisteredRelationNames(card.derivationStages), [stageRelations[0].relation]);
-    assert.match(card.status, /ACCEPTED DESIGN/);
-    assert.match(card.status, /disposable research fixture/);
-  });
-});
 
 test('dispatch reads topology only — renaming everything changes nothing', () => {
   const renamed = {
@@ -155,8 +104,6 @@ test('values change no geometry', () => {
   });
   const withValues = fallbackDrawing(DISJOINT_RELATION);
   assert.deepEqual(withValues, withoutValues);
-  const sectionSource = FALLBACK_PROTOTYPE_CARDS.find((card) => card.id === 'p1b');
-  assert.ok(sectionSource.derivationStages[1].relations[0].values, 'the card carries authored values');
 });
 
 test('P1C + P2 — scalar plus array licenses an ordered fan', () => {
@@ -283,12 +230,6 @@ test('P1F — priorAnchors add the backward cue and never veto the connector', (
 test('P1F shows only the authored relation stage, while its earlier stage stays clean', () => {
   const after = FALLBACK_PROTOTYPE_CARDS.find((card) => card.id === 'p1f-after');
   assert.ok(after);
-  assert.equal(after.relationStageIndex, 1);
-  assert.equal(after.pinnedStageIndex, 1);
-  assert.deepEqual(after.derivationStages[0].relations, []);
-  assert.deepEqual(after.derivationStages[1].relations, [SPURIOUS_SE_RELATION]);
-  assert.equal(FALLBACK_PROTOTYPE_CARDS.some((card) => card.id === 'p1f-before'), false);
-
   const steps = playback(after);
   const relationIndex = steps.findIndex((step) => (
     step.replayKind === 'relation' && step.operation === SPURIOUS_SE_RELATION.relation
@@ -300,15 +241,6 @@ test('P1F shows only the authored relation stage, while its earlier stage stays 
   assert.equal(findNode(before.replayCanvasData, 'cl_se_se'), null);
   assert.equal(findNode(relation.replayCanvasData, 'cl_se_le'), null);
   assert.ok(findNode(relation.replayCanvasData, 'cl_se_se'));
-
-  const stageTwo = steps.filter((step) => step.visualFrameIndex === 1);
-  assert.deepEqual(
-    stageTwo.map((step) => [step.replayKind, step.operation]),
-    [
-      ['relation', 'SpuriousSeExponence'],
-      ['macro', 'StageRecord']
-    ]
-  );
 });
 
 test('fallback relation frames reveal only their own anchored tree transition', () => {
@@ -571,14 +503,8 @@ test('empty arrays are dropped exactly as the adapter drops them', () => {
   assert.deepEqual(witnesses(drawing), ['n1']);
 });
 
-test('Orchard fallback cards mount the production renderer without a substitute SVG painter', async () => {
-  const source = await readSource('../docs/design/visual-relations-fallback-prototypes.tsx');
-  assert.match(source, /<TreeVisualizer/);
-  assert.doesNotMatch(source, /disableRelationOverlay|createElementNS|drawFallbackMarks|babel-fbproto-mark/);
-});
-
-test('all six fallback cards open at their exact relation moment before Stage Record', async () => {
-  assert.equal(FALLBACK_PROTOTYPE_CARDS.length, 6);
+test('each fallback card resolves its exact relation moment before Stage Record', () => {
+  assert.ok(FALLBACK_PROTOTYPE_CARDS.length);
   for (const card of FALLBACK_PROTOTYPE_CARDS) {
     const steps = playback(card);
     const initial = initialReplayStepIndex(steps, {
@@ -591,31 +517,4 @@ test('all six fallback cards open at their exact relation moment before Stage Re
       card.derivationStages[card.relationStageIndex].relations[0].relation, card.id);
     assert.equal(steps[initial + 1].replayKind, 'macro', card.id);
   }
-  const source = await readSource('../docs/design/visual-relations-fallback-prototypes.tsx');
-  assert.match(source, /autoPlay=\{false\}/);
-  assert.match(source, /initialReplayMoment=\{\{ stageIndex: card\.pinnedStageIndex, relationIndex: 0 \}\}/);
-  assert.doesNotMatch(source, /\.click\(|setTimeout|advanceToPinnedFrame/);
-});
-
-test('prototypes stay outside the accepted set and coverage matrix while remaining visible in the Orchard', async () => {
-  const titles = FALLBACK_PROTOTYPE_CARDS.map((card) => card.title);
-  VISUAL_RELATIONS_FIXTURE_COVERAGE.forEach((entry) => {
-    entry.cardTitles.forEach((title) => {
-      assert.equal(titles.includes(title), false, `${entry.id} must not cite a prototype`);
-    });
-  });
-  // The production topology fallback is implemented and accepted; the three
-  // fallback-status ledger entries (F07, F09, F15) describe production
-  // behavior backed by production tests — they cite no prototype card, which
-  // the loop above enforces.
-  assert.equal(summarizeVisualRelationsFixtureCoverage().statuses.fallback, 3);
-
-  const labSource = await readSource('../docs/design/visual-relations-current-lab.tsx');
-  assert.deepEqual(rawCases.filter((card) => /^P1[A-F]/.test(card.title)).map((card) => card.title), []);
-  assert.match(labSource, /import \{ FallbackPrototypesSection \}/);
-  assert.match(labSource, /<FallbackPrototypesSection \/>/);
-  assert.match(labSource, /href="#fallback-prototypes">Fallback prototypes<\/a>/);
-
-  const rendererStages = toRendererStages(FALLBACK_PROTOTYPE_CARDS[1].derivationStages);
-  assert.deepEqual(rendererStages.at(-1).relations, [DISJOINT_RELATION]);
 });

@@ -3,9 +3,7 @@ import test from 'node:test';
 
 import {
   createItemAuditReceipt,
-  hashItemAuditData,
-  ITEM_AUDIT_DISPOSITIONS,
-  ITEM_AUDIT_TAXONOMY
+  hashItemAuditData
 } from '../../bench/itemAudit.js';
 
 const digest = (text) => hashItemAuditData({ text });
@@ -88,19 +86,17 @@ const createReceipt = (overrides = {}) => createItemAuditReceipt({
   ...overrides
 });
 
-test('the exact five-class taxonomy and three dispositions are stable', () => {
-  assert.deepEqual(ITEM_AUDIT_TAXONOMY, [
-    'key-error',
-    'underspecified-checklist',
-    'family-doc-gap',
-    'ambiguity-defect',
-    'contamination-evidence'
-  ]);
-  assert.deepEqual(ITEM_AUDIT_DISPOSITIONS, [
-    'verified',
-    'revised',
-    'documented-uncertain'
-  ]);
+test('the receipt keeps findings from each supported audit class', () => {
+  const changed = structuredClone(audits);
+  changed[2].findings = [
+    'key-error', 'underspecified-checklist', 'family-doc-gap',
+    'ambiguity-defect', 'contamination-evidence'
+  ].map(type => finding(type, type));
+  const receipt = createReceipt({
+    plan: plan({ auditSetSha256: hashItemAuditData(changed) }),
+    audits: changed
+  });
+  assert.deepEqual(receipt.itemAuditResults[2].findings, changed[2].findings);
 });
 
 test('externally authored dispositions remain separate and descriptive', () => {

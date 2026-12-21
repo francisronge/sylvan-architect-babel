@@ -22,7 +22,7 @@ test('native provider transport obeys Babel deadlines instead of unrelated heade
     t.after(() => { if (previous === undefined) delete process.env[key]; else process.env[key] = previous; });
   }
   const { parseFromBody } = await import('../server/parseApi.js');
-  const { GENERATION_MODEL_IDS } = await import('../server/babelParser/researchModelCatalog.js');
+  const { GENERATION_MODEL_IDS, getResearchModel } = await import('../server/babelParser/researchModelCatalog.js');
   const originalDispatcher = getGlobalDispatcher();
   const shortDispatcher = new Agent({ headersTimeout: 30, bodyTimeout: 30 });
   setGlobalDispatcher(shortDispatcher);
@@ -51,8 +51,12 @@ test('native provider transport obeys Babel deadlines instead of unrelated heade
     return nativeFetch(url, options);
   });
 
-  for (const modelId of GENERATION_MODEL_IDS) for (phase of ['headers', 'body']) {
-    for (stalls of [false, true]) {
+  // Exercise every model's response. Models sharing a provider use the same
+  // deadline and transport, so stall each provider once per phase.
+  const exercised = new Set();
+  for (const modelId of GENERATION_MODEL_IDS) {
+    const provider = getResearchModel(modelId).provider;
+    for (phase of ['headers', 'body']) for (stalls of exercised.has(provider) ? [false] : [false, true]) {
       const before = calls;
       const pending = parseFromBody({ sentence: fixture.sentence, framework: fixture.framework, modelId });
       if (stalls) {
@@ -67,5 +71,7 @@ test('native provider transport obeys Babel deadlines instead of unrelated heade
       }
       assert.equal(calls, before + 1, 'no replacement generation');
     }
+    exercised.add(provider);
   }
+  assert.ok(exercised.size > 0);
 });

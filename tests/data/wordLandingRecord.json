@@ -1,5 +1,5 @@
 {
- "description": "Saved Opus Quechua evidential analysis whose head-movement arrow from the lower t (tV) ends at the retained landing tI, a trace painted as the word t; the arrow ended at tI's bare node point above that word. Test input for tests/trajectoryWordLanding.test.mjs.",
+ "description": "Saved Opus Quechua evidential analysis whose head-movement arrow from the lower t (tV) ends at the retained landing tI, a trace painted as the word t; the arrow ended at tI's bare node point above that word. Test input for tests/trajectoryGeometry.test.mjs.",
  "provenance": {
   "model": "anthropic:claude-opus-5-5",
   "effort": "high",

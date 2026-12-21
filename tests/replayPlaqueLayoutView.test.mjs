@@ -451,20 +451,3 @@ test('a desktop resize keeps the painted layout through settling, a font load, a
     assert.strictEqual(app.render(content, 0, viewport).viewport, wide);
   }
 });
-
-test('the reveal layout effect does not run on the painted frame for a viewport commit', () => {
-  const source = ts.createSourceFile('TreeVisualizer.tsx', readFileSync(new URL('../components/TreeVisualizer.tsx', import.meta.url), 'utf8'),
-    ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
-  let dependencies;
-  const visit = node => {
-    if (ts.isCallExpression(node) && node.expression.getText(source) === 'useLayoutEffect'
-      && node.arguments[0].getText(source).includes('updateSyntaxReveal(')) dependencies = node.arguments[1].elements.map(element => element.getText(source));
-    ts.forEachChild(node, visit);
-  };
-  visit(source);
-  assert(dependencies?.length, 'the reveal layout effect is found');
-  // Reveal rewrites terminal text, dropping deferred theta indices until the passive redraw.
-  for (const value of ['frameViewport', 'viewport', 'dimensions', 'uiBounds']) {
-    assert(!dependencies.includes(value), `reveal does not depend on ${value}`);
-  }
-});

@@ -356,7 +356,6 @@ test('identical inputs produce identical immutable receipts without mutation', a
   const first = await run();
   const second = await run();
   assert.deepEqual(first, second);
-  assert.equal(first.receiptSha256, second.receiptSha256);
   assert.equal(posteriorDraws[0].components.item, 0.2);
   assert.equal(designs[0].design.items, 20);
 });

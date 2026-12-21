@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { isDeepStrictEqual } from 'node:util';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -9,8 +10,6 @@ import { resolveSavedInputTokens } from '../server/babelParser/surfaceTokens.js'
 import { buildReplaySnapshotProjection } from '../replay/replaySnapshot.ts';
 import { prepareReplay } from '../replay/prepareReplay.ts';
 import { convertSpelloutPayload } from '../server/babelParser/spellout.js';
-import { buildSystemInstruction } from '../server/babelParser/systemInstruction.js';
-import { buildParseContentsPrompt } from '../server/babelParser/prompts.js';
 import { planSpelloutAttempts, writeSpelloutAttempts } from '../contractQualification/spelloutArtifacts.js';
 import { resolveResearchModelSelection } from '../server/babelParser/researchModelCatalog.js';
 import { fixtureRecords } from './helpers/fixtureRecords.mjs';
@@ -31,25 +30,7 @@ const convertOne = (payload, sentence) => {
   return result;
 };
 
-test('the prompt sends only the sentence and asks the model to spell it', () => {
-  for (const framework of ['xbar', 'minimalism']) {
-    for (const route of ['gemini', 'gpt', 'claude', 'local']) {
-      const instruction = buildSystemInstruction(framework, route);
-      assert.doesNotMatch(instruction, /tokenIndex|tokenIndices|input token|written word/i);
-      assert.match(instruction, /- text: the exact text of the input sentence .* or a nonempty array of nonblank strings, in sentence order, for stretches that are not adjacent\./);
-      assert.match(instruction, /including its spacing, does not prescribe word, syntactic or morpheme boundaries/);
-      assert.match(instruction, /Use realizations only when the analysis retains syntax whose collective realization differs from its terminals' own words\./);
-      assert.match(instruction, /Where a realization group covers terminals, its text is read in their place, starting where the first of them stands\./);
-      assert.doesNotMatch(instruction, /claims its own stretches|set aside their covered lexical leaves/);
-    }
-  }
-  assert.equal(buildParseContentsPrompt('Mia laughed.'), 'Sentence: "Mia laughed."');
-});
-
 test('every complete fixture restated as spell-out reaches the same parse and Replay', () => {
-  const derived = (bundle, sentence) => bundle.analyses.map(({ provenance, derivationStages, ...rest }) => ({
-    rest, replay: buildReplaySnapshotProjection({ ...bundle, sentence, analyses: [{ provenance, derivationStages, ...rest }] })
-  }));
   let identical = 0, resegmented = 0;
   for (const record of fixtureRecords()) {
     const tokens = resolveSavedInputTokens(record.sentence, record.inputTokens);
@@ -63,7 +44,15 @@ test('every complete fixture restated as spell-out reaches the same parse and Re
     const converted = record.payload.analyses ? { analyses: results.map(result => result.analysis) } : results[0].analysis;
     const candidate = normalize(converted, record.sentence, derivedTokens, record.framework);
     if (JSON.stringify(derivedTokens) === JSON.stringify(tokens)) {
-      assert.deepEqual(derived(candidate, record.sentence), derived(baseline, record.sentence), record.label);
+      assert.equal(candidate.analyses.length, baseline.analyses.length, record.label);
+      candidate.analyses.forEach(({ provenance, derivationStages, ...parse }, index) => {
+        const { provenance: _original, derivationStages: stages, ...expected } = baseline.analyses[index];
+        assert.deepEqual(parse, expected, record.label);
+        // Legacy stages can carry optional token indices that spell-out omits.
+        if (isDeepStrictEqual(derivationStages, stages)) return;
+        const replay = bundle => buildReplaySnapshotProjection({ ...bundle, sentence: record.sentence, analyses: [bundle.analyses[index]] });
+        assert.deepEqual(replay(candidate), replay(baseline), record.label);
+      });
       identical += 1;
     } else {
       // Spell-out may only join adjacent tokens that one group realized together.

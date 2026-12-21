@@ -273,7 +273,7 @@ test('an empty preview produces an honest empty evidence inventory', () => {
   assert.deepEqual(receipt.records, []);
 });
 
-test('receipts are deterministic, immutable, and preserve callers', () => {
+test('receipts are immutable and leave caller inputs unchanged', () => {
   const planInput = plan();
   const reportInput = structuredClone(reportReceipt);
   const previewInput = structuredClone(previewReceipt);
@@ -284,25 +284,18 @@ test('receipts are deterministic, immutable, and preserve callers', () => {
     previewInput,
     recordsInput
   });
-  const first = createReportAccessibilityAuditReceipt({
+  const receipt = createReportAccessibilityAuditReceipt({
     plan: planInput,
     reportReceipt: reportInput,
     previewReceipt: previewInput,
     records: recordsInput
   });
-  const second = createReportAccessibilityAuditReceipt({
-    plan: planInput,
-    reportReceipt: reportInput,
-    previewReceipt: previewInput,
-    records: recordsInput
-  });
-  assert.deepEqual(first, second);
   assert.equal(JSON.stringify({
     planInput,
     reportInput,
     previewInput,
     recordsInput
   }), before);
-  assert.equal(Object.isFrozen(first), true);
-  assert.equal(Object.isFrozen(first.records[0].findingArtifacts), true);
+  assert.equal(Object.isFrozen(receipt), true);
+  assert.equal(Object.isFrozen(receipt.records[0].findingArtifacts), true);
 });

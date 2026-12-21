@@ -1,5 +1,5 @@
 /** Specimens for tests/browser/tier2ProductionRecipes.test.mjs, and the subset
- * the browser paints; tests/tier2ProductionSpecimens.test.mjs checks the subset
+ * the browser paints; tests/tier2Paint.test.mjs checks the subset
  * provider-free. */
 import assert from 'node:assert/strict';
 import { normalizeParseBundle } from '../../server/babelParser/parseNormalization.js';

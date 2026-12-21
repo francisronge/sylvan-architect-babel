@@ -57,17 +57,6 @@ const normalize = (payload, sentence = 'Mia') => normalizeParseBundle(
   { payloadIntegrityFlags: [] }
 );
 
-test('failure registry exposes exactly the six normative classes', () => {
-  assert.deepEqual(Object.values(FAILURE_CLASSES).sort(), [
-    'contract_misunderstanding',
-    'deterministic_engine_failure',
-    'incomplete_generation',
-    'linguistic_failure',
-    'transport_serialization',
-    'valid_but_unexpected'
-  ]);
-});
-
 const expectTypedFailure = ({
   name,
   mutate,

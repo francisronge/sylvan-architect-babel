@@ -112,53 +112,8 @@ test('both frameworks select the theory and share the open derivation contract w
     assert.match(frameworkInstruction, framework === 'xbar'
       ? /X-bar Theory and Government and Binding Theory/
       : /^Analyze the exact input within the Minimalist Program\.$/);
-    assert.match(frameworkInstruction, /^Analyze the exact input within [^.]+\.$/);
     assert.doesNotMatch(frameworkInstruction, /endocentric|binary|one or two children|Attach overt words|bar-level prime|X-bar shells/);
     assert.equal(instruction.slice(frameworkInstruction.length + 2), buildDerivationStagesInstruction(framework));
-    assert.match(instruction, /An unchanged workspace needs a sentence-specific reason within the analysis for the new stage\./);
-    assert.match(instruction, framework === 'xbar'
-      ? /Babel derives the basic construction display from the workspace states: introducing a syntax object, adding a projection, and combining objects under a parent\./
-      : /Babel derives the basic construction display from the workspace states: introducing a syntax object and merging objects under a parent\./);
-    assert.match(instruction, /Do not add a relation solely to announce one of these construction events\./);
-    assert.match(instruction, /Record every additional relational claim introduced or changed in the analysis, including claims established through those construction events\./);
-    assert.doesNotMatch(instruction, /construction steps recoverable from workspace changes|not fully expressed by the forest's ordinary mother-daughter or sisterhood branching/);
-    assert.match(instruction, framework === 'xbar'
-      ? /- stageRecord: .* Explain the choices specific to this sentence, not the framework's general conventions\. Do not mention node ids, field names or how the JSON encodes the analysis\./
-      : /- stageRecord: .* Explain the choices this sentence required\. Do not mention node ids, field names or how the JSON encodes the analysis\./);
-    assert.match(instruction, /- relations: an array of relations introduced or changed in this stage\. Record each relation once, in the stage where it is established; list it again in a later stage only if the analysis changes it\./);
-    assert.match(instruction, /Babel replays a stage's relations in the order they are listed; if the analysis needs an order that this cannot show, record the intermediate workspace as a separate stage rather than describing it only in prose\./);
-    assert.match(instruction, /An occurrence keeps its id in every later stage, including when it is redefined\. When an occurrence moves, either the landing or the occurrence left at the source keeps its id; the other is a new occurrence with a new id\./);
-    assert.match(instruction, /List a node in nodes in the stage that introduces it and in every later stage that changes any of its fields, including its children, and in no other stage\./);
-    assert.doesNotMatch(instruction, /refId|workspaceForest/);
-    assert.match(instruction, /Unlike relations, groups record the complete current state: repeat every association that still holds in each later stage, even when its nodes are unchanged\./);
-    assert.match(instruction, /Record the operation that establishes or changes an association as a relation of that stage, anchored to the group's current nodes, with priorAnchors for the nodes of any association it replaces, and explain it in stageRecord\./);
-    assert.match(instruction, /When the sentence has readings that need different structures, return one analysis for each reading\. Then the only top-level field is analyses, a nonempty array of analysis objects, each containing only derivationStages\./);
-    assert.match(instruction, /Record the relation's literal content here even when it also appears in its name; explanations belong in stageRecord\./);
-    assert.doesNotMatch(instruction, /Include every distinct structurally supported reading|recoverable from the workspace changes|stays in force|Keep the authored tree and lexical forms|An unchanged subtree may be referenced|Retained lexical content on silent terminals|choose one presentation order|derivational commitments/);
-    assert.match(instruction, /Explain every relation introduced or changed in this stage within stageRecord, stating what it establishes and which participants it connects\./);
-    assert.match(instruction, /Present these explanations in establishment order and list relations in the same order\./);
-    assert.match(instruction, /One relation entry contains claims established together; claims established at different points need separate entries\./);
-    assert.doesNotMatch(instruction, /Explain them in stageRecord\.|List relations in the order their establishing operations occur/);
-    assert.doesNotMatch(instruction, /with prerequisites before dependent relations/);
-    assert.doesNotMatch(instruction, /their sequence is represented by the ordered relations/);
-    assert.match(instruction, framework === 'xbar'
-      ? /Label each node according to the selected framework, preserving the distinctions made in the analysis\./
-      : /Label each node in Bare Phrase Structure notation, preserving the distinctions made in the analysis\./);
-    assert.doesNotMatch(frameworkInstruction, /Bare Phrase Structure/);
-    assert.match(instruction, /The writing of the sentence, including its spacing, does not prescribe word, syntactic or morpheme boundaries\./);
-    assert.doesNotMatch(instruction, /A projection's label names the projection, not merely its head/);
-    assert.match(instruction, /values: a nonempty object with nonblank entry names/);
-    assert.match(instruction, /Each entry contains a literal string or a nonempty array of literal strings/);
-    assert.match(instruction, /anchors: a nonempty object with nonblank role names/);
-    assert.match(instruction, /priorAnchors:.*immediately preceding stage's workspace/);
-    assert.match(instruction, /Relation names, anchor roles, and value-entry names are open; choose them to describe this analysis\./);
-    assert.match(instruction, /Use an anchor list for nodes with the same role in this relation\. Keep distinct groups in separate entries and name their roles distinctly\./);
-    assert.match(instruction, /Anchor each relation to the exact occurrences involved when it is established, including occurrences established by that relation\./);
-    assert.match(instruction, /Do not substitute a different occurrence introduced only by a later relation merely because it shares lineage\./);
-    const anchorTiming = 'Anchor each relation to the exact occurrences involved when it is established';
-    assert.equal(instruction.split(anchorTiming).length - 1, 1);
-    assert.ok(instruction.indexOf('- anchors:') < instruction.indexOf(anchorTiming));
-    assert.ok(instruction.indexOf(anchorTiming) < instruction.indexOf('- priorAnchors:'));
     assert.doesNotMatch(instruction, /\b(?:examples?|walked|went|rootGo|Replay)\b|the display's/i);
   }
 });

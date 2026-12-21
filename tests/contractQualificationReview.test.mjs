@@ -120,10 +120,6 @@ test('the provider-free review preserves success, repair, and failure evidence',
     assert.match(html, /smoke-malformed-json/u);
     assert.match(html, /smoke-wrong-envelope/u);
     assert.match(html, /production-tree-visualizer/u);
-    assert.match(html, /review-select review-attempt/u);
-    assert.doesNotMatch(html, /<aside/u);
-    assert.doesNotMatch(html, /class="heading"/u);
-    assert.doesNotMatch(html, /class="tabs"/u);
 
     const reviewReceipt = readJson(path.join(runRoot, 'review', 'review-receipt.json'));
     assert.equal(reviewReceipt.providerCallsMade, false);

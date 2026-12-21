@@ -11,7 +11,7 @@ import { motionFrame } from '../scripts/replayMotionContinuity.mjs';
 import { getNodeId } from '../replay/displayIdentity.ts';
 import { prepareReplay } from '../replay/prepareReplay.ts';
 import { layoutMeasuredScenes, prepareVisualRecord } from './helpers/visualFrames.mjs';
-import { loadFixtureAnalyses } from './helpers/replayInvariantCorpus.mjs';
+import { fixtureRecord } from './helpers/replayInvariantCorpus.mjs';
 import { movementPresentations } from './helpers/replayInvariants.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
@@ -270,7 +270,7 @@ test('a movement the baseline shows fails when the candidate drops its moment, b
 
 test('a first-stage chain whose landing construction builds is a lost movement, though the baseline draws no trajectory for it', () => {
   // The rejected candidate built booksDP bottom-up before the chain's moment (frame 17).
-  const record = loadFixtureAnalyses().records.find(entry => entry.id === 'replay-regressions/receiving-head-material.json#').record;
+  const record = fixtureRecord('replay-regressions/receiving-head-material.json#');
   const baseline = prepareReplay({ ...structuredClone(record), includePlayback: true });
   const built = { ...baseline, playbackSteps: structuredClone(baseline.playbackSteps) };
   Object.assign(built.playbackSteps[16], { replayKind: 'micro', operation: 'Project', replayRelationIdentity: undefined });

@@ -1,5 +1,5 @@
 {
- "description": "Saved Sol analysis whose Case plaque loses a features row when finite-agreement-checking supersedes it (stage 2, step 39 of 49). Test input for tests/caseShellRowsLeave.test.mjs, kept out of fixtures/: its theta grid stands 1.13 of its reach at frames 33-37 on main, an unlisted fault.",
+ "description": "Saved Sol analysis whose Case plaque loses a features row when finite-agreement-checking supersedes it (stage 2, step 39 of 49). Test input for tests/casePlaques.test.mjs, kept out of fixtures/: its theta grid stands 1.13 of its reach at frames 33-37 on main, an unlisted fault.",
  "provenance": {
   "model": "openai:gpt-6.1-sol",
   "effort": "high",

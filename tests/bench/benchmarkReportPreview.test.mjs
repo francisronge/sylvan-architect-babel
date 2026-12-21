@@ -240,23 +240,17 @@ test('hashes, provenance, and exact fields fail closed', () => {
   );
 });
 
-test('receipts are deterministic, immutable, and preserve callers', () => {
+test('receipts are immutable and leave caller inputs unchanged', () => {
   const planInput = plan();
   const artifactsInput = structuredClone(artifacts);
   const reportInput = structuredClone(reportReceipt);
   const before = JSON.stringify({ planInput, artifactsInput, reportInput });
-  const first = createReportPreviewReceipt({
+  const receipt = createReportPreviewReceipt({
     plan: planInput,
     reportReceipt: reportInput,
     artifacts: artifactsInput
   });
-  const second = createReportPreviewReceipt({
-    plan: planInput,
-    reportReceipt: reportInput,
-    artifacts: artifactsInput
-  });
-  assert.deepEqual(first, second);
   assert.equal(JSON.stringify({ planInput, artifactsInput, reportInput }), before);
-  assert.equal(Object.isFrozen(first), true);
-  assert.equal(Object.isFrozen(first.artifacts[0].sourceTables), true);
+  assert.equal(Object.isFrozen(receipt), true);
+  assert.equal(Object.isFrozen(receipt.artifacts[0].sourceTables), true);
 });

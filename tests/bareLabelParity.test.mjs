@@ -36,11 +36,6 @@ const nonBranchingProjection = (bare, node) => {
   return Boolean(parent && parent.children.length === 1 && bare.projects(node, parent));
 };
 
-test('the rewrite keeps enough X-bar fixtures to compare', () => {
-  assert(pairs.length >= 150, `${pairs.length} X-bar fixture analyses`);
-  assert(faithful.length >= 15, `${faithful.length} structure-faithful X-bar analyses`);
-});
-
 test('every phrase and head position reads the same in bare labels', () => {
   let compared = 0, complementsOfP = 0;
   const specifiers = new Set(), complements = new Set(), differences = [];

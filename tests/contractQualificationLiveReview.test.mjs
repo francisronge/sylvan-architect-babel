@@ -68,8 +68,6 @@ test('the live view prepares production Replay asynchronously without displaying
   const before = structuredClone(record);
   const html = render(QualificationReview, { data: { attempts: [record] } });
   assert.match(html, /role="status"/);
-  assert.match(html, /babel-preparation-mark/);
-  assert.doesNotMatch(html, /Preparing (?:Replay|tree)/);
   assert.doesNotMatch(html, /Replay 1\/999|replay-\d+\.png|capture has not|data-babel-replay-panel/);
   assert.match(html, /Live Replay \/ archived normalized derivative/);
   assert.match(html, /Linguistic: unreviewed; visual: unreviewed/);

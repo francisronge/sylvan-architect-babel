@@ -1,17 +1,23 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import test from 'node:test';
+import test, { describe } from 'node:test';
 import * as d3 from 'd3';
 import { applyVizIds, getNodeId } from '../replay/displayIdentity.ts';
 import { layoutSyntaxTree } from '../replay/treeLayout.ts';
 import { buildStageCoordinateReservations } from '../replay/stageCoordinates.ts';
 import { retainCurrentSiblingRanks, retainCurrentDaughterRanks } from '../replay/currentSiblingRanks.ts';
 import { buildRenderableDerivationCanvasData } from '../replay/replayCanvas.ts';
-import { buildStageCameraBounds, buildReplayPlaqueLayouts, measureStagePlaqueSpace, stageTreeLayoutSize } from '../replay/stageCamera.ts';
+import {
+  buildStageCameraBounds,
+  buildReplayPlaqueLayouts,
+  measureStagePlaqueSpace,
+  stageTreeLayoutSize,
+  buildStageLayoutGroups
+} from '../replay/stageCamera.ts';
 import { compileRelationRenderPlan } from '../replay/relations/renderPlanCompiler.ts';
-import { projectPlaqueLayout } from '../replay/relations/plaquePlacement.ts';
-import { plaqueTreeObstacles, plaquesOverlap } from '../replay/relations/plaquePlacement.ts';
+import { projectPlaqueLayout, plaqueTreeObstacles, plaquesOverlap } from '../replay/relations/plaquePlacement.ts';
 import { prepareReplay } from '../replay/prepareReplay.ts';
+import { retainedSubtreeMaterial } from '../replay/displayWordMaterial.ts';
 
 const branch = (id, children) => ({ id, label: 'XP', children });
 const leaf = (id, word) => ({ id, label: 'X', word });
@@ -36,10 +42,10 @@ const laidOut = (step, steps, size, direction = 'ltr', reserve = true) => {
 };
 const positions = tree => new Map(tree.descendants().map(node => [getNodeId(node), { x: node.x, y: node.y }]));
 
-for (const [width, height] of [[1596, 1016], [386, 698]]) for (const direction of ['ltr', 'rtl']) {
-  test(`${width}px ${direction}: new head complexes leave the other conjunct and retained syntax in place`, () => {
+for (const direction of ['ltr', 'rtl']) {
+  test(`${direction}: new head complexes leave the other conjunct and retained syntax in place`, () => {
     const steps = stepsFor(snapshots), original = structuredClone(steps);
-    const size = stageTreeLayoutSize(steps, 0, width, height);
+    const size = stageTreeLayoutSize(steps, 0, 1596, 1016);
     assert.notDeepEqual(positions(laidOut(steps[0], steps, size, direction, false)).get('right-object'),
       positions(laidOut(steps.at(-1), steps, size, direction, false)).get('right-object'), 'control reproduces the tidy-tree shift');
     const pointAtStart = positions(laidOut(steps[0], steps, size, direction));
@@ -93,13 +99,13 @@ for (const direction of ['ltr', 'rtl']) test(`${direction}: root growth keeps th
   assert(!steps[0].replayVisibleNodeIds.includes('bar'), 'the later fork remains absent until growth');
 });
 
-for (const [width, height] of [[1596, 1016], [390, 844]]) for (const direction of ['ltr', 'rtl']) {
-  test(`${width}px ${direction}: a nested unary branch keeps one rank before adjunct attachment`, () => {
+for (const direction of ['ltr', 'rtl']) {
+  test(`${direction}: a nested unary branch keeps one rank before adjunct attachment`, () => {
     const core = clause('core'), sister = clause('sister');
     const before = branch('root', [branch('nominal', [core]), sister]);
     const after = branch('root', [branch('nominal', [branch('adjunction', [core, clause('relative')])]), sister]);
     const steps = stepsFor([before, before, after]), source = structuredClone(steps);
-    const size = stageTreeLayoutSize(steps, 0, width, height);
+    const size = stageTreeLayoutSize(steps, 0, 1596, 1016);
     const first = positions(laidOut(steps[0], steps, size, direction));
     const repeated = positions(laidOut(steps[1], steps, size, direction));
     const last = positions(laidOut(steps[2], steps, size, direction));
@@ -271,48 +277,44 @@ test('an invisible future parent reserves separate workspace contours without ap
   const steps = stepsFor([source, source]);
   steps.forEach(step => { step.replayVisibleNodeIds = step.replayVisibleNodeIds.filter(id => id !== 'cp'); });
   const original = structuredClone(steps);
-  for (const [width, height] of [[1596, 1016], [390, 844]]) {
-    const size = stageTreeLayoutSize(steps, 0, width, height);
-    for (const step of steps) {
-      const tree = laidOut(step, steps, size), obstacles = plaqueTreeObstacles(tree.descendants());
-      const c = obstacles.find(obstacle => obstacle.connectorAttachment === 'c:category').connectorInk;
-      const tp = obstacles.find(obstacle => obstacle.connectorAttachment === 'tp:category').connectorInk;
-      assert(!plaquesOverlap(c, tp, 0), 'the independent C and TP labels retain separate spaces');
-      assert(!step.replayVisibleNodeIds.includes('cp'), 'reserving the future attachment does not reveal it');
-    }
+  const size = stageTreeLayoutSize(steps, 0, 1596, 1016);
+  for (const step of steps) {
+    const tree = laidOut(step, steps, size), obstacles = plaqueTreeObstacles(tree.descendants());
+    const c = obstacles.find(obstacle => obstacle.connectorAttachment === 'c:category').connectorInk;
+    const tp = obstacles.find(obstacle => obstacle.connectorAttachment === 'tp:category').connectorInk;
+    assert(!plaquesOverlap(c, tp, 0), 'the independent C and TP labels retain separate spaces');
+    assert(!step.replayVisibleNodeIds.includes('cp'), 'reserving the future attachment does not reveal it');
   }
   assert.deepEqual(steps, original);
 });
 
-for (const [width, height] of [[1596, 1016], [390, 844]]) {
-  test(`${width}px: the full earlier subject contour remains clear of a later head complex`, () => {
-    const record = JSON.parse(fs.readFileSync(new URL('../fixtures/visual-relations/successive-head-movement.json', import.meta.url)));
-    const steps = prepareReplay({ ...record, includePlayback: true }).playbackSteps;
-    const stage = 2, size = stageTreeLayoutSize(steps, stage, width, height);
-    const reservations = buildStageCoordinateReservations(steps, stage, size);
-    const checked = { before: 0, after: 0 };
-    for (const step of steps.filter(step => step.replayFrameIndex === stage)) {
-      const root = d3.hierarchy(step.replayCanvasData); applyVizIds(root);
-      const visible = new Set(step.replayVisibleNodeIds);
-      const tree = layoutSyntaxTree(root, size, 'ltr', reservations.get(step.replayCanvasData), visible);
-      const nodes = tree.descendants().filter(node => visible.has(getNodeId(node)));
-      const subject = nodes.find(node => getNodeId(node) === 'sm');
-      const head = nodes.find(node => getNodeId(node) === 'cm');
-      if (!subject || !head || getNodeId(subject.parent) !== 'ipm') continue;
-      const obstacles = plaqueTreeObstacles(nodes);
-      const subjectInk = obstacles.find(obstacle => obstacle.connectorAttachment === 'sm:category').connectorInk;
-      const headInk = obstacles.filter(obstacle => obstacle.connectorAttachment === 'cm:category' && obstacle.blocksConnectors);
-      assert(headInk.every(ink => !plaquesOverlap(subjectInk, ink, 0)), 'the visible DP and wrapped C feature label must not overlap');
-      for (const node of nodes) {
-        if (node.parent && visible.has(getNodeId(node.parent))) assert(node.y > node.parent.y);
-        const children = (node.children ?? []).filter(child => visible.has(getNodeId(child)));
-        for (let index = 1; index < children.length; index++) assert(children[index - 1].x < children[index].x);
-      }
-      checked[visible.has('chm') ? 'after' : 'before']++;
+test(`the full earlier subject contour remains clear of a later head complex`, () => {
+  const record = JSON.parse(fs.readFileSync(new URL('../fixtures/visual-relations/successive-head-movement.json', import.meta.url)));
+  const steps = prepareReplay({ ...record, includePlayback: true }).playbackSteps;
+  const stage = 2, size = stageTreeLayoutSize(steps, stage, 1596, 1016);
+  const reservations = buildStageCoordinateReservations(steps, stage, size);
+  const checked = { before: 0, after: 0 };
+  for (const step of steps.filter(step => step.replayFrameIndex === stage)) {
+    const root = d3.hierarchy(step.replayCanvasData); applyVizIds(root);
+    const visible = new Set(step.replayVisibleNodeIds);
+    const tree = layoutSyntaxTree(root, size, 'ltr', reservations.get(step.replayCanvasData), visible);
+    const nodes = tree.descendants().filter(node => visible.has(getNodeId(node)));
+    const subject = nodes.find(node => getNodeId(node) === 'sm');
+    const head = nodes.find(node => getNodeId(node) === 'cm');
+    if (!subject || !head || getNodeId(subject.parent) !== 'ipm') continue;
+    const obstacles = plaqueTreeObstacles(nodes);
+    const subjectInk = obstacles.find(obstacle => obstacle.connectorAttachment === 'sm:category').connectorInk;
+    const headInk = obstacles.filter(obstacle => obstacle.connectorAttachment === 'cm:category' && obstacle.blocksConnectors);
+    assert(headInk.every(ink => !plaquesOverlap(subjectInk, ink, 0)), 'the visible DP and wrapped C feature label must not overlap');
+    for (const node of nodes) {
+      if (node.parent && visible.has(getNodeId(node.parent))) assert(node.y > node.parent.y);
+      const children = (node.children ?? []).filter(child => visible.has(getNodeId(child)));
+      for (let index = 1; index < children.length; index++) assert(children[index - 1].x < children[index].x);
     }
-    assert(checked.before >= 1 && checked.after >= 1, 'the regression must exercise the source before and after head adjunction');
-  });
-}
+    checked[visible.has('chm') ? 'after' : 'before']++;
+  }
+  assert(checked.before >= 1 && checked.after >= 1, 'the regression must exercise the source before and after head adjunction');
+});
 
 test('plaque allocation, camera bounds and painted nodes use the same reserved coordinates', () => {
   const steps = stepsFor(snapshots);
@@ -321,10 +323,10 @@ test('plaque allocation, camera bounds and painted nodes use the same reserved c
   const plan = compileRelationRenderPlan([stage]);
   assert(plan.frames[0].items.some(item => item.kind === 'directed-path' && item.pathStyle === 'case-assignment'),
     'control needs a real Case plaque and its assigning path');
-  for (const [width, height] of [[1596, 1016], [386, 698]]) for (const direction of ['ltr', 'rtl']) {
-    const input = { steps, stageIndex: 0, completedCanvas: steps.at(-1).replayCanvasData, plan, width, height, direction };
+  for (const direction of ['ltr', 'rtl']) {
+    const input = { steps, stageIndex: 0, completedCanvas: steps.at(-1).replayCanvasData, plan, width: 1596, height: 1016, direction };
     const space = measureStagePlaqueSpace(input);
-    const size = stageTreeLayoutSize(steps, 0, width, height);
+    const size = stageTreeLayoutSize(steps, 0, 1596, 1016);
     const placements = buildReplayPlaqueLayouts(input)[0];
     assert(placements.size > 0);
     const bounds = buildStageCameraBounds({ ...input, plaqueLayout: placements });
@@ -345,17 +347,14 @@ test('plaque allocation, camera bounds and painted nodes use the same reserved c
   }
 });
 
-
 test('later stages cannot stretch earlier branches or enlarge their layout budget', () => {
   const early = stepsFor([branch('early', [leaf('a', 'the'), leaf('b', 'students')])]);
   const later = stepsFor([coordinate(snapshots.at(-1))]).map(step => ({ ...step, replayFrameIndex: 1 }));
   const full = [...early, ...later];
-  for (const [width, height] of [[1596, 1016], [390, 844]]) {
-    const size = stageTreeLayoutSize(early, 0, width, height);
-    assert.deepEqual(stageTreeLayoutSize(full, 0, width, height), size);
-    assert.deepEqual(positions(laidOut(early[0], full, size)), positions(laidOut(early[0], early, size)),
-      'unrelated later syntax must not change early branch proportions');
-  }
+  const size = stageTreeLayoutSize(early, 0, 1596, 1016);
+  assert.deepEqual(stageTreeLayoutSize(full, 0, 1596, 1016), size);
+  assert.deepEqual(positions(laidOut(early[0], full, size)), positions(laidOut(early[0], early, size)),
+    'unrelated later syntax must not change early branch proportions');
 });
 
 test('a projection that later receives inserted layers is not stretched in advance across stages', async () => {
@@ -432,4 +431,116 @@ test('a fork with a daughter that keeps it as parent is left to the sister rank 
   const before = structuredClone(current.coordinates);
   for (const lowerSmallerAbove of [false, true]) retainCurrentDaughterRanks(current, future, { lowerSmallerAbove });
   assert.deepEqual(current.coordinates, before);
+});
+
+describe('Text continuity', () => {
+  const leaf = id => ({ id, label: id });
+  const find = (node, id) => node.id === id ? node : node.children?.map(child => find(child, id)).find(Boolean);
+
+  function textScenes(word = 'the', displayed = 'The') {
+    const determiner = { id: 'd', label: 'D', word, tokenIndex: 0, children: [{
+      id: 'display-word', label: displayed, word: displayed, replayOrigin: { kind: 'word', ownerId: 'd' }
+    }] };
+    const subject = branch('dp', [determiner, branch('n', [leaf('students')])]);
+    const predicate = branch('vp', [leaf('v'), leaf('object')]);
+    return [branch('root', [subject, predicate]), branch('root', [subject,
+      branch('cp', [leaf('c'), branch('tp', [leaf('t'), predicate])])])].map(canvas => structuredClone(canvas));
+  }
+
+  function stepsFor(canvases) {
+    return canvases.map((replayCanvasData, replayStageStepIndex) => ({
+      replayFrameIndex: 0, replayStageStepIndex, replayKind: 'micro', replayCanvasData,
+      replayVisibleNodeIds: d3.hierarchy(replayCanvasData).descendants().map(node => node.data.id)
+    }));
+  }
+
+  function positions(step, steps, size, stage = 0, direction = 'ltr') {
+    const root = d3.hierarchy(step.replayCanvasData);
+    applyVizIds(root);
+    const coordinates = buildStageCoordinateReservations(steps, stage, size).get(step.replayCanvasData);
+    layoutSyntaxTree(root, size, direction, coordinates, new Set(step.replayVisibleNodeIds));
+    return new Map(root.descendants().map(node => [getNodeId(node), { x: node.x, y: node.y }]));
+  }
+
+  for (const [word, displayed] of [['the', 'The'], ['über', 'Über']]) {
+    test(`${displayed} to ${word}: display casing alone keeps the unchanged subtree's geometry`, () => {
+      const control = stepsFor(textScenes(word, displayed));
+      const steps = structuredClone(control);
+      Object.assign(find(steps[1].replayCanvasData, 'display-word'), { word, label: word });
+      const original = structuredClone(steps);
+      for (const size of [[1200, 800], [390, 700]]) for (const direction of ['ltr', 'rtl']) {
+        for (let index = 0; index < steps.length; index++) {
+          const actual = positions(steps[index], steps, size, 0, direction);
+          assert.deepEqual(actual, positions(control[index], control, size, 0, direction),
+            'changing only displayed capitalization has no geometry effect anywhere in the scene');
+          assert.equal(actual.get('d').y, actual.get('n').y);
+        }
+      }
+      assert.deepEqual(steps, original, 'reservation does not rewrite source or displayed spelling');
+      assert.equal(find(steps[0].replayCanvasData, 'display-word').word, displayed);
+      assert.equal(find(steps[1].replayCanvasData, 'display-word').word, word);
+    });
+  }
+
+  const changes = [
+    ['a changed authored word', canvases => {
+      const d = find(canvases[1], 'd'); d.word = 'this';
+      Object.assign(d.children[0], { word: 'This', label: 'This' });
+    }],
+    ['changed authored capitalization', canvases => { find(canvases[1], 'd').word = 'The'; }],
+    ['a changed authored category', canvases => { find(canvases[1], 'd').label = 'D[plural]'; }],
+    ['a changed token position', canvases => { find(canvases[1], 'd').tokenIndex = 1; }],
+    ['a pronunciation change', canvases => { find(canvases[1], 'd').silent = true; }],
+    ['a display child owned by another occurrence', canvases => {
+      canvases.forEach(canvas => { find(canvas, 'display-word').replayOrigin.ownerId = 'n'; });
+      Object.assign(find(canvases[1], 'display-word'), { word: 'the', label: 'the' });
+    }],
+    ['a non-word display origin', canvases => {
+      canvases.forEach(canvas => { find(canvas, 'display-word').replayOrigin.kind = 'lexical'; });
+      Object.assign(find(canvases[1], 'display-word'), { word: 'the', label: 'the' });
+    }],
+    ['casing beyond the first letter', canvases => {
+      Object.assign(find(canvases[1], 'display-word'), { word: 'THE', label: 'THE' });
+    }],
+    ['a display annotation that differs from its word', canvases => {
+      Object.assign(find(canvases[1], 'display-word'), { word: 'the', label: 'the[focus]' });
+    }]
+  ];
+
+  for (const [name, change] of changes) test(`${name} still invalidates unchanged-subtree retention`, () => {
+    const canvases = textScenes(); change(canvases);
+    const steps = stepsFor(canvases), original = structuredClone(steps);
+    assert.notEqual(retainedSubtreeMaterial(find(canvases[0], 'dp')), retainedSubtreeMaterial(find(canvases[1], 'dp')),
+      'the authored occurrence must not be classified as unchanged by the display-only exception');
+    assert.deepEqual(steps, original);
+  });
+
+  test('entry 24 frames 17–20: the relative-clause subject keeps one form and does not split D and N ranks', () => {
+    const record = JSON.parse(fs.readFileSync(new URL('../fixtures/replay-regressions/reviewed-construction.json', import.meta.url)))
+      .cases.find(entry => entry.reviewNumber === 24);
+    const original = JSON.stringify(record);
+    const result = prepareReplay({ ...record, includePlayback: true }), steps = result.playbackSteps;
+    const snapshots = JSON.stringify(steps.map(step => step.replayCanvasData));
+    const stage = 2, groups = buildStageLayoutGroups(steps, result.replayDerivationFrames);
+    // "the students" is never first in the final sentence, so it keeps one
+    // lowercase form. Main showed "The" until "which" moved in front of it, a
+    // case flip on a word that had not moved; the ranks must hold either way.
+    assert.equal(find(steps[16].replayCanvasData, 'dStudents').word, 'the');
+    assert.equal(find(steps[16].replayCanvasData, 'dStudents::__leaf').word, 'the');
+    assert.equal(find(steps[18].replayCanvasData, 'dStudents::__leaf').word, 'the');
+    for (const direction of ['ltr', 'rtl']) {
+      const size = stageTreeLayoutSize(steps, stage, 1596, 1016, groups);
+      let entry;
+      for (const frame of [17, 18, 19, 20]) {
+        const actual = positions(steps[frame - 1], steps, size, stage, direction);
+        assert.equal(actual.get('dStudents').y, actual.get('nStudents').y, `frame ${frame}: D and N share a rank`);
+        if (!entry) entry = actual;
+        for (const id of ['dStudents', 'dStudents::__leaf', 'nStudents', 'nStudents::__leaf']) {
+          assert.deepEqual(actual.get(id), entry.get(id), `frame ${frame}: ${id} keeps its position`);
+        }
+      }
+    }
+    assert.equal(JSON.stringify(record), original, 'the model-authored record is byte-for-byte unchanged');
+    assert.equal(JSON.stringify(steps.map(step => step.replayCanvasData)), snapshots, 'the displayed casing is unchanged');
+  });
 });

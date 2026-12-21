@@ -365,7 +365,7 @@ scalar-index relaxation alone is insufficient for the required cardinalities.
 
 Existing executable evidence includes
 [pronunciation tests](../../tests/nodePronunciation.test.mjs),
-[tree-order tests](../../tests/pronouncedTerminals.test.mjs),
+[tree-order tests](../../tests/nodePronunciation.test.mjs),
 [input generality](../../tests/inputGenerality.test.mjs),
 [diagnostics](../../tests/derivationDiagnostics.test.mjs),
 [PF sequencing](../../tests/replayMovementSequencing.test.mjs) and

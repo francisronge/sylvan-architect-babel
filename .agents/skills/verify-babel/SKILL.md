@@ -11,7 +11,7 @@ or roadmap.
 
 ## Launch and Doctor
 
-Run `npm run verify:doctor` to check Node 24, installed lock versions, required
+When diagnosing environment problems, `npm run verify:doctor` checks Node 24, installed lock versions, required
 browser ownership, corpus inputs and Chromium/WebKit availability. Doctor starts
 no server and proves prerequisites only. Repair its concrete failures before
 running the affected gate. Use the project's existing locked dependencies.
@@ -24,25 +24,15 @@ separate task; these verification commands do not require fresh parses.
 
 ## Drive the affected workflow
 
-Use the AGENTS.md verification command map, selecting by the changed mechanism:
+Follow the local stopping rules in `AGENTS.md`. Select the check by the
+mechanism changed in this task. For local UI work, inspect the affected
+view and run only the relevant named case. For save or recovery work,
+exercise the specific user path. A fixture setter alone cannot prove it.
 
-- Shared Replay or layout: the maintained corpus comparator against an explicit
-  baseline, including both movement and ordinary construction controls. Add a
-  private archive manifest when broader saved-record comparison is relevant.
-- Relation painting: the focused native renderer gate and the complete browser
-  gate, which covers persistence, zoom/Fit, recipes and application integration.
-- Application state, errors or storage: the complete browser gate. A fixture
-  setter does not prove the real save/reopen or failure-recovery user path.
-- Review pages, image presentation or engine compatibility: the bounded
-  Chromium/WebKit gate. Inspect the first usable viewport in the in-app browser
-  for relevant UI changes; decoded assets alone do not prove visible content.
-- Renderer preparation or runtime-building changes: the paired performance
-  command with installed baseline dependencies. Keep the existing opening budget;
-  complete-preparation measurements are separately reported.
-
-Use `npm run verify:all` as the broad completion gate. Do not silently omit a
-required browser file or accept skipped coverage. Subagents follow the repository's
-server/browser restrictions; the primary agent performs the integrated visual pass.
+Reserve complete suites and heavy gates for the conditions in `AGENTS.md`.
+A focused run proves only the named cases. Confirm they ran, and never
+report a filtered result as full coverage. Subagents follow the repository's
+server and browser restrictions.
 
 ## Evidence
 

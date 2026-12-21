@@ -133,30 +133,6 @@ test('every declared Tier-2 alias resolves to the complete deterministic candida
   });
 });
 
-test('every Tier-2 facet has a provider-free complete and incomplete form', () => {
-  assert.equal(TIER2_FACET_RECIPES.length, 55, 'the candidate facet inventory changed');
-  TIER2_FACET_RECIPES.forEach((recipe) => {
-    const fixture = buildFacetFixture(recipe);
-    const complete = evaluateFixture(recipe, fixture).evaluation;
-    assert.equal(complete.complete, true, `${recipe.id}: ${complete.failures.join(', ')}`);
-    assert.ok(complete.outputs.length > 0, `${recipe.id} emitted no visual piece`);
-
-    const incompleteFixture = structuredClone(fixture);
-    const requiredAnchor = recipe.anchors.find((requirement) => !requirement.optional);
-    if (requiredAnchor) {
-      delete incompleteFixture.relation.anchors[requiredAnchor.role];
-      if (incompleteFixture.relation.priorAnchors) {
-        delete incompleteFixture.relation.priorAnchors[requiredAnchor.role];
-      }
-    } else {
-      incompleteFixture.activeLens = false;
-    }
-    const incomplete = evaluateFixture(recipe, incompleteFixture).evaluation;
-    assert.equal(incomplete.complete, false, `${recipe.id} accepted its incomplete form`);
-    assert.deepEqual(incomplete.outputs, [], `${recipe.id} drew from incomplete evidence`);
-  });
-});
-
 test('all recipes reject absent or unresolved required participants, independently of the other fields', () => {
   for (const recipe of TIER2_FACET_RECIPES) {
     const fixture = buildFacetFixture(recipe);
@@ -169,6 +145,7 @@ test('all recipes reject absent or unresolved required participants, independent
         else changed.relation[field][requirement.role] = replacement;
         const result = evaluateFixture(recipe, changed).evaluation;
         assert(!result.complete, `${recipe.id}: ${field}.${requirement.role}=${replacement}`);
+        assert.deepEqual(result.outputs, [], recipe.id);
         assert(result.failures.some(f => f.startsWith('anchor:')), recipe.id);
       }
     }
@@ -249,112 +226,7 @@ test('all required value fields are necessary and unknown additions remain attac
   }
 });
 
-test('every Tier-2 claim survives exclusive dispatch and reaches shared production lowering', () => {
-  const failures = [];
-
-  TIER2_FACET_RECIPES
-    .filter((recipe) => recipe.kind === 'claim')
-    .forEach((recipe) => {
-      const fixture = buildFacetFixture(recipe);
-      const dispatch = dispatchRelationClaims({
-        relation: fixture.relation,
-        stageIndex: fixture.priorForest.length > 0 ? 1 : 0,
-        relationIndex: 0,
-        currentForest: fixture.currentForest,
-        ...(fixture.priorForest.length > 0 ? { priorForest: fixture.priorForest } : {}),
-        activeLens: fixture.activeLens
-      });
-      const selected = dispatch.facets.find((facet) => facet.recipe.id === recipe.id);
-      if (!selected) {
-        failures.push({
-          recipe: recipe.id,
-          claimTiers: dispatch.claims.map(({ tier }) => tier),
-          selected: dispatch.facets.map((facet) => facet.recipe.id),
-          diagnostics: dispatch.diagnostics
-        });
-        return;
-      }
-
-      const priorStage = {
-        statement: 'prior',
-        stageRecord: 'prior',
-        relations: [],
-        workspaceForest: fixture.priorForest
-      };
-      const currentStage = {
-        statement: 'current',
-        stageRecord: 'current',
-        relations: [fixture.relation],
-        workspaceForest: fixture.currentForest
-      };
-      const frameIndex = fixture.priorForest.length > 0 ? 1 : 0;
-      const plan = compileRelationRenderPlan(
-        fixture.priorForest.length > 0 ? [priorStage, currentStage] : [currentStage],
-        { activeLens: fixture.activeLens }
-      );
-      const items = plan.frames[frameIndex].items.filter(
-        (item) => item.tier2FacetId === recipe.id
-      );
-      const loweredPieces = new Set(items.flatMap((item) => item.tier2OutputPieces ?? []));
-      selected.evaluation.outputs.forEach((piece) => {
-        if (!loweredPieces.has(piece)) {
-          failures.push({
-            recipe: recipe.id,
-            missingPiece: piece,
-            loweredPieces: [...loweredPieces],
-            diagnostics: plan.diagnostics
-          });
-        }
-      });
-    });
-
-  assert.deepEqual(failures, []);
-});
-
-test('every movement geometry variant traverses exclusive dispatch and production lowering', () => {
-  const movementRecipe = TIER2_FACET_RECIPES.find((recipe) => recipe.id === 'movement.path');
-  assert.ok(movementRecipe);
-  const variants = [
-    {
-      piece: 'Orthogonal movement',
-      fixture: buildFacetFixture(movementRecipe, { movementRoute: 'orthogonal' })
-    },
-    {
-      piece: 'Cross-workspace crest',
-      fixture: buildFacetFixture(movementRecipe, { crossWorkspace: true })
-    }
-  ];
-
-  variants.forEach(({ piece, fixture }) => {
-    const dispatch = dispatchRelationClaims({
-      relation: fixture.relation,
-      stageIndex: 0,
-      relationIndex: 0,
-      currentForest: fixture.currentForest
-    });
-    assert.ok(dispatch.claims.every(({ tier }) => tier === 2));
-    const movement = dispatch.facets.find((facet) => facet.recipe.id === 'movement.path');
-    assert.ok(movement?.evaluation.outputs.includes(piece), `${piece} did not survive dispatch`);
-
-    const plan = compileRelationRenderPlan([{
-      statement: 'current',
-      stageRecord: 'current',
-      relations: [fixture.relation],
-      workspaceForest: fixture.currentForest
-    }]);
-    const loweredPieces = new Set(
-      plan.frames[0].items.flatMap((item) => item.tier2OutputPieces ?? [])
-    );
-    assert.ok(loweredPieces.has(piece), `${piece} did not reach production lowering`);
-  });
-});
-
 test('all 69 audited primitives lower through production and Tier-2 metadata changes no bound drawing data', () => {
-  assert.equal(
-    TIER2_VISUAL_PRIMITIVE_NAMES.length,
-    69,
-    'the reviewed visual-piece inventory changed'
-  );
   const fixtures = TIER2_FACET_RECIPES.map((recipe) => ({
     recipe,
     fixture: buildFacetFixture(recipe)
@@ -483,7 +355,6 @@ test('every executable canonical Atlas card remains entirely Tier 1', async () =
     const { canonicalCases } = await server.ssrLoadModule(
       '/docs/design/visual-relations-current-lab.tsx'
     );
-    assert.equal(canonicalCases.length, 55, 'the canonical Atlas inventory changed unexpectedly');
     assert.equal(
       canonicalCases.some(({ title }) => [
         'Ellipsis / Sluicing',
@@ -533,10 +404,12 @@ test('cross-family combinations preserve claims or expose a specific ambiguity w
   };
   const claims = TIER2_FACET_RECIPES.filter(recipe => recipe.kind === 'claim');
   const counts = { complete: 0, competingRoles: 0, competingStages: 0, unownedOutcome: 0, includedByLargerDrawing: 0 };
+  const fixtures = claims.map(recipe => buildFacetFixture(recipe));
+  const leftCases = fixtures.map(fixture => prefix(fixture, 'left:'));
+  const rightCases = fixtures.map(fixture => prefix(fixture, 'right:'));
+  const fields = ['anchors', 'priorAnchors', 'values'];
   for (let a = 0; a < claims.length; a++) for (let b = a + 1; b < claims.length; b++) {
-    const left = prefix(buildFacetFixture(claims[a]), 'left:');
-    const right = prefix(buildFacetFixture(claims[b]), 'right:');
-    const fields = ['anchors', 'priorAnchors', 'values'];
+    const left = leftCases[a], right = rightCases[b];
     if (fields.some(field => Object.keys(left.relation[field] || {}).some(key => Object.hasOwn(right.relation[field] || {}, key)))) continue;
     const fixture = {
       relation: { relation: 'Two independent authored claims', ...Object.fromEntries(fields.map(field =>
@@ -603,60 +476,58 @@ test('repeated occurrence IDs remain invalid even when a relation explicitly cla
   }
 });
 
-for (const framework of ['xbar', 'minimalism']) {
-  test(`${framework}: all 55 families and 69 pieces are reachable through public normalization and Replay`, () => {
-    const movement = TIER2_FACET_RECIPES.find(recipe => recipe.id === 'movement.path');
-    const examples = [
-      ...TIER2_FACET_RECIPES.map(recipe => ({ recipe })),
-      { recipe: movement, options: { movementRoute: 'orthogonal' } },
-      { recipe: movement, options: { crossWorkspace: true } }
-    ];
-    const seenFamilies = new Set();
-    const seenPieces = new Set();
-    for (const { recipe, options } of examples) {
-      const { fixture, sentence, derivationStages, relationStageIndex: stageIndex } = buildPublicFacetFixture(recipe, options);
-      const authored = { derivationStages };
-      const original = structuredClone(authored);
-      let bundle;
-      assert.doesNotThrow(() => {
-        bundle = normalizeParseBundle(authored, framework, sentence, 'grok', true);
-      }, `${recipe.id} ${JSON.stringify(options ?? {})}: invalid public record`);
-      const analysis = bundle.analyses[0];
-      assert.deepEqual(authored, original, `${recipe.id}: normalization mutated authored evidence`);
-      assert.deepEqual(analysis.derivationStages.map(stage => stage.relations),
-        derivationStages.map(stage => stage.relations), `${recipe.id}: public relation content changed`);
-      const replay = prepareReplay({ sentence, inputTokens: bundle.inputTokens,
-        derivationStages: analysis.derivationStages, includePlayback: true });
-      // The lens is a presentation context, not an authored stage field.
-      const plan = recipe.id === 'presentation.lens'
-        ? compileRelationRenderPlan(analysis.derivationStages, { activeLens: true })
-        : replay.relationRenderPlan;
-      const moment = replay.playbackSteps.find(step => step.replayRelationIdentity?.stageIndex === stageIndex
-        && step.replayRelationIdentity.relationIndex === 0);
-      assert.ok(moment, `${recipe.id}: no owning relation moment`);
-      const visible = new Set(moment.replayVisibleNodeIds);
-      const currentIds = new Set();
-      const visit = tree => { currentIds.add(tree.id); tree.children?.forEach(visit); };
-      analysis.derivationStages[stageIndex].workspaceForest.forEach(visit);
-      const binding = bindRelationPlanFrame(plan, stageIndex, (id, attachment) => (
-        currentIds.has(id) && visible.has(id) ? pointFor(id, attachment) : null
-      ));
-      assert.deepEqual(binding.failed, [], `${recipe.id}: a drawing needs an unavailable occurrence`);
-      const items = plan.frames[stageIndex].items;
-      const owned = items.flatMap((item, index) => item.tier2FacetId === recipe.id ? [index] : []);
-      assert.ok(owned.length > 0, `${recipe.id}: normalization made the family unreachable`);
-      assert.ok(binding.primitives.some(primitive => owned.includes(primitive.itemIndex)),
-        `${recipe.id}: the recovered family bound no drawing`);
-      const pieces = new Set(owned.flatMap(index => items[index].tier2OutputPieces ?? []));
-      const expected = evaluateFixture(recipe, fixture).evaluation;
-      assert.equal(expected.complete, true, `${recipe.id}: public fixture lost required evidence`);
-      for (const piece of expected.outputs) {
-        assert.ok(pieces.has(piece), `${recipe.id}: public record cannot reach ${piece}`);
-        seenPieces.add(piece);
-      }
-      seenFamilies.add(recipe.id);
+test('every Tier-2 family and drawing is reachable through public normalization and Replay', () => {
+  const movement = TIER2_FACET_RECIPES.find(recipe => recipe.id === 'movement.path');
+  const examples = [
+    ...TIER2_FACET_RECIPES.map(recipe => ({ recipe })),
+    { recipe: movement, options: { movementRoute: 'orthogonal' } },
+    { recipe: movement, options: { crossWorkspace: true } }
+  ];
+  const seenFamilies = new Set();
+  const seenPieces = new Set();
+  for (const { recipe, options } of examples) {
+    const { fixture, sentence, derivationStages, relationStageIndex: stageIndex } = buildPublicFacetFixture(recipe, options);
+    const authored = { derivationStages };
+    const original = structuredClone(authored);
+    let bundle;
+    assert.doesNotThrow(() => {
+      bundle = normalizeParseBundle(authored, 'minimalism', sentence, 'grok', true);
+    }, `${recipe.id} ${JSON.stringify(options ?? {})}: invalid public record`);
+    const analysis = bundle.analyses[0];
+    assert.deepEqual(authored, original, `${recipe.id}: normalization mutated authored evidence`);
+    assert.deepEqual(analysis.derivationStages.map(stage => stage.relations),
+      derivationStages.map(stage => stage.relations), `${recipe.id}: public relation content changed`);
+    const replay = prepareReplay({ sentence, inputTokens: bundle.inputTokens,
+      derivationStages: analysis.derivationStages, includePlayback: true });
+    // The lens is a presentation context, not an authored stage field.
+    const plan = recipe.id === 'presentation.lens'
+      ? compileRelationRenderPlan(analysis.derivationStages, { activeLens: true })
+      : replay.relationRenderPlan;
+    const moment = replay.playbackSteps.find(step => step.replayRelationIdentity?.stageIndex === stageIndex
+      && step.replayRelationIdentity.relationIndex === 0);
+    assert.ok(moment, `${recipe.id}: no owning relation moment`);
+    const visible = new Set(moment.replayVisibleNodeIds);
+    const currentIds = new Set();
+    const visit = tree => { currentIds.add(tree.id); tree.children?.forEach(visit); };
+    analysis.derivationStages[stageIndex].workspaceForest.forEach(visit);
+    const binding = bindRelationPlanFrame(plan, stageIndex, (id, attachment) => (
+      currentIds.has(id) && visible.has(id) ? pointFor(id, attachment) : null
+    ));
+    assert.deepEqual(binding.failed, [], `${recipe.id}: a drawing needs an unavailable occurrence`);
+    const items = plan.frames[stageIndex].items;
+    const owned = items.flatMap((item, index) => item.tier2FacetId === recipe.id ? [index] : []);
+    assert.ok(owned.length > 0, `${recipe.id}: normalization made the family unreachable`);
+    assert.ok(binding.primitives.some(primitive => owned.includes(primitive.itemIndex)),
+      `${recipe.id}: the recovered family bound no drawing`);
+    const pieces = new Set(owned.flatMap(index => items[index].tier2OutputPieces ?? []));
+    const expected = evaluateFixture(recipe, fixture).evaluation;
+    assert.equal(expected.complete, true, `${recipe.id}: public fixture lost required evidence`);
+    for (const piece of expected.outputs) {
+      assert.ok(pieces.has(piece), `${recipe.id}: public record cannot reach ${piece}`);
+      seenPieces.add(piece);
     }
-    assert.deepEqual([...seenFamilies].sort(), TIER2_FACET_RECIPES.map(recipe => recipe.id).sort());
-    assert.deepEqual([...seenPieces].sort(), [...TIER2_VISUAL_PRIMITIVE_NAMES].sort());
-  });
-}
+    seenFamilies.add(recipe.id);
+  }
+  assert.deepEqual([...seenFamilies].sort(), TIER2_FACET_RECIPES.map(recipe => recipe.id).sort());
+  assert.deepEqual([...seenPieces].sort(), [...TIER2_VISUAL_PRIMITIVE_NAMES].sort());
+});

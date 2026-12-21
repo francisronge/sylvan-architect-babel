@@ -22,9 +22,9 @@ const files = directory => readdirSync(directory, { withFileTypes: true }).flatM
 
 const contextValue = (ancestors, read) => ancestors.map(read).find(value => value !== undefined);
 
-export function loadFixtureAnalyses() {
+function collectAnalyses(paths) {
   const records = [], excluded = [];
-  for (const file of files(FIXTURE_ROOT)) {
+  for (const file of paths) {
     const source = path.relative(FIXTURE_ROOT, file).split(path.sep).join('/');
     const document = JSON.parse(readFileSync(file, 'utf8'));
     const visit = (value, pointer, ancestors) => {
@@ -52,4 +52,22 @@ export function loadFixtureAnalyses() {
     visit(document, '', []);
   }
   return { records, excluded };
+}
+
+export function loadFixtureAnalyses() {
+  return collectAnalyses(files(FIXTURE_ROOT));
+}
+
+// Focused regressions need only their named JSON file. Give each caller its
+// own copy so reordering a stage in one test cannot change a later test.
+const recordsByFile = new Map();
+export function fixtureRecord(id) {
+  const [source] = id.split('#');
+  if (!recordsByFile.has(source)) {
+    const { records } = collectAnalyses([path.join(FIXTURE_ROOT, source)]);
+    recordsByFile.set(source, new Map(records.map(entry => [entry.id, entry.record])));
+  }
+  const record = recordsByFile.get(source).get(id);
+  if (!record) throw new Error(`Missing fixture analysis: ${id}`);
+  return structuredClone(record);
 }

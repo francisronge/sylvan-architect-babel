@@ -33,6 +33,13 @@ async function buildProductionApp(app = 'internal') {
 let production;
 const productionOutputs = () => production ??= buildProductionApp();
 
+test('the production app bundle contains no development window bridge', async () => {
+  const code = (await productionOutputs())
+    .map(chunk => chunk.code || (typeof chunk.source === 'string' ? chunk.source : '')).join('\n');
+  assert.ok(code.includes('babel-build'), 'the build under test is the app entry');
+  assert.deepEqual([...new Set(code.match(/__BABEL_DEV_[A-Z_]+__/g) || [])], []);
+});
+
 async function productionChunks(build = productionOutputs()) {
   const outputs = (await build).filter(output => output.type === 'chunk');
   const byName = new Map(outputs.map(chunk => [chunk.fileName, chunk]));

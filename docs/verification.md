@@ -3,6 +3,22 @@
 How Babel's checks work, what each one proves and how to run it. `AGENTS.md`
 says which check a change needs; this document is the reference behind it.
 
+## Local changes
+
+Select a case by the behavior you changed. For example, the parse selector's
+hover check runs in Chromium and WebKit with this command.
+
+```sh
+node --test --test-name-pattern='bough lights' tests/browser/publicLaunch.test.mjs
+```
+
+Look for the case name under both engines. Node can print a passing file name
+when no case ran. For new browser groups, register cases synchronously with
+`describe` and `test` so each can be selected by name. Keep expensive setup
+in hooks or inside the selected cases. Stop once the affected behavior is
+verified. The complete suites below are for CI, merge, release and explicit
+full-suite requests.
+
 ## Setup
 
 Use Node 24 and `npm ci`. Install the locked browser runtimes with
@@ -192,7 +208,7 @@ skip `npm ci`; the merge tests run with packages refused
 (`tests/helpers/refusePackages.mjs`). Runner images cache different Node.js 24
 releases and the corpus merge refuses shards measured on another one, so the
 `scope` job resolves one release per run and every shard and merge job
-installs exactly that release (`tests/ciShardNodeRelease.test.mjs`, which also
+installs exactly that release (`tests/ciChangeScope.test.mjs`, which also
 keeps each shard matrix, job name and merge at one shard count). Offline tests run as six shards balanced by the
 measured file weights in `scripts/ciTestShard.mjs`, and browser specs as three
 shards balanced by `ciSeconds` in `scripts/browserSuites.mjs`; both checks

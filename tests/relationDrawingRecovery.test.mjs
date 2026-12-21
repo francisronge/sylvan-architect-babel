@@ -1,9 +1,12 @@
 import assert from 'node:assert/strict';
-import test from 'node:test';
+import test, { describe } from 'node:test';
 import { dispatchRelationClaims } from '../replay/relations/tier2RelationDispatch.ts';
 import { compileRelationRenderPlan } from '../replay/relations/renderPlanCompiler.ts';
 import { visiblePlanFrameItems } from '../replay/relations/relationFrame.ts';
 import { bindRelationPlanFrame } from '../replay/relations/geometryBinding.ts';
+import { readFileSync } from 'node:fs';
+import { prepareReplay } from '../replay/prepareReplay.ts';
+import { formatAuthoredWitnessSurface, formatTraceSurfaceForDisplayValue } from '../replay/replaySurfaceNotation.ts';
 
 const leaf = (id, label = 'N', extra = {}) => ({ id, label, word: id, ...extra });
 const node = (id, label, children) => ({ id, label, children });
@@ -268,4 +271,239 @@ test('a concord claim draws only when each feature row is one feature value', ()
     assert.equal(inspect(anchors, values, forest, 'concord').has('feature.dependency'), false, JSON.stringify(values));
   }
   assert(inspect(anchors, { number: 'plural', gender: 'masc' }, forest, 'concord').has('feature.dependency'));
+});
+
+describe('Relation component parity', () => {
+  const leaf = (id, extra = {}) => ({ id, label: 'DP', word: id, ...extra });
+  const forest = [{ id: 'root', label: 'TP', children: [leaf('a'), { id: 'body', label: 'TP', children: [leaf('b'), leaf('c')] }] }];
+  const stage = (relations, workspaceForest = forest) => ({ statement: '', stageRecord: '', relations, workspaceForest });
+  const compile = relations => compileRelationRenderPlan([stage(relations)]);
+  const point = id => ({ x: ['root', 'a', 'body', 'b', 'c'].indexOf(id) * 180, y: id === 'root' ? 0 : id === 'body' ? 100 : 200 });
+  const paint = plan => bindRelationPlanFrame(plan, 0, point).primitives;
+
+  test('complete recovered control has the same domain, connector and two indices as Tier 1', () => {
+    const anchors = { controller: 'a', controllee: 'b', domain: 'body' };
+    const native = compile([{ relation: 'Control', anchors }]);
+    const recovered = compile([{ relation: 'obligatory subject control', anchors }]);
+    assert.deepEqual(paint(recovered), paint(native));
+    const coindex = recovered.frames[0].items.find(i => i.familyId === 'control.dependency' && i.kind === 'coindex');
+    assert.deepEqual(coindex.nodeIds, ['a', 'b']);
+    assert.equal(coindex.index, 'i');
+    assert.equal(coindex.claimTier, 2);
+  });
+
+  test('control retains explicit indices and does not invent an unprovided domain', () => {
+    const items = compile([{ relation: 'obligatory subject control', anchors: { controller: 'a', controlledSubject: 'b' }, values: { index: 'k' } }]).frames[0].items;
+    assert.equal(items.find(i => i.kind === 'coindex').index, 'k');
+    assert(!items.some(i => i.domainStyle === 'control-domain'));
+    assert.equal(items.filter(i => i.kind === 'directed-path').length, 1);
+  });
+
+  test('mixed native and recovered control uses one stable dependency-index allocation', () => {
+    const relations = ['Control', 'obligatory subject control'].map((relation, i) => ({ relation,
+      anchors: { controller: 'a', controllee: i ? 'c' : 'b', domain: 'body' } }));
+    const plan = compileRelationRenderPlan([stage(relations), stage([{ ...relations[1], values: { index: 'j' } }])]);
+    const indices = plan.frames[0].items.filter(i => i.kind === 'coindex' && i.familyId === 'control.dependency');
+    assert.deepEqual(indices.map(i => i.index), ['i', 'j']);
+    assert.equal(plan.frames[1].items.filter(i => i.kind === 'coindex' && i.familyId === 'control.dependency').at(-1).index, 'j');
+  });
+
+  test('recovered phase arcs share Tier-1 primary and secondary geometry', () => {
+    const native = compile(['body', 'root'].map(phase => ({ relation: 'Phase', anchors: { phase } })));
+    const recovered = compile(['body', 'root'].map(phase => ({ relation: 'phase membership', anchors: { phase } })));
+    assert(recovered.frames[0].items.every(i => i.claimTier === 2));
+    assert.deepEqual(paint(recovered), paint(native));
+    assert.deepEqual(recovered.frames[0].items.filter(i => i.domainStyle === 'phase').map(i => i.phasePrimary), [true, false]);
+    const mixed = compile([{ relation: 'Phase', anchors: { phase: 'body' } }, { relation: 'phase membership', anchors: { phase: 'root' } }]);
+    assert.deepEqual(paint(mixed), paint(native));
+    const withEdge = name => compile([{ relation: name, anchors: { phase: 'body', edge: 'b' } }]);
+    const recoveredWithEdge = withEdge('phase membership');
+    assert.equal(recoveredWithEdge.frames[0].items.filter(i => i.domainStyle === 'transfer-edge').length, 1,
+      'the independently recovered edge outline remains visible');
+  });
+
+  test('intervention preserves the same attempted path and blocker as Tier 1', () => {
+    const anchors = { probe: 'a', intervener: 'b', target: 'c' }, values = { outcome: 'blocked' };
+    const native = compile([{ relation: 'Intervention', anchors, values }]);
+    const recovered = compile([{ relation: 'interrogative intervention', anchors, values }]);
+    assert.deepEqual(paint(recovered), paint(native));
+    assert.equal(recovered.frames[0].items.filter(i => i.badgeStyle === 'intervener').length, 1);
+    const independent = compile([{ relation: 'interrogative intervention', anchors: { probe: 'a', intendedGoal: 'c', intervener: 'b', judgedAnchor: 'root' }, values }]);
+    assert(independent.frames[0].items.some(i => i.badgeStyle === 'local-judgment'), 'a separately anchored judgment survives');
+  });
+
+  test('the shared modifier fork does not change native PairMerge branches', () => {
+    const native = compile([{ relation: 'PairMerge', anchors: { pairMember: 'b', host: 'c' } }]);
+    const recovered = compile([{ relation: 'relative-clause restriction', anchors: { modifier: 'b', nominalHead: 'c' } }]);
+    assert.deepEqual(paint(recovered), paint(native));
+  });
+
+  test('different recovered QR dependencies do not reuse the same index', () => {
+    const low = n => leaf('low'+n, { lineageId: 'q'+n });
+    const high = n => leaf('high'+n, { lineageId: 'q'+n, silent: true });
+    const prior = [{ id: 'body', label: 'TP', children: [low(1), low(2)] }];
+    const current = [{ id: 'outer', label: 'TP', children: [high(1), high(2), ...prior] }];
+    const draw = native => compileRelationRenderPlan([stage([], prior), stage([1, 2].map(n => native
+      ? { relation: 'QuantifierRaising', anchors: { pronouncedQP: 'low'+n, lfQP: 'high'+n, scopeDomain: 'body' } }
+      : { relation: 'covert object Internal Merge', anchors: { lowerOccurrence: 'low'+n, higherOccurrence: 'high'+n, scopeHost: 'body' }, values: { motivation: 'inverse quantifier scope' } }), current)]);
+    const items = p => p.frames[1].items.filter(i => i.kind === 'quantifier-raising');
+    assert.deepEqual(items(draw(false)).map(i => i.index), ['i', 'j']);
+    assert.deepEqual(items(draw(false)).map(i => [i.pronouncedNodeId, i.lfNodeId, i.scopeDomainNodeId, i.index]),
+      items(draw(true)).map(i => [i.pronouncedNodeId, i.lfNodeId, i.scopeDomainNodeId, i.index]));
+  });
+});
+
+describe('Diverse recovery', () => {
+  const examples = JSON.parse(readFileSync(new URL('../fixtures/replay-regressions/diverse-recovery.json', import.meta.url))).examples;
+  const walk = node => [node, ...(node.children ?? []).flatMap(walk)];
+  const expand = example => {
+    const bank = new Map();
+    const node = n => {
+      if (n.refId) return structuredClone(bank.get(n.refId));
+      const out = { ...n, children: (n.children ?? []).map(node) };
+      bank.set(n.id, out);
+      return out;
+    };
+    return example.analysis.derivationStages.map(s => ({ ...structuredClone(s), workspaceForest: s.workspaceForest.map(node) }));
+  };
+  const saved = id => expand(examples.find(e => e.id === id));
+  const inspect = (stage, relation) => {
+    const dispatch = dispatchRelationClaims({ relation, currentForest: stage.workspaceForest,
+      currentRealizations: stage.realizations, stageIndex: 0, relationIndex: 0 });
+    const items = compileRelationRenderPlan([{ ...stage, relations: [relation] }]).frames[0].items;
+    return { dispatch, items, families: dispatch.claims.filter(c => c.tier === 2).map(c => c.facet.recipe.id) };
+  };
+  const pfCases = examples.flatMap(example => expand(example).flatMap(stage => stage.relations
+    .filter(r => Object.keys(r.values ?? {}).some(k => ['output', 'form', 'inputWord', 'inputSpelling'].includes(k))
+      && /realization|contraction/u.test(r.relation))
+    .map(relation => ({ id: example.id, stage, relation }))));
+
+  test('saved joint spellings belong to every authored contributor, including an anchored containing domain', () => {
+    assert.equal(pfCases.length, 13);
+    for (const { id, stage, relation } of pfCases) {
+      const original = structuredClone(stage);
+      const plates = inspect(stage, relation).items.filter(i => i.kind === 'node-plaque' && i.plaqueStyle === 'realization');
+      assert.equal(plates.length, 1, `${id}: ${relation.relation}`);
+      assert.deepEqual(new Set(plates[0].anchorNodeIds), new Set(Object.values(relation.anchors).flat()));
+      assert(!inspect(stage, relation).items.some(i => ['trajectory', 'rewrite-arrow'].includes(i.kind)));
+      assert.deepEqual(stage, original);
+      const plan = compileRelationRenderPlan([{ ...stage, relations: [relation] }, { ...stage, relations: [] }]);
+      assert(visiblePlanFrameItems(plan, 1, new Set()).some(i => i.kind === 'node-plaque'
+        && i.plaqueStyle === 'realization'), 'Tier 2 persists beyond its moment');
+    }
+  });
+
+  test('joint spelling recovery refuses incomplete, ambiguous and denied groups', () => {
+    for (const source of pfCases) {
+      const key = Object.keys(source.relation.values).find(k => ['output', 'form', 'inputWord', 'inputSpelling'].includes(k));
+      for (const mutate of [
+        (s, r) => { delete s.realizations; },
+        (s, r) => { s.realizations.push(...structuredClone(s.realizations)); },
+        (s, r) => { r.anchors[Object.keys(r.anchors).at(-1)] = 'missing'; },
+        (s, r) => { r.values[key] = ''; },
+        (s, r) => { r.values.surfaceForm = 'competing spelling'; },
+        (s, r) => { r.relation = `Possible ${r.relation}`; },
+        (s, r) => { r.values.status = 'denied'; }
+      ]) {
+        const s = structuredClone(source.stage), r = structuredClone(source.relation); mutate(s, r);
+        const collective = inspect(s, r).items.filter(i => i.kind === 'node-plaque'
+          && i.plaqueStyle === 'realization' && i.anchorNodeIds.length > 1);
+        assert.equal(collective.length, 0, `${source.id}: ${mutate}`);
+      }
+    }
+  });
+
+  test('explicit agreement probes control collection; a separate expression target remains context', () => {
+    const stage = saved('sol-hindi-ergative-perfect')[2];
+    for (const [index, probe] of [[0, 'perfect'], [1, 'pastAuxiliary']]) {
+      const relation = stage.relations[index], result = inspect(stage, relation);
+      assert(result.families.includes('feature.dependency'));
+      const paths = result.items.filter(i => i.kind === 'directed-path');
+      assert(paths.length);
+      assert(paths.every(p => p.fromNodeId === probe && p.toNodeId === 'objectD'));
+      if (index === 0) assert.deepEqual(result.dispatch.evidenceCoverage.fields.find(f => f.key === 'target').unrecoveredItemIndices, [0]);
+      for (const mutate of [
+        r => { r.anchors.controller = 'missing'; },
+        r => { r.anchors.probe = ['perfect', 'pastAuxiliary']; },
+        r => { r.values = {}; }
+      ]) {
+        const changed = structuredClone(relation); mutate(changed);
+        assert(!inspect(stage, changed).families.includes('feature.dependency'), String(mutate));
+      }
+      const noController = structuredClone(relation); delete noController.anchors.controller;
+      assert(!inspect(stage, noController).items.some(i => i.kind === 'directed-path' && i.toNodeId === 'objectD'));
+    }
+  });
+
+  test('causee Case requires a separate giver and literal, not the role name alone', () => {
+    const stage = saved('sol-french-causative')[2], relation = stage.relations[3];
+    const paths = inspect(stage, relation).items.filter(i => i.kind === 'directed-path');
+    assert.deepEqual(paths.map(p => [p.fromNodeId, p.toNodeId]), [['cP', 'cChildrenNP']]);
+    for (const key of ['caseLicensor', 'causee']) {
+      const changed = structuredClone(relation); delete changed.anchors[key];
+      assert(!inspect(stage, changed).families.includes('feature.dependency'));
+    }
+    assert(!inspect(stage, { ...relation, values: {} }).families.includes('feature.dependency'));
+  });
+
+  test('focus association uses explicit operators and restrictions without interpreting lexical words', () => {
+    for (const [id, index, relationIndex, target] of [
+      ['astra-hungarian-focus-particle', 2, 2, 'nameDP'],
+      ['sol-hungarian-focus-particle', 3, 1, 'subjectFocus']
+    ]) {
+      const stage = saved(id)[index], relation = stage.relations[relationIndex];
+      const links = inspect(stage, relation).items.filter(i => i.kind === 'undirected-link');
+      assert.equal(links.length, 1);
+      assert(links[0].pairs.some(pair => pair.toNodeId === target || pair.fromNodeId === target));
+      for (const mutate of [
+        r => { r.relation = 'Unspecified scope'; },
+        r => { r.relation = `Possible ${r.relation}`; },
+        r => { r.anchors.operator = ['only0', 'missing']; },
+        r => { r.anchors.focusAssociate = 'missing'; },
+        r => { r.values.status = 'denied'; }
+      ]) {
+        const changed = structuredClone(relation); mutate(changed);
+        assert(!inspect(stage, changed).families.includes('focus.association'), `${id}: ${mutate}`);
+      }
+    }
+  });
+
+  test('nested phrasal landings attach atomically without an extra authored stage, the outer after the inner', () => {
+    const example = examples.find(e => e.id === 'astra-hungarian-focus-particle');
+    for (const rename of [false, true]) {
+      const original = structuredClone(example);
+      const stages = expand(example);
+      const id = name => rename ? `renamed:${name}` : name;
+      if (rename) {
+        for (const stage of stages) {
+          stage.workspaceForest.flatMap(walk).forEach(n => { n.id = id(n.id); });
+          for (const r of stage.relations) for (const field of ['anchors', 'priorAnchors']) {
+            for (const k of Object.keys(r[field] ?? {})) r[field][k] = Array.isArray(r[field][k]) ? r[field][k].map(id) : id(r[field][k]);
+          }
+        }
+      }
+      const { playbackSteps: steps } = prepareReplay({ ...example, derivationStages: stages, includePlayback: true });
+      // The topicalization's new parent attaches to the focus phrase the focus movement creates, so it plays after it.
+      const moves = steps.filter(s => ['object topicalization', 'subject focus movement'].includes(s.operation));
+      assert.deepEqual(moves.map(s => s.operation), ['subject focus movement', 'object topicalization']);
+      assert(!steps.some(s => s.movementDiagnostics?.some(d => d.includes('TIMING_CONFLICT'))));
+      const connected = (step, rootId) => {
+        const visible = new Set(step.replayVisibleNodeIds), root = walk(step.replayCanvasData).find(n => n.id === id(rootId));
+        const below = n => visible.has(n.id) ? [n.id, ...(n.children ?? []).flatMap(below)] : [];
+        return root ? below(root) : [];
+      };
+      for (const name of ['subjectFocus', 'focusBar', 'ip']) assert(connected(moves[0], 'focusPhrase').includes(id(name)), name);
+      assert(!moves[0].replayVisibleNodeIds.includes(id('topPhrase')), 'the topic phrase waits for its own movement');
+      assert(!moves[0].replayVisibleNodeIds.includes(id('objectTopic')));
+      for (const name of ['objectTopic', 'topBar', 'focusPhrase', 'subjectFocus', 'focusBar', 'ip']) assert(connected(moves[1], 'topPhrase').includes(id(name)), name);
+      assert.deepEqual(example, original);
+    }
+  });
+
+  test('trace typography preserves authored category and index notation exactly', () => {
+    for (const notation of ['t', 't_V', 't_DP', 't_T', 'tᵥ', 't_i', 't₁', 'DP trace', '∅', 'silent word', '']) {
+      assert.equal(formatTraceSurfaceForDisplayValue(notation, '9'), notation);
+      assert.equal(formatAuthoredWitnessSurface(notation, '9', '2'), notation);
+    }
+  });
 });

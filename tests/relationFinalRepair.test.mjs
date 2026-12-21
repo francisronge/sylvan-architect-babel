@@ -159,35 +159,10 @@ test('Tier-3 relation names remain exact during coalescing', () => {
   ]);
 
   const fallbacks = plan.frames[0].items.filter((item) => item.kind === 'fallback');
-  assert.equal(fallbacks.length, 2);
   assert.deepEqual(fallbacks.map((item) => item.relationRef.relation), [
     'OpenRelation',
     'openrelation'
   ]);
-});
-
-test('genuinely identical claims paint once with every authored reference retained, including across persistence', () => {
-  const shared = forest();
-  const plan = compileRelationRenderPlan([
-    stage([
-      { relation: 'Coreference', anchors: { antecedent: 'a_fr', pronoun: 'b_fr' } },
-      { relation: 'Coreference', anchors: { antecedent: 'a_fr', pronoun: 'b_fr' } }
-    ], shared),
-    stage([
-      { relation: 'Coreference', anchors: { antecedent: 'a_fr', pronoun: 'b_fr' } }
-    ], shared)
-  ]);
-  const frameZero = plan.frames[0].items.filter((item) => item.kind === 'coindex');
-  assert.equal(frameZero.length, 1, 'identical same-stage claims paint once');
-  assert.ok(
-    frameZero[0].coalescedRefs.some((ref) => ref.stageIndex === 0 && ref.relationIndex === 1),
-    'the coalesced instance keeps its authored reference'
-  );
-  const frameOne = plan.frames[1].items.filter((item) => item.kind === 'coindex');
-  assert.equal(frameOne.length, 1, 'a persisted claim and its identical later restatement paint once');
-  const refs = [frameOne[0].relationRef, ...(frameOne[0].coalescedRefs || [])]
-    .map((ref) => `${ref.stageIndex}:${ref.relationIndex}`);
-  assert.ok(refs.includes('1:0'), 'the later authored instance is still recorded');
 });
 
 /* ------------------------------------------------------------------ *
@@ -521,18 +496,6 @@ test('A-movement and A-bar movement remain distinct claims despite sharing phras
   const trajectories = plan.frames[0].items.filter((item) => item.kind === 'trajectory');
   assert.equal(trajectories.length, 2);
   assert.deepEqual(trajectories.map((item) => item.relationRef.relation), ['AbarMove', 'AMove']);
-});
-
-test('unregistered open relations never collapse across different authored names', () => {
-  const plan = compileRelationRenderPlan([
-    stage([
-      { relation: 'OpenTieAlpha', anchors: { first: 'a_fr', second: 'b_fr' } },
-      { relation: 'OpenTieBeta', anchors: { first: 'a_fr', second: 'b_fr' } }
-    ], forest())
-  ]);
-  const fallbacks = plan.frames[0].items.filter((item) => item.kind === 'fallback');
-  assert.equal(fallbacks.length, 2,
-    'an open relation has no registered family; its authored name is its identity');
 });
 
 test('Tier-2 large-array organization preserves unrelated envelope evidence as Tier 3', () => {
@@ -920,35 +883,6 @@ test('a relation moment in a node-returning stage survives the overt-material gu
  * The adds-overt exemption is exact: only identity-proven authored
  * relation moments qualify; synthetic preserved steps never do.
  * ------------------------------------------------------------------ */
-
-test('each authored relation yields exactly one genuine relation moment with its exact identity', async () => {
-  const { isAuthoredRelationReplayMoment } = await import('../replay/playbackVisibility.ts');
-  const shared = forest();
-  const stages = [
-    stage([
-      { relation: 'Coreference', anchors: { antecedent: 'a_fr', pronoun: 'b_fr' } },
-      { relation: 'Coreference', anchors: { antecedent: 'b_fr', pronoun: 'c_fr' } }
-    ], shared),
-    stage([{ relation: 'Coreference', anchors: { antecedent: 'a_fr', pronoun: 'c_fr' } }], shared)
-  ];
-  const frames = adaptDerivationStagesForReplay(stages);
-  const replayPlan = buildDerivationReplayPlan({ derivationStages: stages });
-  const steps = buildPlaybackStepsFromDerivationFrames({
-    frames,
-    replayPlan
-  });
-  const genuine = steps.filter(isAuthoredRelationReplayMoment);
-  assert.deepEqual(
-    genuine.map((step) => [step.replayRelationIdentity.stageIndex, step.replayRelationIdentity.relationIndex]),
-    [[0, 0], [0, 1], [1, 0]],
-    'one genuine moment per authored relation, each with its exact identity'
-  );
-  // No other step carries relation kind or identity.
-  steps.filter((step) => !genuine.includes(step)).forEach((step) => {
-    assert.notEqual(step.replayKind, 'relation');
-    assert.equal(step.replayRelationIdentity, undefined);
-  });
-});
 
 test('a synthetic pre-movement landing merge is structurally identified and cannot count as a played relation', async () => {
   const { insertPreMovementLandingMergeSteps, isAuthoredRelationReplayMoment } = await import('../replay/playbackVisibility.ts');

@@ -1,12 +1,30 @@
 import assert from 'node:assert/strict';
-import test from 'node:test';
+import test, { describe } from 'node:test';
 import fs from 'node:fs';
 import { build } from 'esbuild';
-import { inspectFailedOutput, inspectFailedPayload, drawableInspectionForest } from '../services/failedOutputInspection.ts';
+import {
+  inspectFailedOutput,
+  inspectFailedPayload,
+  drawableInspectionForest
+} from '../services/failedOutputInspection.ts';
 import { inspectDerivationWorkspaces } from '../server/babelParser/derivationCompiler.js';
 import { createRawOutputArtifact, createFailure } from '../server/babelParser/validationErrors.js';
 import { createFailureRecord } from '../server/babelParser/failureRecord.js';
 import { prepareReplay } from '../replay/prepareReplay.ts';
+import { visiblePlanFrameItems } from '../replay/relations/relationFrame.ts';
+import {
+  diagnosticFinalStage,
+  diagnosticReplayStages,
+  diagnosticReplayProjection,
+  duplicateStageNodeIds,
+  inspectionStageDisplay
+} from '../contractQualification/diagnosticReplay.ts';
+import { createTreeBankBundleSnapshot } from '../services/treeBankSnapshot.js';
+import { adaptDerivationStagesForReplay } from '../replay/authoredFrames.ts';
+import { buildRenderableDerivationCanvasData } from '../replay/replayCanvas.ts';
+import os from 'node:os';
+import path from 'node:path';
+import { spawnSync } from 'node:child_process';
 
 const node = (id, children = [], extra = {}) => ({ id, label: 'X', children, ...extra });
 const stage = (forest, relations = []) => ({ statement: 'Authored state', stageRecord: 'An unchanged explanation.', relations, workspaceForest: forest });
@@ -270,4 +288,312 @@ test('an older output with token addresses keeps the supplied word list', async 
   // Without a supplied list, an older output still never gets one segmented in the browser.
   assert.equal((await inspectFailedOutput(raw(payload), 'book')).inputTokens, undefined);
   assert.deepEqual(payload, original);
+});
+
+describe('Diagnostic stage inspection', () => {
+  const node = (id, children = []) => ({ id, label: 'X', children });
+  const inspectedStage = (workspaceForest) => ({
+    authoredStage: {
+      statement: 'An authored state.',
+      stageRecord: 'Its original explanation.',
+      relations: [],
+      workspaceForest
+    },
+    workspaceForest
+  });
+
+  test('duplicate stage IDs include nested and separate-root collisions without changing syntax', () => {
+    const forest = [
+      node('first-root', [node('repeated')]),
+      node('other-root', [node('first-root'), node('repeated')]),
+      node('repeated'),
+      node(''),
+      node('')
+    ];
+    const original = structuredClone(forest);
+    const originalNodes = [forest[0], forest[0].children[0], forest[1].children[0]];
+
+    assert.deepEqual(duplicateStageNodeIds(forest).sort(), ['first-root', 'repeated']);
+    assert.deepEqual(forest, original);
+    assert.strictEqual(forest[0], originalNodes[0]);
+    assert.strictEqual(forest[0].children[0], originalNodes[1]);
+    assert.strictEqual(forest[1].children[0], originalNodes[2]);
+    assert.deepEqual(duplicateStageNodeIds(null), []);
+    assert.deepEqual(duplicateStageNodeIds([]), []);
+  });
+
+  test('occurrence IDs may persist across valid stages in diagnostic Replay', () => {
+    const stages = [
+      inspectedStage([node('persistent')]),
+      inspectedStage([node('new-parent', [node('persistent')])])
+    ];
+    const original = structuredClone(stages);
+    const replay = diagnosticReplayStages(stages);
+
+    assert.equal(replay.length, 2);
+    assert.strictEqual(replay[0].workspaceForest, stages[0].workspaceForest);
+    assert.strictEqual(replay[1].workspaceForest, stages[1].workspaceForest);
+    assert.strictEqual(diagnosticFinalStage(stages), stages[1]);
+    assert.deepEqual(stages, original);
+  });
+
+  test('a duplicate middle stage remains replayable without collapsing its authored occurrences', () => {
+    const duplicateFirst = node('duplicate');
+    const duplicateSecond = node('duplicate');
+    const stages = [
+      inspectedStage([node('initial')]),
+      inspectedStage([node('parent', [duplicateFirst]), duplicateSecond]),
+      inspectedStage([node('final')])
+    ];
+    const original = structuredClone(stages);
+
+    const replay = diagnosticReplayStages(stages);
+    assert.equal(replay.length, 3);
+    assert.equal(replay[1].workspaceForest.length, 2);
+    assert.deepEqual(duplicateStageNodeIds(replay[1].workspaceForest), []);
+    assert.strictEqual(diagnosticFinalStage(stages), stages[2]);
+    assert.deepEqual(stages, original);
+    assert.strictEqual(stages[1].workspaceForest[0].children[0], duplicateFirst);
+    assert.strictEqual(stages[1].workspaceForest[1], duplicateSecond);
+    assert.equal(duplicateFirst.id, 'duplicate');
+    assert.equal(duplicateSecond.id, 'duplicate');
+  });
+
+  test('final-stage inspection never substitutes an earlier drawable stage', () => {
+    const earlier = inspectedStage([node('earlier')]);
+    for (const finalForest of [null, [], [node('duplicate'), node('duplicate')]]) {
+      const stages = [earlier, inspectedStage(finalForest)];
+      const original = structuredClone(stages);
+      assert.equal(diagnosticFinalStage(stages), null);
+      assert.deepEqual(stages, original);
+    }
+    assert.equal(diagnosticFinalStage([]), null);
+  });
+
+  test('duplicate authored occurrences receive unique display positions without repairing the record', () => {
+    const subtree = { ...node('shared', [{ ...node('word'), word: 'book', tokenIndex: 0 }]), lineageId: 'books' };
+    const forest = [node('parent', [subtree]), structuredClone(subtree), node('inspection:1')];
+    const original = structuredClone(forest);
+    const display = inspectionStageDisplay(forest);
+    assert.deepEqual(display.duplicateIds, ['shared', 'word']);
+    assert.deepEqual(duplicateStageNodeIds(display.forest), []);
+    assert.equal(display.forest.length, 3);
+    assert.equal(display.forest[0].children[0].children[0].word, 'book');
+    assert.equal(display.forest[1].children[0].tokenIndex, 0, 'the repeated pronunciation remains visible');
+    assert.deepEqual(display.identities.filter(item => item.authoredId === 'shared').map(item => item.position), ['1.1', '2']);
+    assert.deepEqual(inspectionStageDisplay(forest), display, 'display identities are deterministic');
+    assert.deepEqual(duplicateStageNodeIds(diagnosticReplayStages([inspectedStage(forest)])[0].workspaceForest), [], 'Replay uses distinct display occurrences without repairing the raw IDs');
+    display.forest[1].children[0].word = 'changed by painter';
+    assert.deepEqual(forest, original);
+  });
+
+  test('unambiguous inspection retains authored IDs and is detached from the source', () => {
+    const forest = [node('one', [{ ...node('two'), silent: true, word: 'book' }])];
+    const display = inspectionStageDisplay(forest);
+    assert.deepEqual(display.forest, forest);
+    assert.notStrictEqual(display.forest[0], forest[0]);
+    assert.deepEqual(display.identities, []);
+    assert.deepEqual(inspectionStageDisplay(null).forest, []);
+  });
+
+  test('saved Hindi gets ordinary Replay through all six authored states, including both Stage 4 copies', () => {
+    const record = JSON.parse(fs.readFileSync(new URL('../fixtures/replay-regressions/hindi-duplicate-workspace.json', import.meta.url), 'utf8'));
+    const original = structuredClone(record);
+    const projection = diagnosticReplayProjection(record.stages);
+    assert.equal(projection.stages.length, 6);
+    assert.equal(projection.ambiguousRelations.length, 0, 'the actual Hindi relations occur after the duplicated state');
+    const [standalone, inside] = [projection.stages[3].workspaceForest[1], projection.stages[3].workspaceForest[2].children[0]];
+    assert.notEqual(standalone.id, inside.id);
+    assert.equal(projection.stages[4].workspaceForest[0].children[1].children[0].id, inside.id,
+      'the copy already inside lowerV keeps its drawing identity when upperV is added');
+    for (const [stageIndex, stage] of projection.stages.entries()) {
+      assert.deepEqual(duplicateStageNodeIds(stage.workspaceForest), []);
+      const authoredByDisplay = new Map(projection.identities.filter(item => item.stageIndex === stageIndex).map(item => [item.displayId, item.authoredId]));
+      const authored = node => ({ ...node, id: authoredByDisplay.get(node.id) ?? node.id,
+        ...(node.children ? { children: node.children.map(authored) } : {}) });
+      assert.deepEqual(stage.workspaceForest.map(authored), record.stages[stageIndex].workspaceForest,
+        'the projection changes drawing IDs only, never syntax, order, words, or pronunciation');
+    }
+    const replay = prepareReplay({ derivationStages: projection.stages, sentence: record.sentence,
+      inputTokens: record.inputTokens, includePlayback: true });
+    assert.ok(replay.playbackSteps.length > 6);
+    assert.deepEqual([...new Set(replay.playbackSteps.map(step => step.sourceFrameIndex))], [0, 1, 2, 3, 4, 5]);
+    const fourth = replay.playbackSteps.findLast(step => step.sourceFrameIndex === 3);
+    const ids = new Set();
+    const visit = node => { if (node.id) ids.add(node.id); node.children?.forEach(visit); };
+    visit(fourth.replayCanvasData);
+    assert.ok(ids.has(standalone.id) && ids.has(inside.id), 'both completed copies reach the real Replay canvas');
+    assert.deepEqual(replay.playbackSteps.filter(step => step.replayKind === 'relation').map(step => step.replayRelationIdentity), [
+      { stageIndex: 4, relationIndex: 0 }, { stageIndex: 4, relationIndex: 1 }, { stageIndex: 5, relationIndex: 0 }
+    ]);
+    assert.ok(!replay.playbackSteps.some(step => /movement/i.test(step.operation)), 'duplicate display IDs must not invent a movement');
+    assert.deepEqual(record, original);
+  });
+
+  test('ambiguous current and prior targets get neutral relation moments without choosing a duplicate', () => {
+    const duplicated = [{ ...node('same'), word: 'one' }, { ...node('same'), word: 'two' }, node('probe')];
+    const first = inspectedStage(duplicated);
+    first.authoredStage.relations = [{ relation: 'Agree', anchors: { probe: 'probe', goal: 'same' }, values: { features: 'plural' } }];
+    const second = inspectedStage([node('same'), node('probe')]);
+    second.authoredStage.relations = [{ relation: 'Unfamiliar continuity', anchors: { current: 'same' }, priorAnchors: { earlier: 'same' } }];
+    const original = structuredClone([first, second]);
+    const projection = diagnosticReplayProjection([first, second]);
+    assert.equal(projection.ambiguousRelations.length, 2);
+    assert.equal(projection.stages[0].relations[0].anchors.goal, 'same');
+    assert.ok(projection.stages[0].workspaceForest.every(item => item.id !== 'same'));
+    assert.equal(projection.stages[1].relations[0].priorAnchors.earlier, 'same');
+    assert.deepEqual(projection.stages[0].relations[0].relationContractFailure.raw, first.authoredStage.relations[0]);
+    const replay = prepareReplay({ derivationStages: projection.stages, sentence: 'one two', includePlayback: true });
+    assert.equal(replay.playbackSteps.filter(step => step.replayKind === 'relation').length, 2);
+    for (let stageIndex = 0; stageIndex < 2; stageIndex++) {
+      const marks = visiblePlanFrameItems(replay.relationRenderPlan, stageIndex, new Set([0]), 0);
+      assert.ok(marks.some(item => item.kind === 'fallback' && item.relationRef.stageIndex === stageIndex));
+      assert.ok(marks.every(item => item.kind === 'fallback'), 'no specialized claim is drawn from an ambiguous reference');
+    }
+    assert.deepEqual([first, second], original);
+  });
+
+  test('display identity allocation reserves authored identifiers and stays deterministic', () => {
+    const stages = [inspectedStage([node('shared'), node('shared'), node('inspection-replay:shared:1')])];
+    const projection = diagnosticReplayProjection(stages);
+    assert.deepEqual(duplicateStageNodeIds(projection.stages[0].workspaceForest), []);
+    assert.deepEqual(diagnosticReplayProjection(stages), projection);
+    assert.equal(projection.stages[0].workspaceForest[2].id, 'inspection-replay:shared:1');
+  });
+});
+
+test('an explicitly empty workspace is not replaced by the previous stage', () => {
+  const stages = [
+    { statement: 'First', stageRecord: 'One object.', relations: [], workspaceForest: [{ id: 'a', label: 'X', children: [] }] },
+    { statement: 'Second', stageRecord: 'No objects.', relations: [], workspaceForest: [] }
+  ];
+  const original = structuredClone(stages);
+  const frames = adaptDerivationStagesForReplay(stages);
+  assert.deepEqual(frames[1].workspaceForest, []);
+  assert.deepEqual(stages, original);
+});
+
+test('authored node IDs are not collapsed by a stage-suffix spelling convention', () => {
+  const forest = ['dp_stage1', 'dp_stage3'].map(id => ({ id, label: 'DP', children: [] }));
+  const canvas = buildRenderableDerivationCanvasData(forest);
+  assert.deepEqual(canvas.children.map(node => node.id), forest.map(node => node.id));
+});
+
+test('Tree Bank snapshots keep only current parse artifacts without mutating the source bundle', () => {
+  const bundle = {
+    transientBundleField: 'not persisted',
+    analyses: [
+      {
+        tree: { id: 'root', label: 'TP', children: [] },
+        derivationStages: [],
+        transientAnalysisField: 'not persisted',
+        provenance: {
+          treeSource: 'derivationStages',
+          hasDerivationStages: false,
+          transientProvenanceField: 'not persisted'
+        }
+      }
+    ],
+    ambiguityDetected: false
+  };
+
+  const snapshot = createTreeBankBundleSnapshot(bundle);
+  const analysis = snapshot.analyses[0];
+
+  assert.equal('transientBundleField' in snapshot, false);
+  assert.equal('transientAnalysisField' in analysis, false);
+  assert.equal('transientProvenanceField' in analysis.provenance, false);
+  assert.equal(analysis.provenance.treeSource, 'derivationStages');
+  assert.deepEqual(analysis.derivationStages, []);
+  analysis.tree.label = 'Changed snapshot';
+  assert.equal(bundle.analyses[0].tree.label, 'TP');
+});
+
+test('diagnostic Replay expands references and plays a relation from an uncommitted final forest', () => {
+  const first = { id: 'first', label: 'D', word: 'The', tokenIndex: 0, children: [] };
+  const second = { id: 'second', label: 'D', word: 'the', tokenIndex: 1, children: [] };
+  const verb = { id: 'verb', label: 'V', word: 'slept', tokenIndex: 2, children: [] };
+  const authored = [
+    { statement: 'First word', stageRecord: 'The first determiner remains separate.', relations: [], workspaceForest: [first] },
+    { statement: 'Two roots', stageRecord: 'The second determiner begins a clause.',
+      relations: [{ relation: 'speech-repair replacement', anchors: { abandoned: 'first', replacement: 'second' } }],
+      workspaceForest: [{ refId: 'first' }, { id: 'ip', label: 'IP', children: [second, verb] }] }
+  ];
+  const inspected = [
+    { authoredStage: authored[0], workspaceForest: [first] },
+    { authoredStage: authored[1], workspaceForest: [first, authored[1].workspaceForest[1]] }
+  ];
+  const replayStages = diagnosticReplayStages(inspected);
+  assert.deepEqual(replayStages[1].workspaceForest, inspected[1].workspaceForest);
+  assert.equal(replayStages[1].workspaceForest[0].id, 'first');
+  const replay = prepareReplay({ derivationStages: replayStages, sentence: 'The the slept.',
+    inputTokens: ['The', 'the', 'slept'], includePlayback: true });
+  assert.ok(replay.playbackSteps.length > authored.length);
+  assert.ok(replay.playbackSteps.some((step) => step.replayRelationIdentity?.stageIndex === 1
+    && step.replayRelationIdentity.relationIndex === 0));
+  assert.equal(replay.playbackSteps.at(-1).replayCanvasData.children.length, 2);
+});
+
+test('self-contained workspaces restart inspection after a break without resurrecting stale references or Replay', () => {
+  const node = (id, word) => ({ id, label: 'N', word, children: [] });
+  const stage = (workspaceForest, relations = []) => ({
+    statement: 'Authored state', stageRecord: 'Preserved explanation', relations, workspaceForest
+  });
+  const stages = [
+    stage([node('n', 'Old'), node('only-before-break', 'Before')]),
+    stage([node('n', 'Partial update'), { refId: 'missing' }]),
+    stage([{ refId: 'n' }]),
+    stage([node('n', 'New')], [{ relation: 'Open', anchors: { current: 'n' }, priorAnchors: { prior: 'n' } }]),
+    stage([{ refId: 'n' }]),
+    stage([{ refId: 'only-before-break' }]),
+    stage([node('last', 'Last')])
+  ];
+  const original = structuredClone(stages);
+  const inspected = inspectDerivationWorkspaces(stages, { analysisIndex: 2, fieldPath: '$.analyses[2]' });
+  assert.deepEqual(inspected.map(({ workspaceForest }) => workspaceForest?.[0]?.word ?? null), [
+    'Old', null, null, 'New', 'New', null, 'Last'
+  ]);
+  assert.equal(inspected[2].blockedByStageIndex, 1);
+  assert.match(inspected[2].diagnostic.message, /history.*failed at stage 2/);
+  assert.equal(inspected[2].diagnostic.fieldPath, '$.analyses[2].derivationStages[2].workspaceForest[0].refId');
+  assert.equal(inspected[2].diagnostic.analysisIndex, 2);
+  assert.deepEqual(inspected[3].anchorChecks.map(({ status }) => status), ['resolved', 'unavailable']);
+  assert.equal(inspected[4].transitionUnavailableSinceStageIndex, 1);
+  assert.ok(inspected.every(({ replayStatus }) => replayStatus === 'not-compiled'));
+  assert.deepEqual(inspected.map(({ authoredStage }) => authoredStage), original);
+  assert.deepEqual(stages, original);
+});
+
+test('workspace inspection builds a self-contained page without altering authored content', () => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'babel-inspection-test-'));
+  try {
+    const input = path.join(directory, 'saved.json');
+    const output = path.join(directory, 'index.html');
+    const record = {
+      kind: 'authored-workspace-inspection', rawOutput: { sha256: 'test' }, repairDiagnostics: [],
+      input: { sentence: 'Mia laughed.', tokens: ['Mia', 'laughed'] },
+      payload: { text: '</script><script>untrusted()</script>' },
+      analyses: [{ analysisIndex: 0, stages: [{ stageIndex: 0,
+        authoredStage: { statement: 'Authored stage', relations: [{ values: ['unwrapped'] }] },
+        workspaceForest: [{ id: 'n', label: 'N', word: 'Mia', children: [] }]
+      }] }]
+    };
+    const original = JSON.stringify(record);
+    fs.writeFileSync(input, original);
+    const result = spawnSync(process.execPath, ['scripts/buildWorkspaceInspection.mjs', output, input], {
+      encoding: 'utf8', cwd: path.resolve(import.meta.dirname, '..')
+    });
+    assert.equal(result.status, 0, result.stderr);
+    const html = fs.readFileSync(output, 'utf8');
+    const embedded = html.match(/<script id="inspection-data" type="application\/json">([\s\S]*?)<\/script>/);
+    assert.deepEqual(JSON.parse(embedded[1])[0].record, record);
+    assert.equal(JSON.parse(embedded[1])[0].title, 'Mia laughed.');
+    assert.equal(fs.readFileSync(input, 'utf8'), original);
+    assert.ok(!html.includes('<script>untrusted()'));
+    assert.ok(!/<script[^>]+src=/.test(html));
+    assert.match(html, /connect-src 'none'/);
+    assert.match(html, /data:font\//);
+  } finally {
+    fs.rmSync(directory, { recursive: true, force: true });
+  }
 });

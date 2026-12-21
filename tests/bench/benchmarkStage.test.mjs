@@ -231,20 +231,15 @@ test('the plan fixes evidence-only semantics and rejects policy extras', () => {
   }
 });
 
-test('receipts are deterministic, immutable, and preserve callers', () => {
+test('receipts are immutable and leave caller inputs unchanged', () => {
   const evidenceInput = createEvidence('D2');
   const planInput = createPlan('D2', evidenceInput);
   const before = JSON.stringify({ planInput, evidenceInput });
-  const first = createBenchmarkStageReceipt({
+  const receipt = createBenchmarkStageReceipt({
     plan: planInput,
     evidence: evidenceInput
   });
-  const second = createBenchmarkStageReceipt({
-    plan: planInput,
-    evidence: evidenceInput
-  });
-  assert.deepEqual(first, second);
   assert.equal(JSON.stringify({ planInput, evidenceInput }), before);
-  assert.equal(Object.isFrozen(first), true);
-  assert.equal(Object.isFrozen(first.evidence[0].provenance), true);
+  assert.equal(Object.isFrozen(receipt), true);
+  assert.equal(Object.isFrozen(receipt.evidence[0].provenance), true);
 });

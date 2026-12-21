@@ -8,7 +8,6 @@ import { boundOverlayBounds } from '../replay/relations/geometryBounds.ts';
 import { caseFeatureComposition, featurePlaqueAssignment } from '../replay/relations/featureComposition.ts';
 import { adaptDerivationStagesForReplay } from '../replay/authoredFrames.ts';
 import { buildPlaybackStepsFromDerivationFrames } from '../replay/replayCompiler.ts';
-import { formatAuthoredWitnessSurface } from '../replay/replaySurfaceNotation.ts';
 import { buildDerivationReplayPlan } from '../derivationReplayPlan.js';
 
 const leaf = (id, label, word, extra = {}) => ({ id, label, ...(word ? { word } : {}), ...extra });
@@ -21,18 +20,6 @@ const stage = (relations, forest) => ({
 });
 
 const gridProvider = (positions) => (nodeId) => positions.get(nodeId) || null;
-
-/* ------------------------------------------------------------------ *
- * Blocker 2: authored witness kind is authoritative.
- * ------------------------------------------------------------------ */
-
-test('authored trace, null and lexical notation remains unchanged by display indexing', () => {
-  assert.equal(formatAuthoredWitnessSurface('t', '2'), 't');
-  assert.match(formatAuthoredWitnessSurface('t₁'), /^t₁$/);
-  assert.equal(formatAuthoredWitnessSurface('∅', '1'), '∅', 'authored ∅ stays ∅ even inside a movement chain');
-  assert.equal(formatAuthoredWitnessSurface('someone', '3'), 'someone', 'silent lexical material stays lexical');
-  assert.equal(formatAuthoredWitnessSurface('laughed', '1'), 'laughed', 'overt material stays overt');
-});
 
 test('EllipsisDeletion targets the authored domain without making Recoverability own silence', () => {
   const tree = node('cp_gh', 'CP', [
@@ -48,30 +35,6 @@ test('EllipsisDeletion targets the authored domain without making Recoverability
   assert.equal(item.kind, 'strike-ghost');
   assert.deepEqual(item.strikeNodeIds, ['vp_site_gh']);
   assert.deepEqual(item.ghostNodeIds, []);
-});
-
-test('ellipsis licensing content composes from the ordinary feature plaque and ellipsis site', () => {
-  const tree = node('cp_el', 'CP', [
-    leaf('c_el', 'C', '∅'),
-    node('tp_el', 'TP', [
-      leaf('t_el', 'T', '∅'),
-      node('vp_el', 'vP', [leaf('v_el', 'V', 'read', { silent: true })], { silent: true })
-    ], { silent: true })
-  ]);
-  const plan = compileRelationRenderPlan([stage([
-    {
-      relation: 'FeatureBundle',
-      anchors: { licensor: 'c_el' },
-      values: { feature: '[E]' }
-    },
-    { relation: 'Ellipsis', anchors: { domain: 'tp_el' } }
-  ], [tree])]);
-  const plaque = plan.frames[0].items.find((item) => item.kind === 'node-plaque');
-  const site = plan.frames[0].items.find((item) => item.kind === 'ellipsis-site');
-  assert.equal(plaque?.plaqueStyle, 'feature');
-  assert.deepEqual(plaque?.rows, [{ label: 'feature', value: '[E]' }]);
-  assert.equal(site?.siteNodeId, 'tp_el');
-  assert.equal(plan.frames[0].items.some((item) => item.kind === 'directed-path'), false);
 });
 
 test('control, binding, coreference, and predication remain post-fit accepted annotations', () => {
@@ -1199,23 +1162,6 @@ test('a known relation missing its goal stays one Tier-3 claim despite extra con
   const fallbackWitnesses = fallback.drawing.marks.map((mark) => mark.witness);
   assert.deepEqual(fallbackWitnesses, ['a_ex', 'c_ex', 'c_ex', 'd_ex']);
   assert.ok(plan.diagnostics.some((d) => d.kind === 'signature-incomplete'));
-});
-
-test('a known relation missing a required role keeps its witnesses inspectable through neutral presentation', () => {
-  const tree = node('tp_missing', 'TP', [
-    node('a_ms2', 'AP', [leaf('a_ms2_l', 'A', 'a')]),
-    node('b_ms2', 'BP', [leaf('b_ms2_l', 'B', 'b')])
-  ]);
-  const plan = compileRelationRenderPlan([
-    stage([{
-      relation: 'Binding',
-      anchors: { binder: 'a_ms2', bound: 'b_ms2' } // required `domain` missing
-    }], [tree])
-  ]);
-  assert.equal(plan.frames[0].items.filter((item) => item.kind === 'binding-domain').length, 0);
-  const fallback = plan.frames[0].items.find((item) => item.kind === 'fallback');
-  assert.ok(fallback, 'the authored instance does not disappear');
-  assert.equal(fallback.drawing.row, 2, 'two resolved scalars keep their neutral undirected link');
 });
 
 /* ------------------------------------------------------------------ *

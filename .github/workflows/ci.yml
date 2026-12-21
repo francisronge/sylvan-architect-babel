@@ -213,7 +213,7 @@ jobs:
       fail-fast: false
       matrix:
         # Keep this list, the job name and the merge below at three shards
-        # (tests/ciShardNodeRelease.test.mjs).
+        # (tests/ciChangeScope.test.mjs).
         shard: [1, 2, 3]
 
     steps:
@@ -305,7 +305,7 @@ jobs:
       fail-fast: false
       matrix:
         # Keep this list, the job name and the merge below at three shards
-        # (tests/ciShardNodeRelease.test.mjs).
+        # (tests/ciChangeScope.test.mjs).
         shard: [1, 2, 3]
 
     steps:

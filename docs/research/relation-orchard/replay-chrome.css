@@ -1403,10 +1403,6 @@ Constrain images and videos to the parent width and preserve their intrinsic asp
 :where(.babel-render-mount) .fill-current {
   fill: currentColor;
 }
-:where(.babel-render-mount) .object-contain {
-  -o-object-fit: contain;
-     object-fit: contain;
-}
 :where(.babel-render-mount) .p-0 {
   padding: 0px;
 }
@@ -1622,9 +1618,6 @@ Constrain images and videos to the parent width and preserve their intrinsic asp
 :where(.babel-render-mount) .tracking-\[0\.18em\] {
   letter-spacing: 0.18em;
 }
-:where(.babel-render-mount) .tracking-\[0\.28em\] {
-  letter-spacing: 0.28em;
-}
 :where(.babel-render-mount) .tracking-\[0\.35em\] {
   letter-spacing: 0.35em;
 }
@@ -1714,9 +1707,6 @@ Constrain images and videos to the parent width and preserve their intrinsic asp
 :where(.babel-render-mount) .text-emerald-400 {
   --tw-text-opacity: 1;
   color: rgb(52 211 153 / var(--tw-text-opacity, 1));
-}
-:where(.babel-render-mount) .text-emerald-400\/65 {
-  color: rgb(52 211 153 / 0.65);
 }
 :where(.babel-render-mount) .text-emerald-50 {
   --tw-text-opacity: 1;

@@ -271,7 +271,7 @@ test('a large malformed answer keeps the whole failure body within its bound on 
 
 test('all active routes reject an authored token address and retain the original bytes', async t => {
   isolate(t);
-  // Token addresses belong to older saved outputs (see tokenIndexRecovery.test.mjs);
+  // Token addresses belong to older saved outputs (see inputTokenAddresses.test.mjs);
   // the spell-out prompt defines no tokenIndex, so a live response with one fails.
   const payload = { derivationStages: [{ statement: 'Construct Mia smiled.', stageRecord: 'Mia is the subject of smiled.',
     relations: [], workspaceForest: [{ id: 'clause', label: 'TP', children: [

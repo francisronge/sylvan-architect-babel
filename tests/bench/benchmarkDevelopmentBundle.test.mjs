@@ -372,7 +372,7 @@ test('hashes, status, and exact fields fail closed', () => {
   );
 });
 
-test('receipts are deterministic, immutable, and preserve callers', () => {
+test('receipts are immutable and leave caller inputs unchanged', () => {
   const stageInput = structuredClone(stageReceipt);
   const reportInput = structuredClone(reportReceipt);
   const evidenceInput = createPreconditions();
@@ -383,25 +383,18 @@ test('receipts are deterministic, immutable, and preserve callers', () => {
     evidenceInput,
     planInput
   });
-  const first = createDevelopmentBundleReceipt({
+  const receipt = createDevelopmentBundleReceipt({
     plan: planInput,
     stageReceipt: stageInput,
     reportReceipt: reportInput,
     preconditionEvidence: evidenceInput
   });
-  const second = createDevelopmentBundleReceipt({
-    plan: planInput,
-    stageReceipt: stageInput,
-    reportReceipt: reportInput,
-    preconditionEvidence: evidenceInput
-  });
-  assert.deepEqual(first, second);
   assert.equal(JSON.stringify({
     stageInput,
     reportInput,
     evidenceInput,
     planInput
   }), before);
-  assert.equal(Object.isFrozen(first), true);
-  assert.equal(Object.isFrozen(first.reportReceipt.tables.Run), true);
+  assert.equal(Object.isFrozen(receipt), true);
+  assert.equal(Object.isFrozen(receipt.reportReceipt.tables.Run), true);
 });

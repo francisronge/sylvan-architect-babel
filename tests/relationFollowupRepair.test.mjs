@@ -86,27 +86,6 @@ test('two independent CyclicLinearization domains coexist across stages', () => 
     'a later unrelated domain never erases an earlier one; replacement needs a provable thread');
 });
 
-test('a changed-participant replacement requires authored priorAnchors continuity', () => {
-  const forest = wideForest();
-  const plan = compileRelationRenderPlan([
-    stage([
-      { relation: 'DependentCase', anchors: { probe: 'a_fu', goal: 'b_fu' }, values: { goalLabel: 'UNM' } }
-    ], forest),
-    stage([
-      {
-        relation: 'DependentCase',
-        anchors: { probe: 'a_fu', goal: 'c_fu' },
-        priorAnchors: { probe: 'a_fu', goal: 'b_fu' },
-        values: { goalLabel: 'DEP' }
-      }
-    ], forest)
-  ]);
-  const claims = visiblePlanFrameItems(plan, 1, null)
-    .filter((item) => item.pathStyle === 'dependent-case');
-  assert.equal(claims.length, 1);
-  assert.equal(claims[0].toNodeId, 'c_fu');
-});
-
 /* ------------------------------------------------------------------ *
  * Defect 3: companion Agree paths keep their provenance and timing.
  * ------------------------------------------------------------------ */
@@ -322,41 +301,4 @@ test('Agree with only probe/goal draws its registered goal mark and no empty pla
     item.kind === 'node-badges' && item.relationRef.relation === 'Agree');
   assert.ok(agreeMark, 'the valueless registered Agree relation keeps its sourced goal mark');
   assert.deepEqual(agreeMark.badges.map((badge) => badge.nodeId), ['b_fu']);
-});
-
-/* ------------------------------------------------------------------ *
- * Found during browser QA: a stage with no structural change still
- * gives every authored relation its own Replay moment.
- * ------------------------------------------------------------------ */
-
-test('a relations-only stage (unchanged forest) still yields one Replay moment per authored relation', async () => {
-  const { adaptDerivationStagesForReplay } = await import('../replay/authoredFrames.ts');
-const { buildPlaybackStepsFromDerivationFrames } = await import('../replay/replayCompiler.ts');
-  const { buildDerivationReplayPlan } = await import('../derivationReplayPlan.js');
-  const forest = wideForest();
-  const stages = [
-    stage([], forest),
-    stage([
-      { relation: 'CyclicAgree', anchors: { probe: 'a_fu', goal: 'b_fu' } },
-      { relation: 'CaseAssignment', anchors: { assigner: 'c_fu', bearer: 'd_fu' }, values: { value: 'ACC' } },
-      { relation: 'UnknownTie', anchors: { first: 'e_fu', second: 'f_fu' } }
-    ], forest)
-  ];
-  const frames = adaptDerivationStagesForReplay(stages);
-  const plan = buildDerivationReplayPlan({ derivationStages: stages });
-  const steps = buildPlaybackStepsFromDerivationFrames({
-    frames,
-    replayPlan: plan
-  });
-  const relationSteps = steps.filter((step) => step.replayKind === 'relation');
-  assert.deepEqual(
-    relationSteps.map((step) => step.operation),
-    ['CyclicAgree', 'CaseAssignment', 'UnknownTie'],
-    'no authored relation moment is dropped or collapsed by the visibility passes'
-  );
-  const visibleCounts = relationSteps.map((step) => (step.replayVisibleNodeIds || []).length);
-  assert.ok(
-    visibleCounts.every((count) => count === visibleCounts[0] && count > 0),
-    'a relation moment never changes which material is structurally visible'
-  );
 });

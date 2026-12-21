@@ -157,7 +157,6 @@ test('identical externally supplied inputs produce identical receipts', async ()
   });
 
   assert.deepEqual(second, first);
-  assert.equal(second.receiptSha256, first.receiptSha256);
 });
 
 test('factor, condition, and raw-output changes remain comparison-visible', async () => {

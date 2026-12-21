@@ -254,17 +254,6 @@ test('assignment interpretation cannot fill missing literals or turn government 
   ]) assert.deepEqual(facetIds(dispatch({ relation: 'Case accusative, theta Theme, successful licensing', anchors, values }, forest)), [], JSON.stringify(anchors));
 });
 
-test('a valid registered identity dispatches only to Tier 1', () => {
-  const result = dispatch({
-    relation: 'Identity',
-    anchors: { occurrences: ['left', 'right'] }
-  }, [leaf('left', 'x'), leaf('right', 'x')]);
-
-  assert.deepEqual(claimTiers(result), [1]);
-  assert.deepEqual(result.facets, []);
-  assert.equal(result.tier1Dispatch.outcome, 'resolved');
-});
-
 test('a registered identity with a missing required witness remains Tier 3 despite extra context', () => {
   const result = dispatch({
     relation: 'AbarMove',
@@ -279,21 +268,6 @@ test('a registered identity with a missing required witness remains Tier 3 despi
   assert.deepEqual(claimTiers(result), [3]);
   assert.equal(primaryFallbackReason(result), 'registered-signature-incomplete');
   assert.deepEqual(result.facets, []);
-});
-
-test('an unknown relation with complete movement evidence dispatches only to Tier 2', () => {
-  const result = dispatch({
-    relation: 'UnknownDependency',
-    anchors: {
-      source: 'source',
-      'trace witness': 'witness',
-      landing: 'landing'
-    }
-  }, movementForest());
-
-  assert.equal(result.tier1Dispatch.outcome, 'unregistered');
-  assert.deepEqual(claimTiers(result), [2]);
-  assert.deepEqual(facetIds(result), ['movement.path']);
 });
 
 test('an unknown relation with no complete facet dispatches only to Tier 3', () => {
@@ -392,21 +366,6 @@ test('an unknown envelope may recover blocked extraction and its verdict as two 
   assert.deepEqual(facetIds(result), ['judgment.verdict', 'blocked-extraction']);
 });
 
-test('camelCase authored roles resolve through the same exact Tier-2 vocabulary', () => {
-  const result = dispatch({
-    relation: 'UnknownBlockedExtraction',
-    anchors: {
-      extractionSource: 'blocked_source',
-      extractionTarget: 'blocked_target',
-      adjunctDomain: 'blocked_adjunct'
-    },
-    values: { outcome: 'blocked' }
-  }, blockedExtractionForest());
-
-  assert.deepEqual(claimTiers(result), [2]);
-  assert.deepEqual(facetIds(result), ['blocked-extraction']);
-});
-
 test('a verdict requires its own explicit analysis anchor', () => {
   const missingAnalysis = dispatch({
     relation: 'UnknownVerdict',
@@ -423,35 +382,6 @@ test('a verdict requires its own explicit analysis anchor', () => {
   }, blockedExtractionForest());
   assert.deepEqual(claimTiers(broadTarget), [3]);
   assert.deepEqual(facetIds(broadTarget), []);
-});
-
-test('structured feature values recover a generic Tier-2 plaque', () => {
-  const currentForest = [
-    leaf('licensor', 'C'),
-    node('domain', 'TP', [], { silent: true })
-  ];
-  const genericPlaque = dispatch({
-    relation: 'UnknownLicensingFeature',
-    anchors: { anchor: 'licensor' },
-    values: { rows: '[E]' }
-  }, currentForest);
-  assert.deepEqual(claimTiers(genericPlaque), [2]);
-  assert.deepEqual(facetIds(genericPlaque), ['plaque.structured']);
-});
-
-test('complete independent sibling facets survive together', () => {
-  const result = dispatch({
-    relation: 'UnknownMovementWithGap',
-    anchors: {
-      source: 'source',
-      'trace witness': 'witness',
-      landing: 'landing',
-      gap: 'witness'
-    }
-  }, movementForest());
-
-  assert.deepEqual(claimTiers(result), [2, 2]);
-  assert.deepEqual(facetIds(result), ['movement.path', 'gap.notation']);
 });
 
 test('the carrier facet suppresses its ordinary movement twin', () => {

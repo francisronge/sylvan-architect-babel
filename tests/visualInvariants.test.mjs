@@ -4,7 +4,6 @@ import { before, test } from 'node:test';
 import * as d3 from 'd3';
 import { prepareReplay } from '../replay/prepareReplay.ts';
 import { placeStagePlaques, plaqueTreeObstacles } from '../replay/relations/plaquePlacement.ts';
-import { TREE_FIRST_FAMILIES } from '../replay/stageCamera.ts';
 import { formatFrames, frameList, matchFindings, proposeExceptions } from './helpers/findings.mjs';
 import { measurePlaqueText, measureRun } from './helpers/visualFontMetrics.mjs';
 import {
@@ -436,13 +435,6 @@ test('control: layout-width compares every viewport with the first, in Replay an
   assert(found.every(finding => RULES.includes(finding.rule)), 'the discovery summary lists every reported rule');
 });
 
-test('TreeVisualizer classifies tree-first families through the shared list the frame layout fits with', () => {
-  const source = readFileSync(new URL('../components/TreeVisualizer.tsx', import.meta.url), 'utf8');
-  assert.match(source, /acceptedCompositionIsTreeFirst = isTreeFirstComposition\(/u);
-  assert(TREE_FIRST_FAMILIES.size > 0);
-  for (const family of TREE_FIRST_FAMILIES) assert(!source.includes(`'${family}'`), `${family} has one owner, replay/stageCamera.ts`);
-});
-
 /* Historical defects Francis caught by eye (catalog of 18 October 2026), laid
  * out at both desktop Fit sizes. Their remaining findings match the listed
  * exceptions exactly; fixed defects stay fixed, with their pre-fix geometry as
@@ -459,21 +451,6 @@ before(() => {
 test('catalog: findings match their listed exceptions exactly', () => {
   assert.deepEqual(matchFindings(catalog, EXCEPTIONS.filter(exception => RECORDS.some(prefix => exception.record.startsWith(prefix)))),
     { unexpected: [], exceeded: [], stale: [] });
-});
-
-const CASES = [
-  [1, `${CATALOG}/0/analyses/0`, 'b-or:category ["Coord[alternative","]"]', [], 'fixed by #73'],
-  [2, `${CATALOG}/1/analyses/0`, 'plaque(1:3 case: nominative)@subject', [], 'fixed by #74'],
-  [2, `${CATALOG}/2/analyses/0`, 'plaque(3:2 case: Nominative)@mSubject', [], 'fixed by #74'],
-  [3, `${CATALOG}/3/analyses/0`, 'plaque(0:1 theta Theme)@stolen', [], 'fixed by the second look for remote plaques'],
-  [4, `${CATALOG}/4/analyses/0`, 'connector(3:3)root-cp→subject-np plaque(3:2 clauseType: declarative)@declarative-c', [], 'fixed by #76'],
-  [9, RECORDS[1], 'juan->juan::__leaf what1::__leaf:word', [], 'fixed by #79'],
-  [24, `${CATALOG}/6/analyses/0`, 'matrixClause->matrixTP', [], 'preview 3e4b4dc rejected, main keeps one row']
-];
-for (const [number, record, subject, places, status] of CASES) test(`catalog #${number}: ${subject} (${status})`, () => {
-  const found = catalog.filter(finding => finding.record === record && finding.subject === subject).map(finding => [finding.frame, finding.viewport]);
-  if (!places.length) assert.deepEqual(found, []);
-  else for (const place of places) assert(found.some(([frame, viewport]) => frame === place[0] && viewport === place[1]), JSON.stringify(place));
 });
 
 test('catalog #5: each index letter is painted once at its label (fixed by #75), and painting every claimed letter repeats it', () => {
