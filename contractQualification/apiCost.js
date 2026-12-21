@@ -14,6 +14,8 @@ const API_PRICE_SNAPSHOT = {
     'gpt-6-astra': { provider: 'openai', input: 10, cached: 1, write: 12.5, output: 50, long: [20, 2, 25, 75] },
     'gpt-5.6-sol': { provider: 'openai', input: 4, cached: 0.4, write: 5, output: 20, long: [8, 0.8, 10, 30] },
     'claude-fable-5-1': { provider: 'anthropic', input: 10, cached: 0.25, write: 12.5, write1h: 20, output: 50 },
+    'claude-fable-5-2': { provider: 'anthropic', input: 8, cached: 0.2, write: 10, write1h: 16, output: 40, asOf: '2026-12-10' },
+    'claude-opus-5-6': { provider: 'anthropic', input: 4, cached: 0.2, write: 5, write1h: 8, output: 20, asOf: '2026-12-10' },
     'claude-opus-5-5': { provider: 'anthropic', input: 4, cached: 0.2, write: 5, write1h: 8, output: 20, asOf: '2026-10-17' },
     'claude-opus-5': { provider: 'anthropic', input: 5, cached: 0.5, write: 6.25, write1h: 10, output: 25 },
     'grok-4.6': { provider: 'xai', input: 2, cached: 0.5, write: 2, output: 6, long: [4, 1, 4, 12] }
