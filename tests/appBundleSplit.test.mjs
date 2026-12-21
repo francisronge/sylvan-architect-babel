@@ -14,23 +14,27 @@ const root = fileURLToPath(new URL('..', import.meta.url));
 
 // Bundle checks inspect the same in-memory production output. A filtered
 // component test must not start a Vite build.
-async function buildProductionApp() {
+async function buildProductionApp(app = 'internal') {
   const previous = process.env.NODE_ENV;
+  const previousApp = process.env.BABEL_APP;
   process.env.NODE_ENV = 'production';
+  process.env.BABEL_APP = app;
   try {
     const result = await viteBuild({ root, logLevel: 'silent', build: { write: false } });
     return (Array.isArray(result) ? result : [result]).flatMap(build => build.output);
   } finally {
     if (previous === undefined) delete process.env.NODE_ENV;
     else process.env.NODE_ENV = previous;
+    if (previousApp === undefined) delete process.env.BABEL_APP;
+    else process.env.BABEL_APP = previousApp;
   }
 }
 
 let production;
 const productionOutputs = () => production ??= buildProductionApp();
 
-async function productionChunks() {
-  const outputs = (await productionOutputs()).filter(output => output.type === 'chunk');
+async function productionChunks(build = productionOutputs()) {
+  const outputs = (await build).filter(output => output.type === 'chunk');
   const byName = new Map(outputs.map(chunk => [chunk.fileName, chunk]));
   const firstLoad = new Set();
   const visit = chunk => {
@@ -41,6 +45,20 @@ async function productionChunks() {
   visit(outputs.find(chunk => chunk.isEntry));
   return { outputs, firstLoad };
 }
+
+test('public Babel ships the public workspace and defers the Library, editor and Replay', async () => {
+  const { outputs, firstLoad } = await productionChunks(buildProductionApp('public'));
+  const modules = chunks => new Set([...chunks].flatMap(chunk => Object.entries(chunk.modules)
+    .filter(([, module]) => module.renderedLength > 0).map(([id]) => path.relative(root, id))));
+  const home = modules(firstLoad), shipped = modules(outputs);
+  assert.ok(home.has('publicApp/PublicApp.tsx'));
+  assert.ok(!shipped.has('App.tsx'), 'the internal workspace must stay out of public Babel');
+  for (const id of ['components/library/Library.tsx', 'components/annotations/AnnotatedReplay.tsx',
+    'components/TreeVisualizer.tsx', 'replay/prepareReplay.ts']) {
+    assert.ok(shipped.has(id), id + ' is missing from the public build');
+    assert.ok(!home.has(id), id + ' loads on the first screen');
+  }
+});
 
 test('the lazy Library includes the first reflection without another request or a home screen download', async () => {
   const { outputs, firstLoad } = await productionChunks();
