@@ -126,7 +126,7 @@ export function indexTabs(canvas:HTMLCanvasElement) {
     const turning=folio.hasAttribute('inert');
     const frame=turning?box:folio.getBoundingClientRect();
     const scale=turning?1:box.width/frame.width;
-    const name=document.createRange();
+    const name=canvas.ownerDocument.createRange();
     for(const button of buttons) {
       const b=button.getBoundingClientRect();
       name.selectNodeContents(button);

@@ -8,7 +8,7 @@ import * as search from '../components/library/search.ts';
 const compiled = await build({
   stdin: { resolveDir: new URL('../components/', import.meta.url).pathname, loader:'tsx',
     contents: "export {default as Library} from './library/Library'; export {TreeBankDeleteDialog} from './TreeBankView';" },
-  bundle: true, write: false, platform: 'node', format: 'esm', jsx: 'automatic',
+  bundle: true, write: false, platform: 'node', format: 'esm', jsx: 'automatic', loader: { '.css': 'empty' },
   plugins: [{ name: 'local-test-dependencies', setup(builder) {
     builder.onResolve({ filter: /^[^./]/ }, ({ path: specifier }) => ({
       path: import.meta.resolve(specifier), external: true

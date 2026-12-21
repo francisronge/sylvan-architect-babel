@@ -5,7 +5,7 @@ import ts from 'typescript';
 
 const source = readFileSync(new URL('../components/AsyncTreeVisualizer.tsx', import.meta.url), 'utf8');
 const parsed = ts.createSourceFile('AsyncTreeVisualizer.tsx', source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
-const body = parsed.statements.filter(node => !ts.isImportDeclaration(node) && !ts.isExportAssignment(node))
+const body = parsed.statements.filter(node => !ts.isImportDeclaration(node) && !ts.isExportAssignment(node) && !ts.isExportDeclaration(node))
   .map(node => node.getText(parsed)).join('\n');
 const code = ts.transpile(body + '\nreturn PreparedTreeVisualizer;', { target: ts.ScriptTarget.ES2023, jsx: ts.JsxEmit.React });
 

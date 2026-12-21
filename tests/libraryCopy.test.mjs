@@ -1578,15 +1578,29 @@ test('the sleeve follows the fingers across the spread without folding back into
   }
 });
 
-test('a ribbon stays between the sheets until its tip crosses the paper edge',async t=>{
-  const w=390,h=782,frame=await take(t,w,h),layout=readingLayout(w,h);
-  const rect={left:0,top:0,width:w,height:h};
-  const button={
-    getBoundingClientRect:()=>({left:40,right:76,top:640,bottom:682}),
+// Measure the native button and its text separately as the browser does.
+function ribbonButton(left,top,width,height) {
+  const box={left,top,width,height,right:left+width,bottom:top+height};
+  return {
+    getBoundingClientRect:()=>box,
+    textBounds:()=>({...box,left:left+6,top:top+5,right:box.right-6,bottom:box.bottom-5}),
     style:{setProperty(){},removeProperty(){}},classList:{contains:()=>false},
   };
+}
+function ribbonTabs(width,height,folio) {
+  const ownerDocument={createRange(){
+    let selected;
+    return {selectNodeContents(button){selected=button;},getBoundingClientRect:()=>selected.textBounds()};
+  }};
+  return indexTabs({width,ownerDocument,getBoundingClientRect:()=>({left:0,top:0,width,height}),
+    parentElement:{querySelector:()=>folio}});
+}
+
+test('a ribbon stays between the sheets until its tip crosses the paper edge',async t=>{
+  const w=390,h=782,frame=await take(t,w,h),layout=readingLayout(w,h);
+  const button=ribbonButton(40,640,36,42);
   const folio={hasAttribute:()=>true,querySelectorAll:()=>[button]};
-  const tabs=indexTabs({width:w,getBoundingClientRect:()=>rect,parentElement:{querySelector:()=>folio}});
+  const tabs=ribbonTabs(w,h,folio);
   t.after(()=>tabs.dispose());
   const {stage,book}=frame(.874,2,false,undefined,.74);
   tabs.place(book,stage,layout,w,h,.797,false);
@@ -1605,17 +1619,11 @@ test('a ribbon stays between the sheets until its tip crosses the paper edge',as
 test('the ribbon follows the page without measuring its label on each moving frame',async t=>{
   for(const [w,h] of [[390,782],[1440,820]]){
     const frame=await take(t,w,h),layout=readingLayout(w,h);
-    let reads=0;
-    const button={
-      getBoundingClientRect(){
-        reads++;
-        return layout.single?{left:40,right:106,top:640,bottom:684}:{left:1200,right:1320,top:120,bottom:164};
-      },
-      style:{setProperty(){},removeProperty(){}},classList:{contains:()=>false},
-    };
+    const button=layout.single?ribbonButton(40,640,66,44):ribbonButton(1200,120,120,44);
+    const bounds=t.mock.method(button,'getBoundingClientRect');
+    const text=t.mock.method(button,'textBounds');
     const folio={hasAttribute:()=>true,style:{},querySelectorAll:()=>[button]};
-    const tabs=indexTabs({width:w,getBoundingClientRect:()=>({left:0,top:0,width:w,height:h}),
-      parentElement:{querySelector:()=>folio}});
+    const tabs=ribbonTabs(w,h,folio);
     t.after(()=>tabs.dispose());
     const {stage,book}=frame(.97,2,false,undefined,1);
     const draw=scale=>{
@@ -1627,14 +1635,16 @@ test('the ribbon follows the page without measuring its label on each moving fra
       return layout.single?(1-p.y)*h/2:(1+p.x)*w/2;
     };
     const ends=[.9,.94,.98].map(draw);
-    assert.equal(reads,1,'reading through the folio transform forces layout during the turn');
+    assert.equal(bounds.mock.callCount(),1,'reading through the folio transform forces layout during the turn');
+    assert.equal(text.mock.callCount(),1,'moving frames reuse the text measurement');
     for(const [i,scale] of [.9,.94,.98].entries()){
       const expected=layout.single?layout.y+(684-layout.y)*scale+7:layout.centre+(1320-layout.centre)*scale+4;
       assert.ok(Math.abs(ends[i]-expected)<.01,'the tip lost its label at '+w+'px');
     }
     tabs.invalidate();
     draw(1);
-    assert.equal(reads,2,'new labels need a new measurement');
+    assert.equal(bounds.mock.callCount(),2,'new labels need a new measurement');
+    assert.equal(text.mock.callCount(),2,'new labels need new text measurements');
   }
 });
 
@@ -1644,13 +1654,10 @@ test('the whole ribbon starts under the paper, including the curve at the foot o
   const rect={left:0,top:0,width:w,height:h};
   const buttons=Array.from({length:8},(_,i)=>{
     const left=38+77*(i%4),top=616+47*Math.floor(i/4);
-    return {
-      getBoundingClientRect:()=>({left,top,right:left+74,bottom:top+46}),
-      style:{setProperty(){},removeProperty(){}},classList:{contains:()=>false},
-    };
+    return ribbonButton(left,top,74,46);
   });
   const folio={getBoundingClientRect:()=>rect,hasAttribute:()=>false,querySelectorAll:()=>buttons};
-  const tabs=indexTabs({width:w,getBoundingClientRect:()=>rect,parentElement:{querySelector:()=>folio}});
+  const tabs=ribbonTabs(w,h,folio);
   t.after(()=>tabs.dispose());
   tabs.place(book,stage,layout,w,h,1,false);
   const {position}=tabs.mesh.geometry.attributes;
@@ -1680,14 +1687,10 @@ test('lower ribbons slide clear of the supporting hand on a spread and in paired
     const buttons=Array.from({length:8},(_,i)=>{
       const deep=layout.paired&&i>=4;
       const left=deep?x+bw+2:x,top=y+step*(deep?i-4:i);
-      return {
-        getBoundingClientRect:()=>({left,top,right:left+(deep?76:bw),bottom:top+bh}),
-        style:{setProperty(){},removeProperty(){}},classList:{contains:()=>false},
-      };
+      return ribbonButton(left,top,deep?76:bw,bh);
     });
     const folio={hasAttribute:()=>true,querySelectorAll:()=>buttons};
-    const tabs=indexTabs({width:w,getBoundingClientRect:()=>({left:0,top:0,width:w,height:h}),
-      parentElement:{querySelector:()=>folio}});
+    const tabs=ribbonTabs(w,h,folio);
     t.after(()=>tabs.dispose());
     const {mesh}=frame(1,2,false,undefined,1).hands.right;
     const {position}=mesh.geometry.attributes,index=mesh.geometry.index;

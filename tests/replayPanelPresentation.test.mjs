@@ -72,12 +72,12 @@ test('Replay start and end keep their navigation limits and scrubbing presentati
   assert.match(button(first, 'Prev'), /disabled=""/);
   assert.doesNotMatch(button(first, 'Next'), /disabled=""/);
   assert.ok(button(first, 'Play'));
-  assert.match(first, /width:0%/);
+  assert.match(first, /data-babel-replay-stage-segment="active"[^>]*><div[^>]*style="right:100%"/);
   assert.doesNotMatch(button(last, 'Prev'), /disabled=""/);
   assert.match(button(last, 'Next'), /disabled=""/);
   assert.ok(button(last, 'Replay'));
-  assert.match(last, /width:100%/);
-  assert.doesNotMatch(last, /transition-all duration-150/);
+  assert.match(last, /data-babel-replay-stage-segment="active"[^>]*><div[^>]*style="right:0%"/);
+  assert.match(last, /data-babel-replay-stage-segment="active"[^>]*><div[^>]*transition-none/);
   assert.doesNotMatch(last, /data-babel-active-relation-index=/);
 });
 
@@ -99,8 +99,8 @@ test('the stage rail has one segment per stage, sized by its steps, filled up to
   assert.deepEqual(buildReplayStageRuns(staged), [{ start: 0, count: 3 }, { start: 3, count: 2 }, { start: 5, count: 2 }],
     'a step with no stage joins the run before it');
   const html = render(properties(0, { playbackSteps: staged, activeStep: staged[4], activeStepIndex: 4, canStepForward: true }));
-  const segments = [...html.matchAll(/data-babel-replay-stage-segment="(\w+)"[^>]*style="left:calc\(([\d.]+)%[^"]*"><div[^>]*style="width:([\d.]+)%"/g)]
-    .map(([, state, left, width]) => [state, Math.round(Number(left)), Math.round(Number(width))]);
+  const segments = [...html.matchAll(/data-babel-replay-stage-segment="(\w+)"[^>]*style="left:calc\(([\d.]+)%[^"]*"><div[^>]*style="right:(-?[\d.]+)%"/g)]
+    .map(([, state, left, right]) => [state, Math.round(Number(left)), Math.min(100, Math.max(0, Math.round(100 - Number(right))))]);
   // Stage edges sit halfway between neighbouring stages' steps: (3 - 0.5) / 6 and (5 - 0.5) / 6.
   assert.deepEqual(segments, [['played', 0, 100], ['active', 42, 75], ['ahead', 75, 0]]);
   assert.match(html, /aria-valuetext="Replay 5\/7"/);

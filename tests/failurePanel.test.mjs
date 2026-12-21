@@ -1,24 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createRequire } from 'node:module';
-import { pathToFileURL } from 'node:url';
-import { build } from 'esbuild';
+import { loadTsx } from './helpers/loadTsx.mjs';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 
-const require = createRequire(import.meta.url);
-const compiled = await build({
-  entryPoints: [new URL('../components/FailurePanel.tsx', import.meta.url).pathname],
-  bundle: true, write: false, platform: 'node', format: 'esm', jsx: 'automatic',
-  plugins: [{ name: 'local-test-dependencies', setup(builder) {
-    builder.onResolve({ filter: /^[^./]/ }, ({ path: specifier }) => ({
-      path: pathToFileURL(require.resolve(specifier)).href, external: true
-    }));
-  } }]
-});
-const { default: FailurePanel, dismissesFailure } = await import(
-  `data:text/javascript;base64,${Buffer.from(compiled.outputFiles[0].text).toString('base64')}`
-);
+const { default: FailurePanel, dismissesFailure } = await loadTsx('components/FailurePanel.tsx');
 
 const evidence = {
   message: 'The response was rejected.',
