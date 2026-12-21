@@ -36,8 +36,16 @@ are not.
    tickets, below). The shared counter store and the OpenAI spend limit
    are in place (Program 5, item 4).
 4. **Hosting and the Generation Archive**: Babel stays on Vercel, which builds
-   public Babel (Program 5, item 2), and the archive is built (Program 6A);
-   what is left is the first deployment.
+   public Babel (Program 5, item 2), and the archive is built (Program 6A).
+   The first deployment remains deliberately paused. Physical phone hardware
+   testing and the hosted smoke test still need to happen before that deployment.
+
+   The clean release candidate passed the complete release gate on 21 Dec 2026
+   (6,133 offline tests, 220 Chromium/WebKit browser cases, 234 Replay analyses,
+   production and public builds, and the browser visual audit). The remaining
+   type-safety debt is explicit: `typecheck:strict-null` reports 344 errors in
+   `replay/`, which the current check counts but does not enforce. That debt is
+   not hidden with `any`, `ts-nocheck`, or blanket assertions.
 5. Run Claude Opus 5.5/high batches through `npm run qualification:anthropic` once
    the Max plan's monthly API credits can be claimed. On 2026-10-24 the claim
    option had not yet appeared in Billing. Spend only those credits.
@@ -450,7 +458,8 @@ and no server-side storage of anyone's Tree Bank.
    per visitor and 100 a day"). Public Babel distinguishes browsers with a
    signed cookie that expires at midnight UTC. Browsers blocking cookies
    share the address allowance. A network (IPv4 address or IPv6 /64) can
-   start 60 parses a day, enough for two examples each in a class of 30.
+   start 100 parses a day, matching the site-wide cap and allowing a class to
+   share one network without the old two-examples-per-student bottleneck.
    The network and site limits still apply when cookies are cleared. Each
    signed ticket gets its own 30 checks per minute, separate from the
    visitor's 30 requests per minute (`server/parseAllowance.js`). A refused parse
