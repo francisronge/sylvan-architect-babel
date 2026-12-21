@@ -135,7 +135,7 @@ test('Minimalism is the default framework, only X-bar names a projection among t
   const [xbarRest, minimalismRest] = ['xbar', 'minimalism'].map(framework => buildDerivationStagesInstruction(framework)
     .replace(/from the workspace states: [^.]+\./, 'from the workspace states: EVENTS.')
     .replace(/Label each node [^,]+, preserving/, 'Label each node NOTATION, preserving')
-    .replace(/Explain the choices [^.]+\. Do not mention/, 'FOCUS Do not mention')
+    .replace(/Explain the choices [^.]+\./, 'FOCUS.')
     .replace(/according to the analysis(, including its choice of copy or trace representation)?\./, 'according to the analysis REPRESENTATION.')
     .replace(/described in stageRecord\.( A stage may establish a complete structure at once, such as a level of representation the analysis distinguishes\.)? The last/, 'described in stageRecord. LEVELS The last'));
   assert.equal(minimalismRest, xbarRest, 'the frameworks share every other sentence of the contract');
@@ -147,6 +147,8 @@ test('the model-facing contract specifies the framework and exact input without 
     assert.match(instruction, /^Analyze the exact input within /);
     assert.equal(instruction.split('Analyze').length - 1, 1);
     assert.match(instruction, /The last stage contains the completed analysis of the input\./);
+    assert.match(instruction, /statement: a nonblank, concise stage caption naming what the stage establishes\. It is the short heading for this stage, so do not use it as the full explanation\./);
+    assert.match(instruction, /stageRecord: a nonblank prose string giving the fuller explanation .* It is the stage detail shown beneath the caption\./);
     const relationsInstruction = instruction.split('\nRelations\n')[1].split('\nInput words\n')[0];
     assert.match(relationsInstruction, /Relation names, anchor roles, and value-entry names are open; choose them to describe this analysis\./);
     assert.doesNotMatch(instruction, /\b(?:ungrammatical|illicit|grammaticality|judgment|convergence)\b/i);
