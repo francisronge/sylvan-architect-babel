@@ -1,6 +1,7 @@
 import React from 'react';
 import { submitsSentence } from '../sentenceSubmitKey';
 import AnalyzeGlyph from './AnalyzeGlyph';
+import { PLACEHOLDER_SENTENCE } from './placeholderSentence';
 
 interface SentenceFormProps {
   inputRef?: React.Ref<HTMLTextAreaElement>;
@@ -21,7 +22,7 @@ const SentenceForm: React.FC<SentenceFormProps> = ({ inputRef, value, onChange, 
         // The parse route refuses longer sentences (MAX_SENTENCE_LENGTH in server/parseApi.js).
         maxLength={600}
         className="block w-full bg-black/40 border border-white/10 rounded-2xl p-3 md:p-4 text-emerald-50 serif italic placeholder:text-emerald-500/75 focus:outline-none focus:ring-2 focus:ring-emerald-500/10 transition-all resize-none h-16 md:h-20 text-base md:text-lg shadow-inner leading-relaxed"
-        placeholder="The farmer ate the pig."
+        placeholder={PLACEHOLDER_SENTENCE}
         value={value}
         onChange={(e) => onChange(e.target.value)}
         onKeyDown={(e) => {

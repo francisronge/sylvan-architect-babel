@@ -22,6 +22,8 @@ import { EmptyWorkspace } from '../components/workspace/WorkspaceStates';
 import WaitingTree from '../components/workspace/WaitingTree';
 import FailureScreen from '../components/workspace/FailureScreen';
 import { PUBLIC_GENERATION } from './publicGeneration';
+import { loadFarmerTree } from './farmerTree';
+import { PLACEHOLDER_SENTENCE } from '../components/workspace/placeholderSentence';
 
 /**
  * Public Babel: today's first screen without the framework switch, model and
@@ -186,9 +188,17 @@ const PublicApp: React.FC<{startInLibrary?:boolean}> = ({startInLibrary}) => {
 
   const handleParse = async () => {
     if (loading) return;
-    const request = submittedGenerationRequest(input, PUBLIC_GENERATION);
+    const request = submittedGenerationRequest(input || PLACEHOLDER_SENTENCE, PUBLIC_GENERATION);
     if (!request) return;
-    await runParse(request);
+    // The box's own sentence has a finished tree. It is not the reader's work,
+    // so it is never saved. Should it not load, Babel parses the sentence.
+    const farmer = request.sentence === PLACEHOLDER_SENTENCE ? await loadFarmerTree().catch(() => null) : null;
+    if (running.current) return;
+    if (!farmer) { await runParse(request); return; }
+    setInput(request.sentence);
+    clearFailure();
+    selectAnalysis(farmer, request.sentence, 0, null);
+    setScreen('tree');
   };
 
   const resumed = useRef(false);

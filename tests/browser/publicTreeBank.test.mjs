@@ -192,6 +192,19 @@ test('public Babel opens former Notes and Canopy books at the finished tree and 
   }
 });
 
+test('Analyze on the empty box fills in its sentence and plays it at once, with no parse and nothing saved', { timeout: 60_000 }, async t => {
+  const browser = await chromium.launch({ headless: true });
+  t.after(() => browser.close());
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
+  let requests = 0;
+  await page.route('**/api/parse', route => { requests++; return route.abort(); });
+  await page.goto(server.url);
+  await page.getByRole('button', { name: 'Analyze sentence', exact: true }).click();
+  await replayShown(page);
+  await page.getByRole('button', { name: 'Tree Bank, 0 saved', exact: true }).waitFor();
+  assert.deepEqual([requests, await works(page)], [0, []]);
+});
+
 test('a reload while the tree grows picks the same parse back up, with no second start', { timeout: 120_000 }, async () => {
   const browser = await chromium.launch({ headless: true });
   try {
