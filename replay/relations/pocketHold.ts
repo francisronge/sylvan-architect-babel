@@ -102,8 +102,16 @@ export function newPocketBlocker({ pocket, owner, move }: { pocket: HeldPocket; 
   counts: (occupant: PocketOccupant) => boolean = () => true): PocketOccupant | undefined {
   const routes = earlier.filter(occupant => occupant.owner === owner && occupant.route)
     .map(piece => translateObstacle(piece, move.x, move.y));
+  // Few labels and plaques stand near a route: the area its pieces cover rules out the rest at once.
+  const left = Math.min(...routes.map(piece => piece.x)), right = Math.max(...routes.map(piece => piece.x + piece.width));
+  const crosses = (occupant: PocketOccupant) => {
+    if (!occupant.blocksConnectors) return false;
+    const ink = occupant.connectorInk ?? occupant;
+    return Math.min(occupant.x, ink.x) < right && Math.max(occupant.x + occupant.width, ink.x + ink.width) > left
+      && routes.some(piece => crossesRoute(piece, occupant));
+  };
   return later.find(occupant => !ownOccupant(owner, occupant) && counts(occupant)
-    && (blocksCarriedPocket(pocket, occupant, pocket.syntaxGap) || routes.some(piece => crossesRoute(piece, occupant)))
+    && (blocksCarriedPocket(pocket, occupant, pocket.syntaxGap) || crosses(occupant))
     && isNewOccupant(occupant, earlier, move));
 }
 

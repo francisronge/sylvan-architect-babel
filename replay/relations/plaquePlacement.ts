@@ -191,16 +191,12 @@ export function thetaGridPredicateLabel(anchor: Pick<Node, 'data' | 'children'>)
   while (!String(node.data.word || '').trim() && node.children?.length === 1) node = node.children[0];
   return String(node.data.word || anchor.data.label || 'predicate');
 }
-/** Placement-only union; connector queries keep their separate attachment and ink metadata. */
-export function uniquePlaqueObstacles(obstacles: readonly PlaqueRect[]): PlaqueRect[] {
-  const unique = prepareUniquePlaqueObstacles();
-  return obstacles.filter(box => unique.add(box));
-}
-
-/** The geometry equality of uniquePlaqueObstacles: bounds, downward extent and
- * any precise curve with its padding. Other metadata never distinguishes boxes. */
-export function prepareUniquePlaqueObstacles() {
-  type Buckets = Map<number, PlaqueRect[]>;
+/** Number each box by its geometry: bounds, downward extent and any precise curve
+ * with its padding. Boxes share a number exactly when these are equal; other
+ * metadata never distinguishes them. */
+export function preparePlaqueGeometryIds(): (box: PlaqueRect) => number {
+  type Buckets = Map<number, { box: PlaqueRect; id: number }[]>;
+  let count = 0;
   const groups = new Map<string, Buckets>();
   const curves = new WeakMap<NonNullable<PlaqueRect['curve']>, Map<number | undefined, Buckets>>();
   const numeric = new Float64Array(1), words = new Uint32Array(numeric.buffer);
@@ -215,8 +211,7 @@ export function prepareUniquePlaqueObstacles() {
     return seen;
   };
   const plain = group('');
-  /** Whether an equal box was added already; `insert` adds this one when not. */
-  const find = (box: PlaqueRect, insert: boolean) => {
+  return box => {
     let seen = plain;
     if (box.curve) {
       let pads = curves.get(box.curve);
@@ -236,16 +231,13 @@ export function prepareUniquePlaqueObstacles() {
     key = hashNumber(box.y, key); key = hashNumber(box.width, key); key = hashNumber(box.height, key);
     key ^= Number(Boolean(box.extendsDownward));
     const bucket = seen.get(key);
-    if (bucket?.some(other => same(box.x, other.x) && same(box.y, other.y)
+    const known = bucket?.find(({ box: other }) => same(box.x, other.x) && same(box.y, other.y)
       && same(box.width, other.width) && same(box.height, other.height)
-      && Boolean(box.extendsDownward) === Boolean(other.extendsDownward))) return true;
-    if (insert) { if (bucket) bucket.push(box); else seen.set(key, [box]); }
-    return false;
-  };
-  return {
-    /** True for the first box of its geometry. */
-    add: (box: PlaqueRect) => !find(box, true),
-    has: (box: PlaqueRect) => find(box, false)
+      && Boolean(box.extendsDownward) === Boolean(other.extendsDownward));
+    if (known) return known.id;
+    const entry = { box, id: count++ };
+    if (bucket) bucket.push(entry); else seen.set(key, [entry]);
+    return entry.id;
   };
 }
 
@@ -1031,6 +1023,8 @@ type PlaqueLifetime = {
   syntaxGap?: number;
   /** Search only pockets whose centre lies nearer the anchor than this. */
   searchWithin?: number;
+  /** The one pocket the caller would keep: a claim no route lets stand there is left out. */
+  only?: Pick<PlaqueRect, 'x' | 'y'>;
   /** Measured Case source boxes; without them Case arrows leave estimated labels. */
   caseSources?: CaseSourceRects;
 };
@@ -1202,6 +1196,11 @@ export function placeStagePlaques(items: RelationPlanItem[], nodes: Node[], obst
       return points.slice(1).reduce((length, point, i) =>
         length + Math.hypot(point.x - points[i].x, point.y - points[i].y), 0) ** 2;
     };
+    // What every list of a column's lanes uses, whatever its bound.
+    type ColumnPrecursor = { x: number; dx: number; merged?: number[][]; hints?: number[]; arrows: Map<number, { chord: number; distance?: number }> };
+    /** The columns a scan searches and what is known of each: the same for every scan of
+     * this request, whichever arrow routes it tries. */
+    let scanColumns: { xs: number[]; columnIntervals: ReturnType<typeof preparePlaqueColumnIntervals>; known: Map<number, ColumnPrecursor> } | undefined;
     const select = () => {
       const priorClears = (prior: PlaquePlacement) => space ? space.acceptsConnector(prior)
         : (!caseClears || caseClears(prior)) && collectionPlaqueClears(prior, nodes, occupied);
@@ -1268,16 +1267,16 @@ export function placeStagePlaques(items: RelationPlanItem[], nodes: Node[], obst
         const horizontalGap = (x: number) => request.caseAssignment
           ? Math.max(x - sourceX, sourceX - x - width, 0) : Math.abs(x + width / 2 - anchor.x);
         const collectionSpace = request.collectionRows?.length && !space ? prepareCollectionPlaqueSpace(nodes, occupied) : undefined;
-        const connectorColumns = request.collectionRows?.length ? candidates.flatMap(box => {
+        const connectorColumns = scanColumns || !request.collectionRows?.length ? [] : candidates.flatMap(box => {
           const candidate = { ...box, collectionRows: request.collectionRows };
           return (space?.connectorCandidateXs?.(candidate) ?? collectionSpace?.candidateXs(candidate) ?? [])
             .flatMap(x => [x, x - 16, x + 16]);
-        }) : [];
-        const xs = [...new Set([...candidates.map(box => box.x), ...connectorColumns, ...searched.flatMap(box =>
+        });
+        const { xs, columnIntervals, known } = scanColumns ??= { known: new Map(), xs: [...new Set([...candidates.map(box => box.x), ...connectorColumns, ...searched.flatMap(box =>
           [box.x - width - scanGap, box.x + box.width + scanGap])])]
-          .sort((a, b) => horizontalGap(a) - horizontalGap(b));
+          .sort((a, b) => horizontalGap(a) - horizontalGap(b)),
         // Columns stand scanGap beside their obstacles; the plain gap absorbs the rounding of that sum.
-        const columnIntervals = preparePlaqueColumnIntervals(searched, height, scanGap, gap);
+        columnIntervals: preparePlaqueColumnIntervals(searched, height, scanGap, gap) };
         const idealY = request.caseAssignment ? anchorY + 163 - (request.caseRowY ?? 93) : anchorY - height / 2;
         /** A closed range holding every height in column `x` whose squared
          * distance can be below `bound`: that distance is at least the vertical
@@ -1304,8 +1303,6 @@ export function placeStagePlaques(items: RelationPlanItem[], nodes: Node[], obst
           const high = Math.max(...sourceYs) - Math.min(...targetOffsets) + reach;
           return Number.isFinite(low) && Number.isFinite(high) ? [low, high] : undefined;
         };
-        // What every list of a column's lanes uses, whatever its bound.
-        type ColumnPrecursor = { x: number; dx: number; merged?: number[][]; hints?: number[]; arrows: Map<number, { chord: number; distance?: number }> };
         // One column's lanes nearer than `bound`, nearest first, ties in the lane
         // order of a scan of the columns in gap order. A larger bound only adds
         // lanes after these, in the same order; `complete` when it adds none.
@@ -1388,7 +1385,7 @@ export function placeStagePlaques(items: RelationPlanItem[], nodes: Node[], obst
         // the first accepted pocket in that order the scan's, so no farther one
         // is checked. A column lists only the lanes within a few times its rank
         // and lists more once those are checked.
-        type PocketColumn = ColumnPrecursor & { index: number; gap: number; key: number; lanes: Array<{ y: number; distance: number }>; listed: number; next: number };
+        type PocketColumn = { column: ColumnPrecursor; index: number; gap: number; key: number; lanes: Array<{ y: number; distance: number }>; listed: number; next: number };
         const columns = createMinQueue<PocketColumn>((a, b) => a.key - b.key || a.index - b.index);
         let opened = 0, checks = 0;
         for (;;) {
@@ -1396,7 +1393,9 @@ export function placeStagePlaques(items: RelationPlanItem[], nodes: Node[], obst
             const dx = horizontalGap(xs[opened]), gap = dx * dx;
             if (gap >= within) { opened = xs.length; break; }
             if (nearest && gap > nearest.key) break;
-            columns.push({ index: opened, x: xs[opened], dx, gap, key: gap, lanes: [], listed: 0, next: 0, arrows: new Map() });
+            let column = known.get(xs[opened]);
+            if (!column) known.set(xs[opened], column = { x: xs[opened], dx, arrows: new Map() });
+            columns.push({ column, index: opened, gap, key: gap, lanes: [], listed: 0, next: 0 });
             nearest = columns.peek();
           }
           const column = columns.pop();
@@ -1404,12 +1403,12 @@ export function placeStagePlaques(items: RelationPlanItem[], nodes: Node[], obst
           if (column.next === column.lanes.length) {
             // A longer list repeats the lanes already checked first.
             const bound = Math.min(within, Math.max(4 * column.key, column.key + POCKET_LANE_REACH ** 2));
-            const { lanes, complete } = columnLanes(column, bound);
+            const { lanes, complete } = columnLanes(column.column, bound);
             column.lanes = lanes; column.listed = complete ? Infinity : bound;
           } else {
             const { y } = column.lanes[column.next++];
             if (checks++ === LOCAL_POCKET_CHECK_LIMIT) break;
-            const box = clear({ x: column.x, y, width, height });
+            const box = clear({ x: column.column.x, y, width, height });
             if (box) { placement = box; break; }
           }
           if (column.next < column.lanes.length) column.key = Math.max(column.gap, column.lanes[column.next].distance);
@@ -1488,6 +1487,14 @@ export function placeStagePlaques(items: RelationPlanItem[], nodes: Node[], obst
       }
       return { chosen, placement };
     };
+    // A caller that keeps only its own pocket needs no search where no route clears it.
+    const only = lifetime?.only;
+    if (only) {
+      const pocket = { x: only.x, y: only.y, width, height };
+      let clears = clear(pocket);
+      if (!clears && sourceRect) { bendRoutes = true; clears = clear(pocket); bendRoutes = false; }
+      if (!clears) continue;
+    }
     let { chosen, placement } = select();
     // The plain arrow stays wherever it bends visibly in every scene it is
     // drawn in; only one that clears there but runs too straight is re-placed.

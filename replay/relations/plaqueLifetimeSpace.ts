@@ -6,7 +6,7 @@ import {
   collectionPlaqueSpace,
   exactNumber,
   prepareConnectorScene,
-  prepareUniquePlaqueObstacles,
+  preparePlaqueGeometryIds,
   projectPlaqueContent,
   type CaseSourceRects,
   type ConnectorScene,
@@ -39,40 +39,36 @@ export function prepareLifetimePlaqueSpaces(caseSources?: CaseSourceRects) {
     if (!scene || scene.nodes !== nodes) connectorScenes.set(obstacles, scene = prepareConnectorScene(nodes, obstacles));
     return scene;
   };
-  // Which obstacles of a scene differ from those of the scene before it in some
-  // lifetime. Equal plain boxes stay equal under one shared translation; curves
-  // are always rechecked, since translation rebuilds their points.
-  const changes = new WeakMap<readonly PlaqueRect[], WeakMap<readonly PlaqueRect[], number[]>>();
-  const changedSince = (previous: readonly PlaqueRect[], obstacles: readonly PlaqueRect[]) => {
-    let byPrevious = changes.get(obstacles), changed = byPrevious?.get(previous);
-    if (!changed) {
-      const prior = prepareUniquePlaqueObstacles();
-      previous.forEach(box => { if (!box.curve) prior.add(box); });
-      changed = [];
-      obstacles.forEach((box, index) => { if (box.curve || !prior.has(box)) changed!.push(index); });
-      if (!byPrevious) changes.set(obstacles, byPrevious = new WeakMap());
-      byPrevious.set(previous, changed);
-    }
-    return changed;
+  // Lifetimes meet the same translated scene arrays again and again: number each box's
+  // geometry once, so that a lifetime tells a box it already holds by its number.
+  const geometryId = preparePlaqueGeometryIds();
+  const numbered = new WeakMap<readonly PlaqueRect[], { ids: Uint32Array; encloses: boolean }>();
+  const numbersOf = (boxes: readonly PlaqueRect[]) => {
+    let numbers = numbered.get(boxes);
+    if (!numbers) numbered.set(boxes, numbers = { ids: Uint32Array.from(boxes, geometryId), encloses: boxes.some(box => box.enclosedPlaques) });
+    return numbers;
   };
-  /** uniquePlaqueObstacles over every scene's translated fixed and added boxes, in
-   * order. A box equal to one the preceding scene contributed at the same
-   * translation is already present, and need not be tested again. */
+  let holds = new Uint32Array(1024), lifetime = 0;
+  /** The first box of each geometry among every scene's translated fixed and added boxes, in order. */
   const lifetimeObstacles = (scenes: readonly LifetimeScene[]) => {
-    const unique = prepareUniquePlaqueObstacles(), obstacles: PlaqueRect[] = [];
-    let previous: LifetimeScene | undefined;
+    const obstacles: PlaqueRect[] = [];
+    if (++lifetime === 0xffffffff) { holds.fill(0); lifetime = 1; }
+    const isNew = (id: number) => {
+      if (id >= holds.length) { const grown = new Uint32Array(Math.max(id + 1, holds.length * 2)); grown.set(holds); holds = grown; }
+      if (holds[id] === lifetime) return false;
+      holds[id] = lifetime;
+      return true;
+    };
     for (const scene of scenes) {
-      const fixed = translate(scene.obstacles, scene.dx, scene.dy), owner = scene.owner;
-      const blocks = (box: PlaqueRect) => owner === undefined || !box.enclosedPlaques?.has(owner);
-      const carried = previous && Object.is(previous.dx, scene.dx) && Object.is(previous.dy, scene.dy) && previous.owner === owner;
-      if (carried) for (const index of changedSince(previous!.obstacles, scene.obstacles)) {
-        if (blocks(fixed[index]) && unique.add(fixed[index])) obstacles.push(fixed[index]);
-      } else for (const box of fixed) if (blocks(box) && unique.add(box)) obstacles.push(box);
-      if (!carried || scene.added !== previous!.added) for (const added of scene.added) {
-        const box = translateObstacle(added, scene.dx, scene.dy);
-        if (unique.add(box)) obstacles.push(box);
+      const fixed = translate(scene.obstacles, scene.dx, scene.dy), { ids, encloses } = numbersOf(fixed), owner = scene.owner;
+      for (let index = 0; index < ids.length; index++) {
+        if (holds[ids[index]] === lifetime || encloses && owner !== undefined && fixed[index].enclosedPlaques?.has(owner)) continue;
+        if (isNew(ids[index])) obstacles.push(fixed[index]);
       }
-      previous = scene;
+      for (const added of scene.added) {
+        const box = translateObstacle(added, scene.dx, scene.dy);
+        if (isNew(geometryId(box))) obstacles.push(box);
+      }
     }
     return obstacles;
   };
