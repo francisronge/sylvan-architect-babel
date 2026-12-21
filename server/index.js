@@ -28,7 +28,8 @@ import { staticOptions } from './staticAssets.js';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const checkoutRoot = path.resolve(__dirname, '..');
-const distPath = path.join(checkoutRoot, 'dist');
+// Tests of the API point this away from whatever build the checkout holds.
+const distPath = path.resolve(process.env.BABEL_DIST_DIR || path.join(checkoutRoot, 'dist'));
 
 const app = express();
 const port = Number(process.env.PORT || 3000);
