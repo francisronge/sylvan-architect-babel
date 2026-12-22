@@ -10,7 +10,7 @@ import { volume } from './volume';
 import { imprint } from './imprint';
 import { indexTabs } from './tabs';
 import { CAST_TIME, castView, type Carry } from './carry';
-import { copying, LIFT_PAIR, WRITE_COPY } from './copying';
+import { copying, LIFT_PAIR, overDesk, WRITE_COPY, WRITTEN } from './copying';
 import type { Plates } from '../facsimile';
 import { paperTransform, type CloseUp } from '../closeUp';
 import { ENTRANCE, torrent } from './torrent';
@@ -133,7 +133,9 @@ export async function enterLibrary(canvas: HTMLCanvasElement, events: Visitors, 
   let printing:string|undefined,skipOnPrint=false;
   let carrying=false;
   let scribe:ReturnType<typeof copying>|undefined;
-  let pairTime:number|undefined, written=0;
+  // A blank book left on the desk until its reader has walked away.
+  let blank:ReturnType<typeof copying>|undefined;
+  let pairTime:number|undefined, written=0, wet=0;
   let inventory:Shelves|undefined,queued:Shelves|undefined;
   const clearHover=()=>{
     window.clearTimeout(previewTimer);
@@ -173,13 +175,14 @@ export async function enterLibrary(canvas: HTMLCanvasElement, events: Visitors, 
     // their controls, and keep them on screen after a click disables them.
     // Paint the type for the binding we actually draw in both directions.
     viewport.toggleAttribute('data-page-open',active?.fraction===1);
-    setView(camera,view);
+    const eye=scribe&&pairTime!==undefined?overDesk(view,camera.aspect,pairTime):view;
+    setView(camera,eye);
     let focus=0;
     green.group.visible=false;
     tabs.mesh.visible=false;
     if(scribe&&pairTime!==undefined){
       storm.show(fixed,time);
-      scribe.show(pairTime,written,time);
+      scribe.show(pairTime,written,time,wet);
     }else if (active && (active.ref.kind==='book'||active.fraction>CATALOGUE_LIFT)) {
       const {ref,fraction,returning}=active;
       const catalogue=ref.kind==='catalogue';
@@ -248,7 +251,7 @@ export async function enterLibrary(canvas: HTMLCanvasElement, events: Visitors, 
       const p=spinePosition(lit);
       uniform.highlight.value.set(p.x,p.y,p.z,amount);
     }
-    reflecting=silver.reflect(view,camera,time,focus>.75,stride,scribe?.cast);
+    reflecting=silver.reflect(eye,camera,time,focus>.75,stride,scribe?.cast);
     // Turning in place preserves the sight line from the eye to the
     // floating book. After a step the railing or the sides of the hall
     // can hide the book, so we still need the depth of the room.
@@ -554,27 +557,34 @@ export async function enterLibrary(canvas: HTMLCanvasElement, events: Visitors, 
     const from=shelfView(ref.slot,HANDOVER,true);
     const to=recess(from.z>0?1:-1,true);
     silver.primeReflection();
-    scribe=copying(world,green,pair,plates);
+    scribe=copying(world,green,pair,plates,from.z>0?1:-1);
     carrying=true;
-    written=0;
+    written=wet=0;
     startShots([...shots,carryThroughHall(ref,walk(from,to),false),{
       seconds:LIFT_PAIR+WRITE_COPY,draw(t){
         const now=t*(LIFT_PAIR+WRITE_COPY);
         pairTime=Math.min(now,LIFT_PAIR);
-        written=1.04*interval(now,LIFT_PAIR-.24,LIFT_PAIR+WRITE_COPY);
+        written=wet=WRITTEN*clamp((now-LIFT_PAIR+.1)/(WRITE_COPY+.1));
       },
     }],'copy');
     return true;
   }
+  function clearDesk(){
+    blank?.dispose();
+    blank=undefined;
+  }
   function returnOriginal(ref:Bound){
     const to=shelfView(ref.slot,HANDOVER,true);
+    // Nothing was kept, so the ink leaves the page as the pen goes back.
     startShots([{seconds:LIFT_PAIR*.79,draw(t){
-      pairTime=(1-t)*LIFT_PAIR;
+      pairTime=(1-interval(t,.05,1.07)/interval(1,.05,1.07))*LIFT_PAIR;
+      wet=WRITTEN*(1-interval(t,0,.19));
     },end(){
       pairTime=undefined;
-      scribe?.dispose();
+      scribe?.leave();
+      blank=scribe;
       scribe=undefined;
-    }},carryThroughHall(ref,walk(view,to),true),hold(ref,true,.87,'shelve')]);
+    }},carryThroughHall(ref,walk(view,to),true),hold(ref,true,.87,'shelve'),{seconds:0,draw(){},end:clearDesk}]);
   }
   function deliver(target?:Shelving) {
     settle();
@@ -925,6 +935,7 @@ export async function enterLibrary(canvas: HTMLCanvasElement, events: Visitors, 
     visibility.disconnect();
     viewport.removeAttribute('data-page-open');
     scribe?.dispose();
+    clearDesk();
     release();
   },{once:true});
   return { read,close,go,stairs,setBooks,introduction,settle,skipJourney,printed,deliver,makeCopy,inspect,binding,

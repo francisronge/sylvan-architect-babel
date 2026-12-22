@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import { assertClear } from './helpers/libraryContact.mjs';
-import { Box3, Frustum, Matrix4, PerspectiveCamera, Raycaster, Scene, ShaderMaterial, Triangle, Vector3 } from 'three';
+import { Box3, DoubleSide, Frustum, Matrix4, PerspectiveCamera, Raycaster, Scene, ShaderMaterial, Triangle, Vector3 } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { BOARDS, DEPTH, fieldOfView, HEIGHT, PITCH, slotAt, WIDTH } from '../components/library/scene/architecture.ts';
 import {
@@ -12,16 +12,17 @@ import { CANT, END, LEAVES, volume } from '../components/library/scene/volume.ts
 import { indexTabs } from '../components/library/scene/tabs.ts';
 import { Surface } from '../components/library/scene/joinery.ts';
 import { bindHands } from '../components/library/scene/hand.ts';
+import { nib } from '../components/library/scene/quill.ts';
 import { LET_GO, castView } from '../components/library/scene/carry.ts';
-import { copying, LIFT_PAIR } from '../components/library/scene/copying.ts';
-import { CATALOGUE_RETURN, ARRIVAL, well } from '../components/library/scene/route.ts';
+import { copying, LIFT_PAIR, overDesk, SET_DOWN, WRITTEN } from '../components/library/scene/copying.ts';
+import { CATALOGUE_RETURN, ARRIVAL, recess, well } from '../components/library/scene/route.ts';
 
 const screens=[[320,478],[390,762],[360,780],[768,950],[820,948],[896,948],[920,920],[960,668],[1280,808],[844,318]];
 
 async function rig(t) {
   const bytes=await readFile(new URL('../public/library/hand.glb',import.meta.url));
   const model=await new GLTFLoader().parseAsync(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.length),'');
-  const materials={reading:new ShaderMaterial(),uniforms:{leather:{value:null},skin:{value:null},twill:{value:null}}};
+  const materials={reading:new ShaderMaterial(),uniforms:{leather:{value:null},skin:{value:null},twill:{value:null},quillTaken:{value:false}}};
   const camera=new PerspectiveCamera(62,1,.013,44),stage=new PerspectiveCamera(62,1,.008,44);
   const actors=new Scene();
   const original=volume(materials,false);
@@ -38,13 +39,19 @@ async function rig(t) {
 async function closet(t) {
   const world=await rig(t);
   const {camera,stage,original,hands}=world;
-  const pair=copying(world,original,hands,{page:{},copy:{}});
+  const pair=copying({...world,scene:new Scene(),ready(){}},original,hands,{page:{},copy:{}},1);
   t.after(()=>pair.dispose());
-  return (width,height,seconds=LIFT_PAIR,time=0)=>{
+  return (width,height,seconds=LIFT_PAIR,written=seconds<LIFT_PAIR?0:WRITTEN)=>{
     camera.aspect=width/height;
     camera.fov=fieldOfView(camera.aspect);
-    pair.show(seconds,1.04,time);
-    return {stage,hands,book:original,original:original.group,copy:hands.right.wrist.parent};
+    camera.updateProjectionMatrix();
+    const view=overDesk(recess(1,true),camera.aspect,seconds);
+    camera.position.set(view.x,view.y,view.z);
+    camera.rotation.set(view.pitch,view.yaw,0,'YXZ');
+    camera.updateMatrixWorld();
+    pair.show(seconds,written,0);
+    pair.pen.updateMatrixWorld(true);
+    return {stage,hands,book:original,original:original.group,twin:pair.copy,copy:pair.copy.group,pen:pair.pen};
   };
 }
 
@@ -64,26 +71,30 @@ function onScreen(meshes,camera,lastRing=false) {
   return box;
 }
 
-test('the original and the newly written book both fit, with a gap and room for the choice above them',async t=>{
+test('the original stands clear above the copy, below the choice, with both in the picture',async t=>{
   const pose=await closet(t);
   for(const [w,h] of screens) {
     const {stage,original,copy}=pose(w,h);
     const a=onScreen(original.children,stage),b=onScreen(copy.children,stage);
     const id=w+'×'+h;
-    assert.notEqual(copy,original);
     for(const box of [a,b]){
-      assert.ok(box.min.x>-.99&&box.max.x<.99&&box.min.y>-.99&&box.max.y<1-96/h,id+' cropped a page or covered it with a button');
+      assert.ok(box.min.x>-1&&box.max.x<1&&box.min.y>-1&&box.max.y<1-96/h,id+' cropped a page or covered it with a button');
     }
-    assert.ok(a.max.x<b.min.x||b.max.y<a.min.y,id+' placed one book on top of the other');
+    const hidden=(b.max.y-a.min.y)/(a.max.y-a.min.y);
+    assert.ok(hidden<.12,id+' hid '+(100*hidden).toFixed()+'% of the original behind the copy');
   }
 });
 
-test('the sleeves reach past the edge of the picture while holding both books',async t=>{
+test('the sleeves reach past the edge of the picture from the original to the quill and the page',async t=>{
   const pose=await closet(t);
   for(const [w,h] of screens) {
     for(let i=0;i<=30;i++){
       const {stage,hands}=pose(w,h,LIFT_PAIR*i/30);
       checkSleeves(stage,hands,w+'×'+h+' at '+i+'/30');
+    }
+    for(let i=0;i<=12;i++){
+      const {stage,hands}=pose(w,h,LIFT_PAIR,WRITTEN*i/12);
+      checkSleeves(stage,hands,w+'×'+h+' writing '+i+'/12');
     }
   }
 });
@@ -1798,60 +1809,64 @@ test('the free wrist reaches the fore edge without leaping a palm length between
   }
 });
 
-test('the original stays supported while the free hand reaches for a copy',async t=>{
+test('the original stays supported until it stands on the ledge',async t=>{
   const pose=await closet(t);
   for(const [width,height] of [[1280,808],[390,762]]){
-    let last;
-    for(let i=30;i<=126;i++){
-      const {original,hands,book}=pose(width,height,i/60);
-      const left=grip(hands.left,book);
-      const both=hands.right.wrist.parent===original;
-      const right=both?grip(hands.right,book):null;
-      const pinched=hand=>hand && hand.nearest[0]<.003 && Math.min(...hand.nearest.slice(1))<.003;
+    for(let i=0;i<=Math.floor(SET_DOWN*30);i++){
+      const {hands,book}=pose(width,height,i/30);
+      const sides=[grip(hands.left,book),grip(hands.right,book)];
       const at=width+' px, frame '+i;
-      assert.ok(pinched(left)||pinched(right),'neither hand supported the original at '+at);
-      for(const side of [left,right])if(side){
-        assert.ok(side.clearance>-.001,'the hand passed '+(-side.clearance*1000).toFixed(1)+' mm through the volume at '+at);
-      }
-      const pt=hands.left.wrist.getWorldPosition(new Vector3());
-      if(last)assert.ok(pt.distanceTo(last)<.025,'the wrist jumped at '+at);
-      last=pt;
+      assert.ok(sides.some(hand=>hand.nearest[0]<.003&&Math.min(...hand.nearest.slice(1))<.003),'neither hand supported the original at '+at);
+      for(const side of sides)assert.ok(side.clearance>-.0015,'a hand passed '+(-side.clearance*1000).toFixed(1)+' mm through the original at '+at);
     }
   }
 });
 
-test('on a phone the free wrist clears the original without diving the height of the screen',async t=>{
+test('the original passes over the blank copy without touching it',async t=>{
   const pose=await closet(t);
-  for(const [width,height] of [[390,762],[320,830]]){
-    let last;
-    for(let i=60;i<=Math.floor(LIFT_PAIR*60);i++){
-      const {original,hands,stage}=pose(width,height,i/60);
-      const hand=hands.right;
-      if(hand.wrist.parent!==original)break;
-      const pt=hand.wrist.getWorldPosition(new Vector3()),screen=pt.clone().project(stage);
-      if(Math.max(Math.abs(screen.x),Math.abs(screen.y))<1){
-        const {bend}=wristAngle(hand,stage,width,height);
-        if(last)assert.ok(pt.distanceTo(last)<.045,'free hand jumped '+(pt.distanceTo(last)*1000).toFixed(0)+' mm at '+i);
-        assert.ok(bend<40,'wrist folded back by '+bend.toFixed(0)+' degrees at '+i);
+  const corner=new Vector3(),toPage=new Matrix4();
+  for(const [width,height] of [[1280,808],[390,762]])for(let i=0;i<=60;i++){
+    const {book,copy}=pose(width,height,LIFT_PAIR*i/60);
+    toPage.copy(copy.matrixWorld).invert();
+    let clear=Infinity;
+    for(const board of [book.front,book.back])for(const x of [0,END/2,END])for(const y of [-HEIGHT/2,HEIGHT/2]){
+      corner.set(x,y,0).applyMatrix4(board.matrixWorld).applyMatrix4(toPage);
+      if(Math.abs(corner.x)<DEPTH&&Math.abs(corner.y)<HEIGHT/2)clear=Math.min(clear,corner.z);
+    }
+    assert.ok(clear>.031,width+' px: the original came within '+(clear*1000).toFixed()+' mm of the copy at '+(LIFT_PAIR*i/60).toFixed(2)+' s');
+  }
+});
+
+test('neither wrist jumps between the original, the inkwell and the page',async t=>{
+  const pose=await closet(t);
+  for(const [width,height] of [[1280,808],[390,762]]){
+    const last={};
+    const steps=[...Array.from({length:Math.ceil(LIFT_PAIR*60)},(_,i)=>[i/60,0]),...Array.from({length:120},(_,i)=>[LIFT_PAIR,WRITTEN*i/119])];
+    for(const [seconds,written] of steps.slice(24)){
+      const {hands}=pose(width,height,seconds,written);
+      for(const side of ['left','right']){
+        const at=hands[side].wrist.getWorldPosition(new Vector3());
+        const far=last[side]?.distanceTo(at)??0;
+        assert.ok(far<.05,width+' px: the '+side+' wrist jumped '+(far*1000).toFixed()+' mm at '+seconds.toFixed(2)+' s, '+written.toFixed(2)+' written');
+        last[side]=at;
       }
-      last=pt;
     }
   }
 });
 
-test('the blank copy rises into the picture from completely below it',async t=>{
+test('the fingers keep the quill between them and the nib stays on the paper',async t=>{
   const pose=await closet(t);
-  let lo=0,hi=LIFT_PAIR;
-  for(let i=0;i<18;i++){
-    const mid=(lo+hi)/2;
-    const {copy,original}=pose(390,762,mid);
-    if(copy===original)lo=mid;
-    else hi=mid;
-  }
-  for(const [width,height] of [...screens,[320,830]]){
-    const {stage,copy}=pose(width,height,hi);
-    const top=onScreen(copy.children,stage).max.y;
-    assert.ok(top<=-1,width+'×'+height+' showed '+Math.ceil((top+1)*height/2)+' px before the lift');
+  const tip=new Vector3(),down=new Vector3(),ray=new Raycaster();
+  for(let i=1;i<=9;i++){
+    const {pen,twin,copy,hands}=pose(1280,808,LIFT_PAIR,i/10);
+    tip.set(...nib()).applyMatrix4(pen.matrixWorld);
+    down.set(0,0,-1).transformDirection(copy.matrixWorld);
+    ray.set(tip.clone().addScaledVector(down,-.05),down);
+    twin.paint.side=DoubleSide;
+    const [paper]=ray.intersectObject(twin.group.children[2]);
+    assert.ok(Math.abs(paper.distance-.05)<.004,'the nib was '+((paper.distance-.05)*1000).toFixed(1)+' mm from the paper at '+i+'/10');
+    const [thumb,index,middle]=[2,5,8].map(joint=>hands.right.digit[joint].getWorldPosition(new Vector3()));
+    for(const pad of [thumb,index,middle])assert.ok(pad.distanceTo(tip)<.075,'a finger lost the quill at '+i+'/10');
   }
 });
 

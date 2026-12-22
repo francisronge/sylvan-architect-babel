@@ -305,6 +305,9 @@ export async function makeWorld(canvas: HTMLCanvasElement, signal?:AbortSignal) 
   return {
     camera, scene, renderer, materials, volumes, adjacent, resize, actors, stage,
     invalidate:lens.release,
+    // A book lying in the room and one in the hands use two pipelines.
+    // Link both ahead of the walk that brings them into view.
+    ready:(still:Object3D,held:Object3D)=>Promise.all([lens.compile(still,camera,scene),renderer.compileAsync(held,stage,actors)]),
     async prepare(wrist:Object3D,catalogue:Object3D) {
       await Promise.all([
         lens.compile(scene,camera),

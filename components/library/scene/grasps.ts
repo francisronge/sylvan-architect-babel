@@ -1,4 +1,4 @@
-import { Euler, Quaternion, Vector3 } from 'three';
+import { Euler, Matrix4, Quaternion, Vector3 } from 'three';
 import type { Grasp } from './hand.ts';
 
 // Wrist and joint solutions measured against the hand mesh and the book
@@ -70,6 +70,37 @@ export const READ = pose(
     [-.76845, .48738, -.30546, -.15787],
   ],
 );
+
+// The shaft of the quill lies between the thumb and two fingertips and
+// rests against the knuckle of the index. Solved on the mesh: the point
+// between the pads, and the direction from the nib to the feather.
+export const PEN_GRIP = fingerAngles(
+  [0.1228,-0.6632,-0.3694,0.2275,-0.1778,0.3757,0.5397,-0.3287,0.8382], [
+    [-0.3509,-0.3727,-0.5389,-0.6537],
+    [-0.6406,0.3156,-0.6858,0.3172],
+    [-0.6974,0.1756,-1.1516,-0.4287],
+    [-0.8614,0.2296,-0.7440,-0.5503],
+  ],
+);
+const between=new Vector3(-0.0207, 0.1112, -0.0649), towardFeather=new Vector3(-0.2882, 0.0291, 0.9571).normalize();
+// From the shaft at the fingers to the wrist. The quill can roll
+// between the pads to turn its vane towards the reader.
+export function penGrip(roll:number) {
+  const x=new Vector3(Math.cos(roll),0,Math.sin(roll));
+  x.addScaledVector(towardFeather,-x.dot(towardFeather)).normalize();
+  const z=new Vector3().crossVectors(x,towardFeather);
+  return new Matrix4().makeBasis(x,towardFeather,z).setPosition(between).invert();
+}
+
+// The left hand lies on the paper to keep the page flat.
+export const PALM = {pitch:.1,roll:-.067,height:.0352,digits:fingerAngles(
+  [-.0293,-.6066,-.6462,.0053,.0655,.1148,.5281,-.4055,.1357], [
+    [.0778,-.1916,-.5325,-.0828],
+    [.048,.0193,-.37,-.1224],
+    [.0271,.1815,-.459,-.1103],
+    [-.1286,.3544,-.3228,-.1326],
+  ],
+)};
 
 // The free hand gathers as the last two fingers curl towards the palm.
 export const RELAXED = fingerAngles(
