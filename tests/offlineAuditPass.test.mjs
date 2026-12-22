@@ -23,8 +23,9 @@ test('one pass reports each audit exactly as its own run does', async t => {
   t.after(() => rmSync(directory, { recursive: true, force: true }));
   const audit = (...args) => run(process.execPath, [script, '--fixtures', '--only', RECORD, '--jobs', '1', ...args]);
   const out = name => path.join(directory, `${name}.json`);
-  await Promise.all([audit(...VISUAL, '--out', out('visual')), audit(...CAMERA, '--out', out('camera'))]);
-  const { stdout } = await audit(...VISUAL, '--out', out('shared-visual'), ...CAMERA, '--out', out('shared-camera'));
+  const [{ stdout }] = await Promise.all([
+    audit(...VISUAL, '--out', out('shared-visual'), ...CAMERA, '--out', out('shared-camera')),
+    audit(...VISUAL, '--out', out('visual')), audit(...CAMERA, '--out', out('camera'))]);
   assert.match(stdout, new RegExp(`Visual audit: ${RECORDS} analyses, .* in one pass with the camera audit`));
   assert.match(stdout, new RegExp(`Camera audit: ${RECORDS} analyses, .* in one pass with the visual audit`));
   const read = name => {
@@ -43,9 +44,11 @@ test('one pass reports each audit exactly as its own run does', async t => {
 test('several audits pair their viewports and reports by order', async () => {
   const fails = (args, pattern) => assert.rejects(run(process.execPath, [script, '--fixtures', ...args]),
     error => pattern.test(error.stderr));
-  await fails([...VISUAL, '--out', '/dev/null', '--audit', 'camera', '--out', '/dev/null'], /Give --viewports once for each of the 2 audits/);
-  await fails([...VISUAL, ...CAMERA, '--out', '/dev/null'], /Give --out once for each of the 2 audits/);
-  await fails([...VISUAL, '--out', '/dev/null', '--audit', 'visual', '--viewports', 'mobile', '--out', '/dev/null'], /names each audit once/);
+  await Promise.all([
+    fails([...VISUAL, '--out', '/dev/null', '--audit', 'camera', '--out', '/dev/null'], /Give --viewports once for each of the 2 audits/),
+    fails([...VISUAL, ...CAMERA, '--out', '/dev/null'], /Give --out once for each of the 2 audits/),
+    fails([...VISUAL, '--out', '/dev/null', '--audit', 'visual', '--viewports', 'mobile', '--out', '/dev/null'], /names each audit once/)
+  ]);
 });
 
 test('shards merged report exactly what one pass does, and only a complete set of shards merges', async t => {
@@ -70,10 +73,12 @@ test('shards merged report exactly what one pass does, and only a complete set o
   for (const name of ['visual', 'camera']) assert.deepEqual(read(`merged-${name}.json`), read(`one-${name}.json`), name);
   const refused = (args, pattern) => assert.rejects(audit(...reports('refused'), ...args), error => pattern.test(error.stderr));
   const both = ['--merge', out('shard-1.json'), '--merge', out('shard-2.json')];
-  await refused(['--merge', out('shard-1.json')], /--merge needs shards 1\/N to N\/N of one N, each once; got 1\/2/);
-  await refused(['--merge', out('shard-1.json'), '--merge', out('shard-1.json')], /each once; got 1\/2, 1\/2/);
-  await refused(['--every', '2', ...both], /audited other analyses than this run selects/);
-  await refused(['--no-canopy', ...both], /ran other audits than this run names/);
-  await refused(['--shard', '1/2'], /--shard needs --results-out/);
-  await refused(['--shard', '3/2', '--results-out', out('x.json')], /Invalid --shard 3\/2/);
+  await Promise.all([
+    refused(['--merge', out('shard-1.json')], /--merge needs shards 1\/N to N\/N of one N, each once; got 1\/2/),
+    refused(['--merge', out('shard-1.json'), '--merge', out('shard-1.json')], /each once; got 1\/2, 1\/2/),
+    refused(['--every', '2', ...both], /audited other analyses than this run selects/),
+    refused(['--no-canopy', ...both], /ran other audits than this run names/),
+    refused(['--shard', '1/2'], /--shard needs --results-out/),
+    refused(['--shard', '3/2', '--results-out', out('x.json')], /Invalid --shard 3\/2/)
+  ]);
 });

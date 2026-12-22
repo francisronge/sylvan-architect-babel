@@ -253,6 +253,15 @@ test('the required check accounts for every CI job, and only Replay jobs skip fo
   assert.deepEqual(replayJobs?.sort(), sharded, 'the jobs that may skip for a non-Replay change are exactly the Replay jobs');
 });
 
+test('the offline shard matrix, its job name, its shard and the partition check agree on one shard count', () => {
+  const block = jobs.get('offline-tests');
+  const matrix = JSON.parse(/\n {8}shard: (\[[\d, ]+\])\n/.exec(block)?.[1] ?? 'null'), total = matrix?.length;
+  assert.deepEqual(matrix, Array.from({ length: total }, (_, index) => index + 1));
+  const counts = [/name: .*matrix\.shard \}\}\/(\d+)\)/.exec(block), /ciTestShard\.mjs .*matrix\.shard \}\}\/(\d+) /.exec(block),
+    /ciTestShard\.mjs --check (\d+) /.exec(workflow)].map(match => Number(match?.[1]));
+  assert.deepEqual(counts, [total, total, total]);
+});
+
 test('each Replay shard matrix, its job name, its shard flag and its merge agree on one shard count', () => {
   for (const [shardJob, mergeJob] of [['replay-offline-shard', 'replay-offline'], ['corpus-motion-shard', 'corpus-motion']]) {
     const block = jobs.get(shardJob), merge = jobs.get(mergeJob);

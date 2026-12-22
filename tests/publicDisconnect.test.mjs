@@ -24,6 +24,8 @@ for (const entry of ['express', 'function']) {
         OPENAI_API_KEY: 'test-only', ANTHROPIC_API_KEY: 'test-only', MOONSHOT_API_KEY: 'test-only', XAI_API_KEY: 'test-only',
         BABEL_TEST_SERVERLESS_ENTRY: entry === 'function' ? '1' : '0',
         OPENAI_BACKGROUND_POLL_INTERVAL_MS: '1000', BABEL_PROVIDER_MODEL_TIMEOUT_MS: '30000',
+        // The remote cancellation gives up after five seconds.
+        BABEL_TEST_SHORTENED_WAITS: '5000=1000',
         BABEL_SAVE_PROVIDER_RAW: '0', BABEL_REQUIRE_ORIGIN: '0', BABEL_ALLOW_NO_ORIGIN: '1', BABEL_PARSE_API_TOKEN: '',
         BABEL_TRUST_PROXY: '0', BABEL_MAX_IN_FLIGHT_PARSES: '1', BABEL_PARSE_RATE_LIMIT_PER_MINUTE: '200',
         BABEL_PARSE_DAILY_LIMIT_PER_IP: '1000', BABEL_PARSE_DAILY_LIMIT_TOTAL: '1000' }
