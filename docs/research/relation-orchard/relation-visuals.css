@@ -247,12 +247,6 @@
   stroke-linejoin: round;
   filter: drop-shadow(0 0 4px rgba(16, 185, 129, 0.3));
 }
-.babel-blocked-extraction-branch-mask {
-  fill: none;
-  stroke: #01110c;
-  stroke-width: 10px;
-  stroke-linecap: round;
-}
 .babel-blocked-extraction-path {
   fill: none;
   stroke: rgba(110, 231, 183, 0.92);
@@ -349,13 +343,6 @@
 }
 .babel-feature-row[data-feature-state="valued"] .babel-feature-text {
   fill: #6ee7b7;
-}
-.babel-feature-valued-dot {
-  fill: rgba(110, 231, 183, 0.92);
-  filter: drop-shadow(0 0 5px rgba(52, 211, 153, 0.58));
-}
-.babel-replaces-generic-relation-arrows .movement-arrow {
-  display: none !important;
 }
 .babel-agree-directed-path {
   fill: none;
@@ -475,15 +462,6 @@
   stroke: rgba(1, 8, 5, 0.82);
   stroke-width: 4px;
   paint-order: stroke;
-}
-.babel-theta-role-label {
-  fill: #6ee7b7;
-  stroke: rgba(1, 8, 5, 0.82);
-  stroke-width: 4px;
-  paint-order: stroke;
-  font: 900 32px/1 "JetBrains Mono", monospace;
-  letter-spacing: 0.02em;
-  filter: drop-shadow(0 0 5px rgba(16, 185, 129, 0.20));
 }
 .babel-pf-plate-shell {
   fill: rgba(2, 18, 13, 0.82);
@@ -674,25 +652,12 @@
   stroke-width: 4px;
   stroke-dasharray: 18 15;
 }
-.babel-lf-path-polarity {
-  stroke-width: 3.8px;
-}
 .babel-lf-arrowhead {
   fill: none;
   stroke: rgba(167, 243, 208, 0.90);
   stroke-width: 4.8px;
   stroke-linecap: round;
   stroke-linejoin: round;
-}
-.babel-lf-operator-mark {
-  fill: rgba(110, 231, 183, 0.94);
-  stroke: rgba(1, 8, 5, 0.78);
-  stroke-width: 3.8px;
-  paint-order: stroke;
-  font: 900 66px/1 "Crimson Pro", serif;
-  font-style: italic;
-  letter-spacing: 0;
-  filter: drop-shadow(0 0 5px rgba(16, 185, 129, 0.18));
 }
 .babel-strong-npi-focus-mark,
 .babel-f-projection-feature {
@@ -808,9 +773,6 @@
   stroke: rgba(167, 243, 208, 0.85);
   stroke-width: 3.2px;
 }
-.babel-enclosure-remnant-landing {
-  stroke-dasharray: none;
-}
 .babel-carrier-arrowhead {
   fill: rgba(52, 211, 153, 0.92);
   stroke: none;
@@ -857,20 +819,6 @@
   stroke: rgba(167, 243, 208, 0.92);
   stroke-width: 1.6px;
   filter: drop-shadow(0 0 2px rgba(52, 211, 153, 0.28));
-}
-.babel-lf-plate-title {
-  fill: rgba(167, 243, 208, 0.94);
-  font: 900 20px/1 "JetBrains Mono", monospace;
-  letter-spacing: 0.14em;
-  filter: drop-shadow(0 0 5px rgba(16, 185, 129, 0.12));
-}
-.babel-lf-plate-text {
-  fill: rgba(236, 253, 245, 0.88);
-  stroke: rgba(1, 8, 5, 0.72);
-  stroke-width: 2.6px;
-  paint-order: stroke;
-  font: 800 25px/1 "JetBrains Mono", monospace;
-  letter-spacing: 0.01em;
 }
 .babel-island-barrier-shadow {
   stroke: rgba(1, 8, 5, 0.92);
@@ -919,9 +867,7 @@
 .babel-transfer-domain-arc,
 .babel-transfer-access-shadow,
 .babel-transfer-access-path,
-.babel-improper-candidate-rail-shadow,
 .babel-improper-candidate-rail,
-.babel-improper-candidate-shadow,
 .babel-improper-candidate-path {
   fill: none;
   stroke-linecap: round;
@@ -930,9 +876,7 @@
 }
 .babel-transfer-phase-arc-shadow,
 .babel-transfer-domain-arc-shadow,
-.babel-transfer-access-shadow,
-.babel-improper-candidate-rail-shadow,
-.babel-improper-candidate-shadow {
+.babel-transfer-access-shadow {
   stroke: rgba(1, 9, 6, 0.9);
   stroke-width: 5.6;
 }
@@ -1105,10 +1049,6 @@
   stroke-width: 3.2px;
   filter: drop-shadow(0 0 4px rgba(16, 185, 129, 0.22));
 }
-.babel-multidominance-branch-native {
-  stroke: rgba(110, 231, 183, 0.94);
-  stroke-width: 3.2px;
-}
 .babel-argument-sharing-domain {
   fill: none;
   stroke: rgba(110, 231, 183, 0.58);
@@ -1207,7 +1147,6 @@ svg :is(
 svg :is(
   .babel-carrier-arrowhead,
   .babel-blocked-extraction-marker path,
-  .babel-lf-operator-mark,
   .babel-transfer-access-origin,
   .babel-accord-arrowhead,
   .babel-f-projection-arrowhead
