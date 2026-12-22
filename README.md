@@ -15,7 +15,7 @@ shown at the moment it happens, next to the model's own explanation of it.
 The public app will be at
 [sylvanbabel.com](https://sylvanbabel.com/). It is paused
 until launch. Meanwhile, browse the
-[Relation Orchard](https://francisronge.github.io/sylvan-architect-babel/research/relation-orchard/),
+[Relation Orchard](https://francisronge.github.io/SylvanBabel/research/relation-orchard/),
 Babel's catalogue of drawn syntactic relations.
 
 ## How it works
@@ -99,7 +99,7 @@ Saving and reopening trees also need a secure page (`https://` or
 - [Guide](docs/guide.md): reading, keeping, editing and sharing trees
 - [Roadmap](ROADMAP.md): what is left to do
 - [Documentation map](docs/README.md): how Babel is built and checked
-- [Research site](https://francisronge.github.io/sylvan-architect-babel/research/)
+- [Research site](https://francisronge.github.io/SylvanBabel/research/)
 
 ## License
 
