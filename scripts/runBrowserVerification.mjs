@@ -30,7 +30,9 @@ const receipt = { suite, required: specs, startedAt: new Date(started).toISOStri
 console.log(`Browser ${suite}: ${specs.length} required specs. Evidence: ${evidence}`);
 for (const spec of specs) console.log(`  ${spec.owner}: ${spec.file}`);
 // Each app is served once for the whole run. Vite reads BABEL_APP when it loads
-// its configuration; the spec files set their own.
+// its configuration and sets NODE_ENV to development here. The specs get the
+// environment from before that: one builds the production app.
+const environment = { ...process.env };
 const servers = [], serverEnv = {};
 for (const app of ['internal', 'public']) {
   if (!specs.some(spec => (spec.page === 'internal' ? 'internal' : spec.page && 'public') === app)) continue;
@@ -39,11 +41,11 @@ for (const app of ['internal', 'public']) {
   servers.push(server);
   serverEnv[SHARED_SERVERS[app]] = server.url;
 }
-delete process.env.BABEL_APP;
+delete environment.BABEL_APP;
 const child = spawn(process.execPath, ['--test', `--test-concurrency=${concurrency}`, '--test-timeout=600000',
   '--test-reporter=spec', '--test-reporter=tap', '--test-reporter-destination=stdout',
   `--test-reporter-destination=${tapFile}`, ...specs.map(spec => `tests/browser/${spec.file}`)], {
-  cwd: fileURLToPath(root), stdio: ['ignore', 'inherit', 'inherit'], env: { ...process.env, ...serverEnv,
+  cwd: fileURLToPath(root), stdio: ['ignore', 'inherit', 'inherit'], env: { ...environment, ...serverEnv,
     GOMAXPROCS: buildConcurrency,
     BABEL_BROWSER_VIDEO: video ? '1' : '0',
     BABEL_BROWSER_EVIDENCE: evidence,

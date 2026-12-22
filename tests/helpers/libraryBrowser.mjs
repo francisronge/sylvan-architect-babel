@@ -38,9 +38,17 @@ export const launchArgs = process.platform === 'darwin'
 // contexts; one that times the first shaders launches a browser of its own.
 export let server;
 const browsers=new Map();
+let compiled=false;
 const sharedBrowser=async options=>{
   const key=JSON.stringify(options);
   if(!browsers.get(key)?.isConnected())browsers.set(key,await chromium.launch(options));
+  // Vite compiles the app at its first visit, which no case should be timing.
+  if(!compiled){
+    const page=await browsers.get(key).newPage();
+    await page.goto(server.url,{waitUntil:'networkidle'});
+    await page.close();
+    compiled=true;
+  }
   return browsers.get(key);
 };
 test.before(async()=>{server=await startBrowserTestServer({root});});
