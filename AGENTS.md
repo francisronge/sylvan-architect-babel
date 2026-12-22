@@ -1,4 +1,4 @@
-# Sylvan Architect Babel
+# Sylvan Babel
 
 Frontier models author syntactic derivations for a sentence. Babel validates
 them, derives final trees and Replay, and draws them as interactive D3 trees with

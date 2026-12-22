@@ -1,5 +1,5 @@
 ---
-title: Sylvan Architect Babel Research
+title: Sylvan Babel Research
 permalink: /
 ---
 
