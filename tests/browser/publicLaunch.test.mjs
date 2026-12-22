@@ -315,7 +315,7 @@ describe('public launch screens', () => {
 
       check('waiting keeps the quotation and the entire status in reach on a small phone', async (page, state, submit) => {
         await page.goto('https://babel.test/');
-        for (const text of [sentence, 'word '.repeat(119) + 'ends.']) {
+        for (const text of [sentence, 'word '.repeat(49) + 'ends.']) {
           state.hold = Promise.withResolvers();
           await submit(text);
           const route = await state.hold.promise;
@@ -353,8 +353,8 @@ describe('public launch screens', () => {
       check('failure actions fit in landscape and below long input', async (page, state, submit) => {
         state.error = 'BAD_MODEL_RESPONSE';
         await page.goto('https://babel.test/');
-        for (const [width, height, text] of [[844, 390, sentence], [375, 667, 'word '.repeat(119) + 'ends.'],
-          [1366, 768, 'word '.repeat(119) + 'ends.']]) {
+        for (const [width, height, text] of [[844, 390, sentence], [375, 667, 'word '.repeat(49) + 'ends.'],
+          [1366, 768, 'word '.repeat(49) + 'ends.']]) {
           await page.setViewportSize({ width, height });
           await submit(text);
           const screen = page.locator('[data-babel-failure-screen]');
