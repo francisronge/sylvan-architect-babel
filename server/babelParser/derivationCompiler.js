@@ -64,9 +64,7 @@ const getFrameWorkspaceForest = (frame) => (
 );
 
 const canonicalizeDerivationRootCandidateForSentence = (root, sentenceTokens = [], options = {}) => {
-  if (!root || typeof root !== 'object' || !Array.isArray(sentenceTokens) || sentenceTokens.length === 0) {
-    return null;
-  }
+  if (!root || typeof root !== 'object' || !Array.isArray(sentenceTokens)) return null;
   const candidate = cloneJson(root);
   const roots = Array.isArray(candidate) ? candidate : [candidate];
   if (roots.length === 0) return null;
