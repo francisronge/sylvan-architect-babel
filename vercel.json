@@ -2,6 +2,9 @@
   "buildCommand": "npm run build:public",
   "outputDirectory": "dist",
   "framework": "vite",
+  "git": {
+    "deploymentEnabled": { "**": false, "main": true }
+  },
   "rewrites": [
     { "source": "/api/parse", "destination": "/api/parse" },
     { "source": "/((?!api/|assets/).*)", "destination": "/index.html" }

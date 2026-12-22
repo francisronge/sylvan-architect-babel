@@ -78,7 +78,7 @@ export default function ParseBough({ count, active, names, open, onOpenChange, o
       <button type="button" aria-label="Previous parse" disabled={active === 0}
         onClick={event => choose(active - 1, event.detail === 0)}><ChevronLeft size={18} /></button>
       <button type="button" ref={counter} className="bough-counter" aria-expanded={open} aria-controls={id}
-        aria-label={`Parse ${active + 1} of ${count}, choose a parse`}
+        aria-label={`${names?.[active] ? `${names[active]}, parse` : 'Parse'} ${active + 1} of ${count}, choose a parse`}
         onClick={event => { focusOnOpen.current = event.detail === 0; onOpenChange(!open); }}>
         {names?.[active] ? <span className="bough-name" title={names[active]}>{names[active]}</span> : 'Parse'} <span><strong>{active + 1}</strong><em>/</em>{count}</span><ChevronDown size={14} />
       </button>

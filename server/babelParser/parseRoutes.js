@@ -612,7 +612,7 @@ export const createParseRoutes = ({
    * recorded exactly as one long request would have built it.
    */
   const checkParseTicket = async (signedTicket, options = {}) => {
-    const invalid = () => new ParseApiError('INVALID_TICKET', 'This parse ticket is not valid. Analyze the sentence again.', 400);
+    const invalid = () => new ParseApiError('INVALID_TICKET', 'This parse ticket is not valid. Analyse the sentence again.', 400);
     const fields = readParseTicket(readTicketKey(process.env), signedTicket);
     const age = fields ? Date.now() - fields.startedAt : Infinity;
     if (age > PARSE_TICKET_LIFETIME_MS) throw invalid();
@@ -623,7 +623,7 @@ export const createParseRoutes = ({
     if (sha256Hex(JSON.stringify(prepared.sentRequest)) !== fields.sentRequestSha256) {
       // The record must name what was sent, and this server would now send something else.
       await cancel();
-      throw new ParseApiError('BABEL_UPDATED', 'Babel was updated while this analysis was being written. Analyze the sentence again.', 409);
+      throw new ParseApiError('BABEL_UPDATED', 'Babel was updated while this analysis was being written. Analyse the sentence again.', 409);
     }
     let state;
     try {

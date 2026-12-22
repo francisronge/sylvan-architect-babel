@@ -916,6 +916,8 @@ const TreeVisualizer: React.FC<TreeVisualizerProps> = ({
     <div
       ref={containerRef}
       tabIndex={animated ? 0 : undefined}
+      role={animated ? 'group' : undefined}
+      aria-label={animated ? 'Syntax tree. The left and right arrow keys step through it.' : undefined}
       onKeyDown={(event) => {
         if (!animated || event.altKey || event.ctrlKey || event.metaKey) return;
         if (event.target instanceof HTMLElement && event.target.closest('input, button, select, textarea, [contenteditable="true"]')) return;
@@ -941,7 +943,7 @@ const TreeVisualizer: React.FC<TreeVisualizerProps> = ({
       onMouseLeave={(event) => {
         focusRelationAtPointerTarget(null, event.clientX, event.clientY);
       }}
-      className="w-full h-full overflow-hidden border-2 border-white/5 rounded-[3rem] tree-canvas-bg shadow-2xl relative focus:outline-none"
+      className="w-full h-full overflow-hidden border-2 border-white/5 rounded-[3rem] tree-canvas-bg shadow-2xl relative focus:outline-none focus-visible:border-emerald-400/60"
     >
       <div
         ref={replayHeaderRef}

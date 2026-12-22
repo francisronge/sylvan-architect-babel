@@ -104,7 +104,7 @@ const PublicApp: React.FC<{startInLibrary?:boolean}> = ({startInLibrary}) => {
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key.toLowerCase() !== 'f' || event.metaKey || event.ctrlKey || event.altKey || event.repeat) return;
-      if (typingInto(event.target)) return;
+      if (typingInto(event.target) || document.querySelector('dialog[open]')) return;
       event.preventDefault();
       void toggleFullscreen();
     };

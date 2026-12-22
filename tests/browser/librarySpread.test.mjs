@@ -226,7 +226,7 @@ test('a browser without throwIfAborted can visit the traveller and download a wh
   const {page,click}=await library(t);
   await page.evaluate(()=>{delete AbortSignal.prototype.throwIfAborted;});
   await click('Explore library');
-  await click('Mirror & backups');
+  await click('Mirror and backups');
   await page.getByRole('button',{name:'Save backup'}).waitFor();
   assert.ok(await reflected(page.locator('canvas.lib-world')));
   await click('Step back');

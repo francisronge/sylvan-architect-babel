@@ -224,6 +224,10 @@ const ReplayPanel: React.FC<ReplayPanelProps> = ({
       className="babel-replay-panel absolute z-40 flex flex-col overflow-hidden rounded-2xl border border-[#17362d] bg-[#020806]/[0.96] p-3 sm:p-4 shadow-2xl"
       style={{ bottom, right }}
     >
+      {/* Read aloud when a reader steps or stops, not through every frame while it plays. */}
+      <p role="status" className="sr-only">
+        {!isAutoPlaying && !isScrubbing && [`Frame ${activeStepIndex + 1} of ${playbackSteps.length}`, activeDetails.activePanelContent.heading].filter(Boolean).join('. ')}
+      </p>
       <div className="babel-replay-controls flex items-center gap-1">
         <button type="button" onClick={handlePrevStep} disabled={!canStepBackward} title="Previous step" className={REPLAY_ICON_BUTTON}>
           <svg viewBox="0 0 24 24" className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -333,7 +337,8 @@ const ReplayPanel: React.FC<ReplayPanelProps> = ({
       </div>
       <div
         data-babel-replay-details="true"
-        className="sm:mt-1 min-h-0 flex-1 overflow-y-auto pr-1 space-y-1.5 sm:space-y-2.5"
+        tabIndex={0}
+        className="sm:mt-1 min-h-0 flex-1 overflow-y-auto rounded focus:outline-none focus-visible:ring-1 focus-visible:ring-emerald-300/60 pr-1 space-y-1.5 sm:space-y-2.5"
       >
         <ReplayStepDetails details={activeDetails} playbackSteps={playbackSteps} />
       </div>

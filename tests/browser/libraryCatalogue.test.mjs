@@ -783,7 +783,7 @@ test('refreshing the shelf checks the syntax of a replacement even when its ID a
   assert.deepEqual(await page.locator('.lib-row-title').allTextContents(),[sentence]);
 });
 
-test('a stale Create & move keeps the current selection and leaves no empty gallery', {timeout:50_000},async t=>{
+test('a stale Create and move keeps the current selection and leaves no empty gallery', {timeout:50_000},async t=>{
   const {page,button,click}=await library(t,3);
   await click('Open catalogue');
   await click('Select');
@@ -796,7 +796,7 @@ test('a stale Create & move keeps the current selection and leaves no empty gall
     const bank=await import('/services/treeBankStore.ts');
     await bank.removeTreeBankEntry('book-1');
   });
-  await click('Create & move');
+  await click('Create and move');
   await page.getByRole('dialog').getByRole('alert').waitFor();
   const available=()=>page.evaluate(async()=>(await import('/services/treeBankStore.ts')).library());
   const after=await available();
@@ -807,7 +807,7 @@ test('a stale Create & move keeps the current selection and leaves no empty gall
   await page.getByText('1 selected',{exact:true}).waitFor();
   await click('Move');
   await name.fill('Relative clauses');
-  await click('Create & move');
+  await click('Create and move');
   await button('Read Question 2').waitFor();
   const moved=await available();
   assert.equal(moved.galleries.length,1);

@@ -104,7 +104,7 @@ export function Source({base,initial,preview,apply,pick,markDirty}:{
     };
     return ()=>{pick.current=null;};
   });
-  const fields={all:'Whole stage',statement:'Statement',record:'Stage Record'};
+  const fields={all:'Whole stage',statement:'Statement',record:'Stage record'};
   const nodes=nodesOf(source);
   const title=field.startsWith('n:')?nodeName(nodes.find(n=>n.id===field.slice(2))!):
     field.startsWith('r:')?relationName(source.relations[Number(field.slice(2))]):fields[field];

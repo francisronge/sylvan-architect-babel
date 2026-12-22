@@ -119,7 +119,7 @@ printed pages, exports and shared links follow what the copy shows.
 
 Select a label and use **Zoom to selection** to see it up close.
 Open **More edits** to find a node or relation in a list or to edit the
-current Stage Record. The italic statement above the record identifies
+current Stage record. The italic statement above the record identifies
 the stage. Only the paragraph below it changes.
 
 Choose **Add note**, tap where the tip should point and write. Drag the note,
@@ -138,8 +138,8 @@ to open its source. While the JSON is incomplete, the last working preview
 stays visible. Node IDs and branch order stay fixed so Replay can still build
 the tree.
 
-**Done** hides the editing tools. To continue later, open the copy in the Tree
-Bank, choose **Replay** and tap **Edit copy**. Export from the book to include
+**Done** hides the editing tools. To continue later, open the copy in the
+Library, choose **Replay** and tap **Edit copy**. Export from the book to include
 the notes visible at each chosen frame.
 
 ## Backing up

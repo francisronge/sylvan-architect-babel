@@ -777,7 +777,7 @@ test('the guide keeps every route visible in landscape, and its landmarks work b
   await button('About the spiral stair').tap();
   assert.equal(await copyNote.getAttribute('aria-expanded'),'false');
   assert.ok(await guide.getByText(/restore deleted/).isVisible());
-  for(const name of ['The well','Annotations','Mirror & backups','Spiral stair','Next gallery']){
+  for(const name of ['The well','Annotations','Mirror and backups','Spiral stair','Next gallery']){
     const covered=await button(name).evaluate(owner=>{
       return ['.lib-landmark','circle'].some(target=>{
         const r=owner.querySelector(target).getBoundingClientRect();

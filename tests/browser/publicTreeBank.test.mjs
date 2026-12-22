@@ -223,7 +223,7 @@ test('the mirror imports a dropped file, and its inscriptions fit every screen',
     const room = page.locator('.lib[data-engine="scene"]');
     await room.waitFor();
     await action('Explore library');
-    await action('Mirror & backups');
+    await action('Mirror and backups');
     await room.locator('.lib-inscription button').first().waitFor();
     await assertRoomPaints(room);
     const transfer = await page.evaluateHandle(() => {

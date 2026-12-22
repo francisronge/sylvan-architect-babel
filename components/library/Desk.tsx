@@ -48,7 +48,7 @@ export function MoveBooks({books,rooms,move}:{books:Book[];rooms:Gallery[];move:
       onClick={()=>move(room)}>{room.name}</button>)}</div>
     <form onSubmit={e=>{e.preventDefault();move({name:name.trim()});}}>
       <input maxLength={80} aria-label="New gallery name" placeholder="New gallery" value={name} onChange={e=>setName(e.target.value)}/>
-      <footer><button disabled={!name.trim()} className="lib-primary">Create & move</button></footer>
+      <footer><button disabled={!name.trim()} className="lib-primary">Create and move</button></footer>
     </form>
   </>;
 }

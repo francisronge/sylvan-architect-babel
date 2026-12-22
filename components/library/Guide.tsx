@@ -10,7 +10,7 @@ const places = [
     zone:'M150 255H265L312 321L267 404H140L99 319Z'},
   {letter:'B',name:'Annotations',goal:{kind:'copy',side:-1},x:267,y:79,u:345,v:200,
     zone:'M296 137L376 117V250L315 269Z'},
-  {letter:'C',name:'Mirror & backups',goal:{kind:'mirror',side:-1},x:378,y:45,u:406,v:159,
+  {letter:'C',name:'Mirror and backups',goal:{kind:'mirror',side:-1},x:378,y:45,u:406,v:159,
     zone:'M376 117L426 98L435 222L376 248Z'},
   {letter:'D',name:'Spiral stair',goal:{kind:'stair',side:-1},x:565,y:332,u:482,v:241,
     zone:'M429 43H506L538 119V276L479 341H420V226L439 194Z'},

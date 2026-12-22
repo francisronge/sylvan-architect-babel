@@ -19,7 +19,17 @@ Babel. All of it is built. What remains:
    project's production environment. Public Babel sends Claude Opus 5.6 at medium
    effort (Francis, 21 Dec 2026).
 2. **Try it on a real phone**: a parse, Replay, and taking a book from the shelf.
-3. **Go live** (Francis): unpause the Vercel production deployment.
+3. **Go live** (Francis approves each step). Unpausing alone would show April's
+   Babel: the last finished production build is from 10 April 2026, and the
+   project's Ignored Build Step is `exit 0`, which skips every build. In order:
+   1. Remove the old `GEMINI_API_KEY`, and check the Console's monthly limit.
+   2. Clear the Ignored Build Step, then unpause the project.
+   3. Build `main`, check the deployment's own address, and promote it to
+      sylvanarchitectbabel.com (new builds do not take the domain themselves).
+   4. Check that the live page's `babel-build` meta tag names the commit.
+
+   Vercel allows 100 deployments a day, skipped ones included, so `vercel.json`
+   lets only `main` build.
 4. **Smoke-test the live site**: one parse, one saved book, one shared link, one
    refused parse past the daily limit, and one archived record. The parse proves
    that Vercel keeps the function reading after it has answered; local runs
@@ -36,12 +46,16 @@ Babel. All of it is built. What remains:
 - Anthropic's Console stops the key at its monthly spend limit.
 - Every hosted parse is archived in Cloudflare R2, without anything that names
   the visitor, and archiving stops at 9 GB.
-- A bad release is rolled back by promoting the previous Vercel deployment, or by
-  pausing production again.
+- A bad release is rolled back by pausing production. Promoting the previous
+  deployment works only once a second good build exists; before that, the
+  previous one is April's.
 
 ## After launch
 
 In no fixed order. Francis picks.
+
+- **Turkish capital I.** A sentence that starts with I (Işık yandı) is refused
+  when the tree writes the word as ışık, because Babel lowers I to i.
 
 - **Benchmark.** Measure models' syntax, not their formatting. Report transport,
   format and linguistic results separately, so a model never loses a syntax

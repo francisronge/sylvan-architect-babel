@@ -230,8 +230,8 @@ body,
   bottom: max(1.55rem, env(safe-area-inset-bottom, 0px));
   z-index: 40;
   display: inline-block;
-  padding: .15rem .1rem;
-  color: rgba(167, 243, 208, .48);
+  padding: .4rem .3rem;
+  color: rgba(167, 243, 208, .66);
   font: 500 .8rem/1 'Quicksand', sans-serif;
   letter-spacing: .045em;
   text-decoration: none;
@@ -240,8 +240,9 @@ body,
 .privacy-peek:hover,
 .privacy-peek:focus-visible {
   color: #ecfdf5;
-  outline: none;
+  animation: none;
 }
+.privacy-peek:focus-visible { outline: 2px solid #a7f3d0; }
 @keyframes privacy-peek-fade {
   0%, 12% { opacity: 0; }
   20%, 62% { opacity: 1; }
