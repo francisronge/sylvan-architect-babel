@@ -1,11 +1,12 @@
-import { lazy, Suspense, useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { Suspense, useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { lazyView } from './lazyView.ts';
 import { Arrival } from './library/Arrival';
 import { Trash2 } from 'lucide-react';
 import type { TreeBankEntrySummary } from '../services/treeBankStore.ts';
 import type { Book, Gallery } from '../services/libraryShelf.ts';
 import type { LibraryExitGuard, LibraryLookup, LibraryVisit } from '../hooks/useTreeBank';
 
-const Library = lazy(async () => {
+const Library = lazyView(async () => {
   // On a phone the illustration is only in view as the far leaf turns.
   // Bring the right print in with the code, before even a slash search
   // can expose the page. Neither print travels with the sentence box.
