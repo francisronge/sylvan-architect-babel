@@ -12,7 +12,7 @@ const HANDLING=2.52, FETCH=1.38;
 // The hand carries the front half over, then comes back for the rear board.
 const OVER=.90, RETURN=.84, OVERLAP=.13;
 export const PICKUP=3.52;
-export const FAMILIAR_PICKUP=2.5;
+export const FAMILIAR_PICKUP=1.97;
 export const CATALOGUE_TIME=1.86;
 export const PUT_BACK=1.86;
 export const HANDOVER=.434;
