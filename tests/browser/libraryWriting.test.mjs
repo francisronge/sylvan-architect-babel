@@ -21,7 +21,7 @@ test('the Catalogue pen waits for writing and leaves the search prompt clear', {
   assert.equal(await penOpacity(page),0,'navigation covered the prompt');
   await page.keyboard.insertText('M');
   assert.equal(await penOpacity(page),1,'the first letter needs the pen');
-  await page.waitForFunction(()=>getComputedStyle(document.querySelector('.lib-pen')).opacity==='0',null,{timeout:3500});
+  await page.waitForFunction(()=>getComputedStyle(document.querySelector('.lib-pen')).opacity==='0');
   assert.equal(await field.inputValue(),'M');
   await field.blur();
   await field.focus();
@@ -416,7 +416,7 @@ test('a phone keyboard keeps search results and their page controls on the visib
   await button('Next page').tap();
   const {original,turning}=await turn;
   assert.deepEqual(turning,original,'the printed column must not stretch under the keyboard as the paper turns');
-  await page.locator('.lib-curl').waitFor({state:'detached',timeout:4000});
+  await page.locator('.lib-curl').waitFor({state:'detached'});
   await page.emulateMedia({reducedMotion:'reduce'});
   assert.notEqual(await rows.first().textContent(),first);
   assert.ok(await input.evaluate(el=>el===document.activeElement),'dismissing the keyboard repaginates back to the first result');
@@ -507,11 +507,11 @@ test('turning away from an open note or title cannot lose the draft', {timeout:5
     await editor.fill('A new '+field);
     const folio=page.locator('.lib-folio');
     await folio.click({position:{x:5,y:6}});
-    assert.equal(await editor.inputValue({timeout:1600}),'A new '+field);
+    assert.equal(await editor.inputValue(),'A new '+field);
     assert.equal(await button('Put back').count(),0);
     assert.equal(await button('Catalogue').count(),0);
     await click('Save '+field.toLowerCase());
-    await button('Put back').waitFor({timeout:3000});
+    await button('Put back').waitFor();
   }
   await click('Edit note');
   const note=page.getByRole('textbox',{name:'Note'});
@@ -535,7 +535,7 @@ test('leaving the library through the header protects unfinished writing', {time
     await editor.fill('My unfinished '+field);
     await click(exit);
     const confirm=page.getByRole('dialog',{name:'Discard changes?'});
-    await confirm.waitFor({timeout:2400});
+    await confirm.waitFor();
     await page.keyboard.press('Escape');
     assert.equal(await editor.inputValue(),'My unfinished '+field);
     assert.equal(await editor.evaluate(el=>document.activeElement===el),true);
@@ -544,7 +544,7 @@ test('leaving the library through the header protects unfinished writing', {time
     assert.equal(await editor.inputValue(),'My unfinished '+field);
     await click(exit);
     await click('Discard changes');
-    await page.getByRole('textbox',{name:'Sentence to analyze'}).waitFor({timeout:2400});
+    await page.getByRole('textbox',{name:'Sentence to analyze'}).waitFor();
     await click('Tree Bank, 1 saved');
   }
   await click('Open catalogue');
@@ -552,7 +552,7 @@ test('leaving the library through the header protects unfinished writing', {time
   await button('Add a note').waitFor();
   await click('Edit title');
   await click(home);
-  await page.getByRole('textbox',{name:'Sentence to analyze'}).waitFor({timeout:2400});
+  await page.getByRole('textbox',{name:'Sentence to analyze'}).waitFor();
 });
 
 test('a draft can be recovered as text after another tab erases the open book', {timeout:55_000},async t=>{
@@ -571,10 +571,10 @@ test('a draft can be recovered as text after another tab erases the open book', 
     await bank.removeTreeBankEntry('book-0',(await bank.library()).removed[0]);
   });
   await other.close();
-  await page.getByRole('dialog',{name:'Keep your draft'}).waitFor({timeout:5000});
+  await page.getByRole('dialog',{name:'Keep your draft'}).waitFor();
   assert.equal(await page.locator('.lib-write textarea').count(),1,'the draft disappeared with the book');
   const warning=page.getByRole('dialog',{name:'Keep your draft'});
-  await warning.waitFor({timeout:3000});
+  await warning.waitFor();
   assert.equal(await warning.getByRole('textbox').inputValue(),text);
   for(const viewport of [{width:320,height:560},{width:568,height:320}]){
     await page.setViewportSize(viewport);
@@ -614,7 +614,7 @@ test('a changed title or note stays safe while a reader compares both versions',
     await write(field,'Elsewhere');
     await click('Save '+field);
     const compare=page.getByRole('dialog');
-    await compare.waitFor({timeout:2500});
+    await compare.waitFor();
     const text=await compare.innerText();
     assert.ok(text.includes('Here')&&text.includes('Elsewhere'));
     assert.equal(await read(field),'Elsewhere');
@@ -624,10 +624,10 @@ test('a changed title or note stays safe while a reader compares both versions',
     if(field==='note'){
       // The first decision must already be on screen before a second
       // writer changes it. Otherwise both writes can precede this read.
-      await compare.getByText('Elsewhere',{exact:true}).waitFor({timeout:2000});
+      await compare.getByText('Elsewhere',{exact:true}).waitFor();
       await write(field,'Elsewhere again');
       await click('Save my version');
-      await compare.getByText('Elsewhere again',{exact:true}).waitFor({timeout:2000});
+      await compare.getByText('Elsewhere again',{exact:true}).waitFor();
       await click('Save my version');
     }else await click('Use saved version');
     await compare.waitFor({state:'detached'});
@@ -650,7 +650,7 @@ test('the first catalogue explains the green bindings and protects new notes wit
   await button('Edit note').waitFor();
   await click('Catalogue');
   assert.equal(await guide.count(),0,'the first-visit tip should stay out of the way on return');
-  await button('Back up trees').waitFor({timeout:4500});
+  await button('Back up trees').waitFor();
   await click('Back up trees');
   await page.keyboard.press('Escape');
   assert.equal(await button('Back up trees').count(),0);

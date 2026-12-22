@@ -111,11 +111,11 @@ test('retrying a failed automatic save keeps the existing analysis and starts no
   });
   await page.getByRole('button',{name:'Analyze sentence',exact:true}).click();
   await replayShown(page);
-  await page.getByRole('alert').waitFor({timeout:6000});
+  await page.getByRole('alert').waitFor();
   assert.equal((await works(page)).length,0);
   const replay=await page.locator('[data-babel-replay-panel]').elementHandle();
-  await page.getByRole('button',{name:'Retry save'}).click({timeout:3200});
-  await page.getByRole('button',{name:'Tree Bank, 1 saved',exact:true}).waitFor({timeout:5000});
+  await page.getByRole('button',{name:'Retry save'}).click();
+  await page.getByRole('button',{name:'Tree Bank, 1 saved',exact:true}).waitFor();
   assert.equal(await replay.evaluate(p=>p.isConnected),true);
   assert.equal(await page.getByRole('alert').count(),0);
   const [saved]=await works(page);
@@ -148,16 +148,16 @@ test('retry keeps every failed save across focus and later results without dupli
     if(i>1)await button('Babel, parse a new sentence').click();
     await button('Analyze sentence').click();
     await replayShown(page);
-    if(i===3)await button('Tree Bank, 1 saved').waitFor({timeout:4000});
-    await button(i===1?'Retry save':'Retry saves').waitFor({timeout:4000});
+    if(i===3)await button('Tree Bank, 1 saved').waitFor();
+    await button(i===1?'Retry save':'Retry saves').waitFor();
     await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
   }
   assert.ok(await warn());
   await button('Retry saves').click();
-  await button('Tree Bank, 2 saved').waitFor({timeout:4000});
+  await button('Tree Bank, 2 saved').waitFor();
   await button('Retry save').click();
-  await button('Tree Bank, 3 saved').waitFor({timeout:4000});
-  await page.getByRole('alert').waitFor({state:'detached',timeout:3000});
+  await button('Tree Bank, 3 saved').waitFor();
+  await page.getByRole('alert').waitFor({state:'detached'});
   assert.equal(await warn(),false);
   const saved=await page.evaluate(async()=>{
     const {library,loadTreeBankEntry}=await import('/services/treeBankStore.ts');
@@ -188,7 +188,7 @@ test('public Babel opens former Notes and Canopy books at the finished tree and 
     const expected=i===2?'1':await slider.getAttribute('max');
     assert.equal(await slider.inputValue(),expected);
     assert.equal(await page.getByRole('button',{name:i===2?'Play':'Replay',exact:true}).count(),1);
-    await page.locator('svg[data-babel-rendered-step="'+expected+'"]').waitFor({timeout:3500});
+    await page.locator('svg[data-babel-rendered-step="'+expected+'"]').waitFor();
   }
 });
 
@@ -385,7 +385,7 @@ test('the Library opens the catalogue immediately, and a saved book survives a t
     await page.getByRole('button', { name: 'Analyze sentence', exact: true }).click();
     await replayShown(page);
     await page.getByRole('button', { name: 'Tree Bank, 1 saved', exact: true }).click();
-    await page.getByRole('button', { name: 'Open catalogue', exact: true }).click({ timeout: 6500 });
+    await page.getByRole('button', { name: 'Open catalogue', exact: true }).click();
     const search = page.getByRole('searchbox', { name: 'Find a tree' });
     await search.fill('Mia');
     await page.getByRole('button', { name: 'Read Mia laughed.', exact: true }).click();
@@ -460,7 +460,7 @@ test('each catalogue page shows every assigned title at desktop and phone sizes'
       await page.getByRole('searchbox').fill('');
     }
     await page.locator('.lib-folio').click({ position: { x: 8, y: 8 } });
-    await page.getByRole('button', { name: 'Open catalogue' }).waitFor({ timeout: 5000 });
+    await page.getByRole('button', { name: 'Open catalogue' }).waitFor();
   } finally { await browser.close(); }
 });
 

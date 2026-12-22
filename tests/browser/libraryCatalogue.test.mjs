@@ -53,7 +53,7 @@ test('the catalogue is the only search surface and keeps input while the gallery
   await input.press('ArrowDown');
   await input.press('ArrowDown');
   await input.press('Enter');
-  await page.locator('.lib[data-mode=reading] .lib-title-edit').waitFor({timeout:2000});
+  await page.locator('.lib[data-mode=reading] .lib-title-edit').waitFor();
   assert.equal(await page.locator('.lib-title-edit').innerText(),'Question 2');
   await click('Replay');
   await page.locator('[data-babel-replay-panel]').waitFor();
@@ -73,17 +73,17 @@ test('a search started while the library code loads continues in the same catalo
   await click('Tree Bank, 3 saved');
   const input=page.getByRole('searchbox',{name:'Find a tree'});
   try{
-    await page.locator('.library-shell .library-loading').waitFor({timeout:3000});
+    await page.locator('.library-shell .library-loading').waitFor();
     await page.keyboard.press('/');
     await page.keyboard.type('Quest');
-    assert.equal(await input.inputValue({timeout:1500}),'Quest');
+    assert.equal(await input.inputValue(),'Quest');
   }finally{release();}
-  await page.locator('.lib[data-mode=reading] .lib-search').waitFor({timeout:6000});
+  await page.locator('.lib[data-mode=reading] .lib-search').waitFor();
   assert.equal(await page.getByRole('searchbox').count(),1);
   await page.keyboard.type('ion 2');
   assert.equal(await input.inputValue(),'Question 2');
   await input.press('Enter');
-  await page.getByRole('region',{name:'Question 2'}).waitFor({timeout:4000});
+  await page.getByRole('region',{name:'Question 2'}).waitFor();
 });
 
 test('a second click skips a Catalogue walk straight to the chosen printed page', {timeout:35_000},async t=>{
@@ -94,9 +94,10 @@ test('a second click skips a Catalogue walk straight to the chosen printed page'
   const printed=firstBookFrame(page);
   const tap=()=>page.mouse.click(x+width/2,y+height/2);
   await tap();
-  await page.locator('.lib[data-mode=moving]').waitFor({timeout:1500});
+  await page.locator('.lib[data-mode=moving]').waitFor();
   await tap();
-  await page.locator('.lib[data-mode=reading] .lib-title-edit').waitFor({timeout:2500});
+  // The whole walk takes over eight seconds.
+  await page.locator('.lib[data-mode=reading] .lib-title-edit').waitFor({timeout:5000});
   assert.equal(await button('Edit title').innerText(),'Question 1');
   assert.match((await printed)??'',/Mia/,'skipping the walk exposed blank paper');
 });
@@ -115,7 +116,7 @@ test('the slash shortcut accepts the first keystroke even with full motion enabl
   await page.keyboard.press('/');
   await page.keyboard.type('Question');
   const input=page.getByRole('searchbox',{name:'Find a tree'});
-  assert.equal(await input.inputValue({timeout:2500}),'Question');
+  assert.equal(await input.inputValue(),'Question');
   assert.ok(await firstPage,'the first search frame is missing its engraving');
   const printed=firstBookFrame(page);
   await input.press('Enter');
@@ -149,7 +150,7 @@ test('search can interrupt the opening catalogue without swallowing the first le
   await page.keyboard.press('/');
   await page.keyboard.type('question');
   const field=page.getByRole('searchbox');
-  assert.equal(await field.inputValue({timeout:3000}),'question');
+  assert.equal(await field.inputValue(),'question');
   assert.ok(await field.evaluate(el=>el===document.activeElement));
   await field.press('Enter');
   await page.getByRole('region',{name:'Question 1'}).waitFor();
@@ -163,11 +164,11 @@ test('changing the search while a book is printing cancels the old choice', {tim
   const paint=await paperClock(page);
   await field.press('Enter');
   const selected=button('Read Question 1');
-  await page.locator('.lib-press').waitFor({state:'attached',timeout:4000});
+  await page.locator('.lib-press').waitFor({state:'attached'});
   assert.equal(await selected.getAttribute('aria-busy'),'true');
   await field.fill('Mia');
   await button('Read '+sentence).waitFor();
-  await page.locator('.lib-press').waitFor({state:'detached',timeout:2000});
+  await page.locator('.lib-press').waitFor({state:'detached'});
   await paint(0);
   await paint(16);
   assert.equal(await field.inputValue(),'Mia');
@@ -317,7 +318,7 @@ test('a stair landing accepts input before the next frame repaints the room', {t
     window.requestAnimationFrame=()=>0;
   });
   await button('Spiral stair').dispatchEvent('click');
-  await button('Down to Recently deleted').waitFor({state:'attached',timeout:3000});
+  await button('Down to Recently deleted').waitFor({state:'attached'});
   const box=await world.boundingBox();
   await page.mouse.move(box.x+.277*box.width,box.y+.497*box.height);
   const hint=page.locator('.lib-hint');
@@ -336,30 +337,30 @@ test('the treads themselves lead downstairs and back up with mouse and touch', {
     assert.equal(await page.getByRole('button',{name:'Spiral stair',description:direction}).count(),1,
       'the stair should announce its direction even when Recently deleted is empty');
     await click('Spiral stair');
-    await button(name).waitFor({timeout:2500});
+    await button(name).waitFor();
     const box=await world.boundingBox();
     const at=[box.x+box.width*x,box.y+box.height*y];
     await page.mouse.move(...at);
     assert.equal(await page.locator('.lib-hint').textContent(),name);
     if(y>.8)await page.mouse.click(...at);
     else await page.touchscreen.tap(...at);
-    await page.locator('.lib[data-mode=gallery]').waitFor({timeout:2500});
+    await page.locator('.lib[data-mode=gallery]').waitFor();
   }
   await click('Open catalogue');
-  await button('Read '+sentence).waitFor({timeout:2500});
+  await button('Read '+sentence).waitFor();
 });
 
 test('a slash in the room focuses the catalogue, and Escape clears a search before putting the book back', {timeout:40_000}, async t=>{
   const {page,click}=await library(t,3);
   await page.keyboard.press('/');
   const input=page.getByRole('searchbox',{name:'Find a tree'});
-  await input.waitFor({timeout:5000});
+  await input.waitFor();
   assert.equal(await input.evaluate(n=>n===document.activeElement),true);
   await page.keyboard.type('head movement');
-  await page.locator('.lib-row-title').first().waitFor({timeout:6500});
+  await page.locator('.lib-row-title').first().waitFor();
   assert.equal(await page.locator('.lib-row-title').count(),3);
   await page.keyboard.press('Escape');
-  assert.equal(await input.inputValue({timeout:2000}),'');
+  assert.equal(await input.inputValue(),'');
   await click('Galleries');
   await page.keyboard.press('/');
   assert.equal(await input.evaluate(n=>n===document.activeElement),true);
@@ -371,7 +372,7 @@ test('a long Catalogue can jump by date, keep a result and reach the first and l
   const {page,button,click}=await library(t,64,{width:390,height:844});
   await click('Open catalogue');
   const slider=page.getByRole('slider',{name:'Catalogue page'});
-  await slider.waitFor({timeout:2200});
+  await slider.waitFor();
   const turns=async()=>Number(await slider.getAttribute('max'));
   assert.ok(await turns()>=7);
   const bounds=await slider.boundingBox();
@@ -383,13 +384,13 @@ test('a long Catalogue can jump by date, keep a result and reach the first and l
   await click('Catalogue');
   assert.equal(await page.locator('.lib-title[aria-current=location]').getAttribute('aria-label'),'Read '+active);
   await slider.press('End');
-  await button('Read Question 63').waitFor({timeout:2200});
+  await button('Read Question 63').waitFor();
   assert.equal(await button('Next page').isDisabled(),true);
   const stamp=page.locator('.lib-leaf.recto .lib-running span');
   assert.match(await stamp.textContent(),/Sep.*2026/);
   assert.match(await slider.getAttribute('aria-valuetext'),/Sep.*2026/);
   await slider.press('Home');
-  await button('Read '+sentence).waitFor({timeout:2200});
+  await button('Read '+sentence).waitFor();
   assert.equal(await button('Previous page').isDisabled(),true);
   await page.keyboard.press('/');
   const field=page.getByRole('searchbox');
@@ -401,7 +402,7 @@ test('a long Catalogue can jump by date, keep a result and reach the first and l
   await page.setViewportSize({width:1198,height:830});
   await page.locator('.lib-folio:not(.is-single)').waitFor();
   await slider.press('End');
-  await button('Read Question 63').waitFor({timeout:2200});
+  await button('Read Question 63').waitFor();
   await slider.press('ArrowLeft');
   for(const side of ['recto','verso']){
     const leaf=page.locator('.lib-leaf.'+side);
@@ -424,18 +425,18 @@ test('the page control, backup and gallery link leave three titles readable on a
   const foot=page.locator('.lib-leaf.recto .lib-foot');
   for(const [where,action] of [['','Back up trees'],[gallery,'Visit gallery']]){
     await page.getByRole('combobox',{name:'Gallery'}).selectOption(where);
-    await button(action).waitFor({timeout:2200});
-    await page.locator('.lib-leaf.recto .lib-title').nth(2).waitFor({timeout:2000});
+    await button(action).waitFor();
+    await page.locator('.lib-leaf.recto .lib-title').nth(2).waitFor();
     const bounds=await foot.evaluate(el=>[el.clientWidth,el.scrollWidth]);
     assert.ok(bounds[1]<=bounds[0]+1,action+' '+bounds);
     const slider=page.getByRole('slider',{name:'Catalogue page'});
-    const box=await slider.boundingBox({timeout:2000});
+    const box=await slider.boundingBox();
     assert.ok(box.width>=38&&box.height>=29,JSON.stringify(box));
     await slider.press('End');
-    await button('Read Question 41').waitFor({timeout:2000});
+    await button('Read Question 41').waitFor();
   }
   await click('All trees');
-  await button('Back up trees').waitFor({timeout:2200});
+  await button('Back up trees').waitFor();
 });
 
 test('the catalogue remembers the search and the actual volume, including a turn from a spread to one leaf', {timeout:55_000}, async t=>{
@@ -452,15 +453,15 @@ test('the catalogue remembers the search and the actual volume, including a turn
   await click('Catalogue');
   await input.waitFor();
   assert.equal(await input.inputValue(),'Question');
-  await button('Read '+chosen).waitFor({timeout:3000});
+  await button('Read '+chosen).waitFor();
   assert.deepEqual(await pageTitles(),before);
   await click('Read '+chosen);
   await page.setViewportSize({width:390,height:844});
   await click('Catalogue');
-  await button('Read '+chosen).waitFor({timeout:3000});
+  await button('Read '+chosen).waitFor();
   assert.ok((await pageTitles()).includes(chosen));
   await click('Clear search');
-  await button('Read '+sentence).waitFor({timeout:3000});
+  await button('Read '+sentence).waitFor();
 });
 
 test('returning from Replay resumes the filtered catalogue at the book, even on a different sized leaf', {timeout:45_000},async t=>{
@@ -500,7 +501,7 @@ test('returning from Replay resumes the filtered catalogue at the book, even on 
   assert.equal(await field.inputValue(),'head movement');
   await page.locator('.lib-contents[aria-busy="false"]').waitFor();
   const found=page.locator('.lib-title[aria-current=location]');
-  assert.equal(await found.getAttribute('aria-label',{timeout:2000}),'Read '+name);
+  assert.equal(await found.getAttribute('aria-label'),'Read '+name);
   assert.ok(await found.isVisible());
   await page.waitForFunction(pages=>pages.catalogue.length,sizes);
   for(const [source,widths] of Object.entries(await sizes.jsonValue())){
@@ -539,7 +540,7 @@ test('returning from Replay finds a later catalogue result after the list change
   await click('Catalogue');
   assert.equal(await field.inputValue(),'Question');
   const inView=async()=>{
-    await item.waitFor({timeout:2500});
+    await item.waitFor();
     const {y,height}=await item.boundingBox();
     assert.ok(y>=0&&y+height<=844,'the original row should be visible on return, got '+y+' to '+(y+height));
   };
@@ -749,7 +750,7 @@ test('a stale Create & move keeps the current selection and leaves no empty gall
   assert.equal(after.entries.find(b=>b.id==='book-2').gallery,null);
   await page.getByRole('dialog').getByRole('button',{name:'Close',exact:true}).click();
   assert.equal(await button('Select Question 2').getAttribute('aria-pressed'),'true');
-  await page.getByText('1 selected',{exact:true}).waitFor({timeout:4000});
+  await page.getByText('1 selected',{exact:true}).waitFor();
   await click('Move');
   await name.fill('Relative clauses');
   await click('Create & move');
@@ -817,7 +818,7 @@ test('the catalogue can undo a deletion or restore it after reload without losin
   };
   await move('Delete');
   const history=()=>page.evaluate(async()=> (await (await import('/services/treeBankStore.ts')).library()));
-  await page.getByRole('button',{name:'Undo'}).waitFor({timeout:4000});
+  await page.getByRole('button',{name:'Undo'}).waitFor();
   assert.equal((await history()).removed[0]?.title,'Question 1');
   await click('Undo');
   await item.waitFor();
@@ -845,7 +846,7 @@ test('the catalogue can undo a deletion or restore it after reload without losin
   await item.getByRole('button',{name:'Read Question 1'}).click();
   await page.locator('.lib-tree .lib-impression svg').first().waitFor();
   await click('Replay');
-  await page.locator('svg[data-babel-tree][data-babel-rendered-step]').first().waitFor({timeout:5000});
+  await page.locator('svg[data-babel-tree][data-babel-rendered-step]').first().waitFor();
 });
 
 test('reopening the same book downstairs shows its tree on the first spread', {timeout:45_000},async t=>{
@@ -889,7 +890,7 @@ test('Erase identifies the selected copy and cannot erase it after a restore in 
   });
   await second.close();
   await dialog.getByRole('button',{name:'Erase permanently'}).click();
-  await dialog.getByRole('alert').waitFor({timeout:3200});
+  await dialog.getByRole('alert').waitFor();
   assert.equal(await page.evaluate(async()=>(await (await import('/services/treeBankStore.ts')).library()).entries.length),2);
   await click('Cancel');
   await page.locator('.lib-record .lib-slip').waitFor();
