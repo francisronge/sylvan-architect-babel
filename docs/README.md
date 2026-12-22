@@ -14,9 +14,8 @@ This file answers one question: which document should be trusted for what?
 | [`README.md`](../README.md) | Product overview and local-use guide. |
 | [`server/babelParser/systemInstruction.js`](../server/babelParser/systemInstruction.js) and [`prompts.js`](../server/babelParser/prompts.js) | Model-facing authored contract. |
 | [`docs/implementation/invention-boundary.md`](implementation/invention-boundary.md) | Deterministic compiler and elaboration boundary. |
-| [`docs/implementation/baselines/provider-free-baseline-spec.md`](implementation/baselines/provider-free-baseline-spec.md) | Provider-free baseline contract. |
-| [`docs/design/visual-relations-tier2-shape-dispatch-spec.md`](design/visual-relations-tier2-shape-dispatch-spec.md) | Intended Tier-2 behavior and earlier fixture verification; open renderer work is listed in the roadmap. |
-| [`docs/design/visual-relations-renderer-closeout-2026-08-25.md`](design/visual-relations-renderer-closeout-2026-08-25.md) | Renderer behavior contract: rules only; open renderer work is listed in the roadmap. |
+| [`docs/design/visual-relations-tier2-shape-dispatch-spec.md`](design/visual-relations-tier2-shape-dispatch-spec.md) | Intended Tier-2 behavior and earlier fixture verification. |
+| [`docs/design/visual-relations-renderer-closeout-2026-08-25.md`](design/visual-relations-renderer-closeout-2026-08-25.md) | Renderer behavior contract: rules only. |
 
 ## Supporting Implementation Records
 
@@ -33,17 +32,11 @@ This file answers one question: which document should be trusted for what?
   `scripts/captureContractFingerprint.mjs` and the qualification smoke plan.
   They are historical baselines and do not describe today's contract.
 
-## Renderer Research Archive
+## Renderer Sources
 
-The remaining `docs/design/visual-relations-*` research notes, inventories,
-source records, and proof pages explain how the renderer was developed. They
-are useful provenance, not open tasks. The Tier-2 specification records intended
-behavior. The roadmap lists current work.
-
-Some of those historical notes refer to locally recovered copies of academic
-figures under `docs/design/visual-relations-assets/`. Those third-party copies
-are intentionally not distributed; the notes retain their source citations and
-links as the release record.
+The remaining `docs/design/visual-relations-*` files build or are cited by the
+Relation Orchard. They are sources and provenance, not open tasks. Third-party
+figures they mention are not distributed; the notes keep the citations.
 
 The public artifact is [`docs/research/relation-orchard/`](research/relation-orchard/).
 
@@ -65,19 +58,8 @@ measured:
 
 ## History
 
-`docs/history/` keeps two records. Historical text is intentionally not
-rewritten to look current; read the README beside each set before using it.
-
-- The [Fable Zero Unknowns packet](history/architecture/fable-zero-unknowns-2026-07-17/README.md)
-  is a primary architecture source preserved in full. Its
-  [reconciliation audit](history/architecture/2026-07-fable-packet-audit.md)
-  maps the packet's decisions and W0-W18 program to the code and roadmap as
-  they stood on 25 Aug 2026.
-- [`docs/history/renderer/`](history/renderer/README.md) keeps the renderer
-  closeout's audit ledger and review receipts.
-
-Older plans, device handoffs and dated reports were removed; Git history keeps
-them.
+Superseded plans, architecture packets, inventories and dated reports are kept
+only in Git history.
 
 ## Generated And Local-Only Material
 

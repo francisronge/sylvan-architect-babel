@@ -4,7 +4,7 @@ import { createHash, createHmac } from 'node:crypto';
  * Where the Generation Archive puts its records: a private Cloudflare R2
  * bucket reached through R2's S3-compatible API with an access key limited to
  * that bucket. Only Babel's official deployment sets these variables, so local
- * runs and forks never upload (ROADMAP, Program 6A, item 5).
+ * runs and forks never upload.
  *
  * Requests are signed with AWS Signature Version 4, which R2 accepts with the
  * region "auto". The server only writes one object at a time;

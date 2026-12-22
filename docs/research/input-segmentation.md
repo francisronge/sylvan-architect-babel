@@ -2,8 +2,7 @@
 
 Requested by Francis on 17 October 2026, describing Babel at `main` after #53,
 using Node v24.16.0 (ICU 78.3, Unicode 17). The investigation changed no
-contract, prompt, analysis or drawing. [ROADMAP.md](../../ROADMAP.md#current-work-order)
-owns the follow-up work.
+contract, prompt, analysis or drawing.
 
 ## Question
 

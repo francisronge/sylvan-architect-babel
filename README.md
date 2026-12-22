@@ -53,7 +53,7 @@ Babel has two primary users:
 
 #### Babel as a benchmark framework
 
-Babel has not published a benchmark yet; a reviewed, claim-bearing benchmark comes after the public app (see [ROADMAP.md](./ROADMAP.md), Programs 7 and 8).
+Babel has not published a benchmark yet; a reviewed, claim-bearing benchmark comes after the public app (see [ROADMAP.md](./ROADMAP.md)).
 
 With Babel's model routes in the local runtime, you can run controlled syntax sweeps, for example:
 
@@ -357,9 +357,8 @@ Saving and reopening Tree Bank entries also need a secure page (`https://` or
 
 Babel is being built as an open resource for linguistics and AI interpretability work.
 
-The remaining work is maintained in [ROADMAP.md](./ROADMAP.md). The current
-focus is the public app: a simple interface built around Replay, and a Tree
-Bank that grows into a minimal syntactician's workbench. Hosting, a generation
-archive, a reviewed derivational corpus and, last, benchmark releases follow.
+The remaining work is in [ROADMAP.md](./ROADMAP.md): first the launch of the
+public app, a simple interface built around Replay and a Tree Bank, then a
+benchmark and a reviewed derivational corpus.
 The model and effort menus described above belong to the local app; the
 public app will not show them.

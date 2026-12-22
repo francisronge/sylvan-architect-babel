@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Downloads the Generation Archive (ROADMAP, Program 6A) into a folder that
+// Downloads the Generation Archive into a folder that
 // scripts/buildReplayReview.mjs reads as it reads a saved batch:
 //
 //   node scripts/pullGenerationArchive.mjs --out DIR

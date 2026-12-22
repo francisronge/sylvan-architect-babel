@@ -8,7 +8,7 @@ import { readArchiveStore, signRequest } from '../server/archiveStore.js';
 import { ARCHIVE_BYTES_KEY, createGenerationArchive } from '../server/generationArchive.js';
 import { createMemoryCounterStore } from '../server/parseAllowance.js';
 
-// The Generation Archive (ROADMAP, Program 6A) keeps every parse public
+// The Generation Archive keeps every parse public
 // Babel's hosted function finishes, without anything that names the visitor
 // (PRIVACY.md), and never past the bucket's free tier (Francis, 5 Nov 2026:
 // "I don't want to spend any real money on this").

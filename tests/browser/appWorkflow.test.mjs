@@ -22,7 +22,7 @@ const bundle = { ...saved, sentence: 'Mia laughed.', inputTokens: ['Mia', 'laugh
   ambiguityDetected: true, analyses: [saved.analyses[0], saved.analyses[0]] };
 const sentenceInput = page => page.getByRole('textbox', { name: 'Sentence to analyze' });
 const replaySlider = page => page.getByRole('slider', { name: 'Replay frame' });
-// The logo returns from a tree to the input screen (ROADMAP, Program 3B.2).
+// The logo returns from a tree to the input screen.
 const homeButton = page => page.getByRole('button', { name: 'Babel, parse a new sentence', exact: true });
 
 test('an incoming internal analysis keeps the unfinished note and waits for the reader', { timeout: 45_000 }, async t => {

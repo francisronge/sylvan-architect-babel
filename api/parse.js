@@ -28,7 +28,7 @@ const allowance = counterStore
   ? createParseAllowance({ store: counterStore, ...readParseAllowanceLimits(process.env, { deployed: true }) })
   : null;
 // Only Babel's official deployment names an archive store, so local runs,
-// previews and forks never upload (ROADMAP, Program 6A).
+// previews and forks never upload.
 const archiveStore = readArchiveStore(process.env);
 const archive = archiveStore
   ? createGenerationArchive({ store: archiveStore, counter: counterStore, commit: process.env.VERCEL_GIT_COMMIT_SHA })
