@@ -77,6 +77,6 @@ export const LIBRARY_CONTRAST_PAIRS = [
   pair('export format details', '.lib-format label span', DIALOG),
   pair('export preview', '.lib-export .lib-proof', '#04140e'),
   pair('export preview error', '.lib-export .lib-proof [role=alert]', '#04140e'),
-  pair('received tree save button', '.lib-received>header button:last-child', '#061b16'),
+  pair('received tree save button', '.lib-received>header button:last-of-type', '#061b16'),
   pair('received tree error', '.lib-received>p[role=alert]', '#351e17'),
 ];
