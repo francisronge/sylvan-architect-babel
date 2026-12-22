@@ -1111,6 +1111,14 @@ immediate fit. Structural micro-steps still share one authored-stage fit. Only t
 completed last Stage Record releases earlier source-position bounds and fits the
 finished drawing; Fit uses those same final bounds. This does not compact or
 recenter the tree's internal coordinates.
+The Replay panel stands in the lower left, where a right-branching tree leaves
+its own space empty, so that finished drawing also uses the corner beside the
+panel when this draws it at least a tenth larger, up to words about 20 px tall,
+or when the ordinary fit leaves a mark behind the panel. No painted mark may
+stand behind the panel, and the drawing moves off centre only as far as the
+panel requires. Playback before it, phones and stages with a mark measured only
+from the drawn tree (any outside `MEASURED_MARKS`) keep the space above the
+Replay panel (`besidePanelFit`).
 Forward playback also retains an already fitting view when a new stage could
 merely zoom in. Actual overflow can still pan or reduce scale. A retained view
 that would leave the new stage lopsided on an axis it does not pan, with a

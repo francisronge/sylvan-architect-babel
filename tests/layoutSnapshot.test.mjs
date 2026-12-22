@@ -98,7 +98,10 @@ for (const id of RECORDS) test(`${id}: right-to-left plaques, role labels and ca
   const screen = new Set();
   left.forEach((frame, index) => {
     const mirror = right[index], at = `frame ${frame.frame}`;
-    close(mirror.zoom, frame.zoom, `${at}: zoom`);
+    // The finished tree may use the corner beside the Replay panel (besidePanelFit),
+    // which stands on the left in both directions; every earlier frame's camera mirrors.
+    const finished = index === left.length - 1;
+    if (!finished) close(mirror.zoom, frame.zoom, `${at}: zoom`);
     const mirrorPlaques = new Map(mirror.plaques.map(plaque => [plaque.id, plaque]));
     assert.deepEqual([...mirrorPlaques.keys()].sort(), frame.plaques.map(plaque => plaque.id).sort(), `${at}: the same plaques`);
     for (const plaque of frame.plaques) {
@@ -117,11 +120,11 @@ for (const id of RECORDS) test(`${id}: right-to-left plaques, role labels and ca
     }
     // On screen a node's two x positions sum to twice the fitted view's centre.
     const stem = frame.lines.find(line => line.kind === 'stem');
-    if (stem) screen.add(Math.round(((stem.paths[0][0].x - frame.chrome.canvas.x)
+    if (stem && !finished) screen.add(Math.round(((stem.paths[0][0].x - frame.chrome.canvas.x)
       + (mirror.lines.find(line => line.id === stem.id).paths[0][0].x - mirror.chrome.canvas.x)) * frame.zoom * 100));
   });
   assert(plaques + roles > 0, 'the record draws plaques or role labels');
-  assert.equal(screen.size, 1, `one mirrored camera across Replay: ${[...screen]}`);
+  assert.equal(screen.size, 1, `one mirrored camera until Replay ends: ${[...screen]}`);
   for (const stage of record.derivationStages.keys()) {
     const a = scenes.ltr.stageCamera(stage, undefined).bounds, b = scenes.rtl.stageCamera(stage, undefined).bounds;
     if (!a) continue;

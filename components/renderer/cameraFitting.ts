@@ -33,7 +33,7 @@ interface CameraFitGeometry {
 }
 const sameControls = (a: CameraControlBounds | undefined, b: CameraControlBounds | undefined) =>
   a === b || Boolean(a && b && a.top === b.top && a.right === b.right && a.bottom === b.bottom
-    && a.panelTop === b.panelTop);
+    && a.panelTop === b.panelTop && a.panelRight === b.panelRight);
 export function createFittedCamera({ session, layout }: { session: CameraSession; layout: CameraFitGeometry }) {
   const {
     cameraRuntime,

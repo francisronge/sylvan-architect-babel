@@ -27,11 +27,14 @@ const quadraticExtreme = (p0: number, p1: number, p2: number): [number, number] 
 
 type QuadraticRoute = { start: { x: number; y: number }; control: { x: number; y: number }; end: { x: number; y: number } };
 
+/** A movement path's 7-unit arrowhead and its stroke. */
+export const TRAJECTORY_CLEARANCE = 8;
+
 /** A quadratic movement route's painted extent: its exact extrema plus the
- * accepted 7-unit arrowhead and stroke clearance. The path already insets its
+ * accepted arrowhead and stroke clearance. The path already insets its
  * endpoints by eight tree units, so this covers the glyph. */
 export const quadraticRouteBounds = ({ start, control, end }: QuadraticRoute): OverlayBounds => {
-  const clearance = 8;
+  const clearance = TRAJECTORY_CLEARANCE;
   const [loX, hiX] = quadraticExtreme(start.x, control.x, end.x);
   const [loY, hiY] = quadraticExtreme(start.y, control.y, end.y);
   return { minX: loX - clearance, minY: loY - clearance, maxX: hiX + clearance, maxY: hiY + clearance };

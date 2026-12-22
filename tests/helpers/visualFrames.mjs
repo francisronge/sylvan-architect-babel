@@ -74,8 +74,9 @@ export const VIEWPORTS = Object.freeze([
 
 export function viewportObstacles({ width, height }, replay = true) {
   const panel = Math.max(148, Math.min(260, 0.4 * height, height - 100));
-  return { top: 0, right: width < 768 ? 72 : 100, bottom: 16, headerBottom: replay ? 66 : 42,
-    panelTop: replay ? height - 16 - panel : Infinity };
+  const right = width < 768 ? 72 : 100, left = width <= 640 ? 16 : 24;
+  return { top: 0, right, bottom: 16, headerBottom: replay ? 66 : 42,
+    panelTop: replay ? height - 16 - panel : Infinity, panelRight: replay ? Math.min(left + 880, width - right) : Infinity };
 }
 
 /** The canvas, Replay header and Replay panel (styles.css: 24px from the left,
@@ -86,7 +87,7 @@ export function frameChrome(viewport, camera, replay = true) {
   const toTree = ({ x, y, width: w, height: h }) => rect((x - camera.x) / camera.k, (y - camera.y) / camera.k, w / camera.k, h / camera.k);
   return { canvas: toTree(rect(0, 0, width, height)),
     header: toTree(rect(left, 24, width - left - obstacles.right, obstacles.headerBottom - 24)),
-    ...(replay ? { panel: toTree(rect(left, obstacles.panelTop, Math.min(880, width - left - obstacles.right), height - 16 - obstacles.panelTop)) } : {}) };
+    ...(replay ? { panel: toTree(rect(left, obstacles.panelTop, obstacles.panelRight - left, height - 16 - obstacles.panelTop)) } : {}) };
 }
 
 // The renderer's own tree-ink and styled-label measures, reading the bundled fonts.
@@ -314,13 +315,13 @@ function layoutGroup(visual, viewports, only, Element) {
     const shown = step.replayVisibleNodeIds?.length ? visible : null;
     const painted = paintedTree(tree, shown, node => runs.get(display.getNodeId(node)));
     const completedStep = stepIndex === steps.length - 1 && step.replayKind === 'macro' ? stepIndex : undefined;
-    const { bounds, containment } = scene.stageCamera(stage, completedStep);
+    const { bounds, containment, picture } = scene.stageCamera(stage, completedStep);
     return viewports.map(viewport => {
       // The real Fit of a directly loaded frame; fitFallbackOverlays reports it.
       const harness = createCameraHarness(Element, { width: viewport.width, height: viewport.height, animated: true, step: stepIndex });
       let fitted = null;
       harness.run(() => fitTreeCamera({ session: harness.session, layout: { relationRenderPlan: plan, activeDerivationFrameIndex: stage,
-        uiBounds: viewportObstacles(viewport), stageCameraBounds: bounds, stagePlaqueContainmentBounds: containment,
+        uiBounds: viewportObstacles(viewport), stageCameraBounds: bounds, finishedPicture: picture, stagePlaqueContainmentBounds: containment,
         completedReplayStep: completedStep, g: harness.group, fitFallbackOverlays: (k, view) => { fitted = { k, view }; },
         derivationFrameFitNodes: [...nodes.values()], overlayFitBounds: null, visibleNodes: [...nodes.values()], closesOnEntry: closing, heldOnEntry: held } }));
       const pockets = camera.replayPocketOccupants(scene.schedule, stepIndex);

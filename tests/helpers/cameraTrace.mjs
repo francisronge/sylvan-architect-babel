@@ -12,7 +12,7 @@
  * from the bundled fonts), the painted pixels between first and settled poses,
  * and real browser timing (a step pressed mid-move, deferred refits, resize). A
  * step's camera move finishes before the next step. */
-import { fitTreeCamera, treeFitViewport } from '../../components/renderer/frameCamera.ts';
+import { finishedTreeFit, fitTreeCamera, treeFitViewport } from '../../components/renderer/frameCamera.ts';
 import { availableTreeViewport } from '../../components/treeViewport.ts';
 import { getNodeId } from '../../replay/displayIdentity.ts';
 import { STAGE_CAMERA_PADDING } from '../../replay/stageCamera.ts';
@@ -51,9 +51,9 @@ export function traceCamera(visual, viewport, { reversals = true } = {}) {
   });
   const scenes = layout.scenes.map(({ step, nodes, closing: closesOnEntry, held: heldOnEntry }, index) => {
     const completedStep = index === steps.length - 1 && step.replayKind === 'macro' ? index : undefined;
-    const { bounds, containment } = layout.stageCamera(step.replayFrameIndex, completedStep);
+    const { bounds, containment, picture } = layout.stageCamera(step.replayFrameIndex, completedStep);
     const visibleNodes = [...nodes.values()];
-    return { stage: step.replayFrameIndex, completedStep, bounds, containment, visibleNodes, closing: closings[index], closesOnEntry, heldOnEntry,
+    return { stage: step.replayFrameIndex, completedStep, bounds, containment, picture, visibleNodes, closing: closings[index], closesOnEntry, heldOnEntry,
       // fitTreeCamera's stageFitContainmentBounds.
       envelope: bounds && {
         minX: Math.min(containment?.minX ?? Infinity, bounds.minX - pad.x), maxX: Math.max(containment?.maxX ?? -Infinity, bounds.maxX + pad.x),
@@ -71,7 +71,7 @@ export function traceCamera(visual, viewport, { reversals = true } = {}) {
     camera.session.activeStepIndex = index;
     camera.paints.length = 0;
     camera.run(() => fitTreeCamera({ session: camera.session, layout: { relationRenderPlan: plan, activeDerivationFrameIndex: scene.stage,
-      uiBounds, stageCameraBounds: scene.bounds, stagePlaqueContainmentBounds: scene.containment, completedReplayStep: scene.completedStep,
+      uiBounds, stageCameraBounds: scene.bounds, finishedPicture: scene.picture, stagePlaqueContainmentBounds: scene.containment, completedReplayStep: scene.completedStep,
       g: camera.group, fitFallbackOverlays: undefined, derivationFrameFitNodes: scene.visibleNodes, overlayFitBounds: null,
       visibleNodes: scene.visibleNodes, closesOnEntry: scene.closesOnEntry, heldOnEntry: scene.heldOnEntry } }));
     const first = camera.paints[0];
@@ -108,8 +108,13 @@ export function traceCamera(visual, viewport, { reversals = true } = {}) {
     if (reversals) passes.push({ name: 'next-then-prev', steps: reverse(forward.states, -1) },
       { name: 'prev-then-next', steps: reverse(backward.states, 1) });
     return { canvas: { width: viewport.width, height: viewport.height }, view,
-      frames: scenes.map(scene => ({ stage: scene.stage, final: scene.completedStep !== undefined, bounds: scene.bounds,
-        envelope: scene.envelope, nodes: scene.nodes, closing: scene.closing, view: treeFitViewport(plan, scene.stage, view) })),
+      frames: scenes.map(scene => {
+        const fitView = treeFitViewport(plan, scene.stage, view);
+        const beside = finishedTreeFit(scene.picture, scene.bounds, fitView, viewport.height, uiBounds);
+        return { stage: scene.stage, final: scene.completedStep !== undefined, bounds: scene.bounds,
+          envelope: beside ? scene.picture.box : scene.envelope, nodes: scene.nodes, closing: scene.closing, view: beside?.view ?? fitView,
+          panel: beside?.panel, corners: beside && scene.picture.corners };
+      }),
       direct, passes };
   } finally { restore(); }
 }

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   advanceFittedCamera,
   availableTreeViewport,
+  besidePanelFit,
   carryCamera,
   containCamera,
   createViewportSettler,
@@ -25,6 +26,27 @@ import { motionFrame, replayMotionFaults } from '../scripts/replayMotionContinui
 import wrapperContour from '../fixtures/replay-regressions/wrapper-contour-reservation.json' with { type: 'json' };
 import receivingWidth from '../fixtures/replay-regressions/receiving-slot-width-control.json' with { type: 'json' };
 import laterOccupant from '../fixtures/replay-regressions/later-occupant-intermediate-landing.json' with { type: 'json' };
+
+test('a finished tree grows into the corner beside the Replay panel only where it fits and gains', () => {
+  // The panel covers x < 880 and y > 620 of a 1440 x 830 canvas.
+  const above = { left: 16, top: 90, right: 1424, bottom: 604 }, controls = { bottom: 16, panelRight: 880 };
+  // Right-branching: three marks stepping down to the right.
+  const corners = [{ x: 0, y: 900 }, { x: 1500, y: 1500 }, { x: 2600, y: 2100 }];
+  const picture = { box: { minX: 0, minY: 0, maxX: 3600, maxY: 2100 }, corners };
+  const ordinary = { x: 280, y: 90, k: 0.24 };
+  const { view, panel, pose } = besidePanelFit(above, 830, controls, picture, ordinary);
+  assert(pose.k > 0.24 * 1.1, 'drawn larger');
+  assert(pose.y + 2100 * pose.k > above.bottom, 'it uses the corner');
+  for (const { x, y } of corners) assert(pose.y + y * pose.k <= panel.top + 1e-6 || pose.x + x * pose.k >= panel.right - 1e-6);
+  assert(pose.x >= view.left && pose.x + 3600 * pose.k <= view.right + 1e-6);
+  assert(pose.y >= view.top - 1e-6 && pose.y + 2100 * pose.k <= view.bottom + 1e-6);
+  const fits = (change, from = ordinary) => besidePanelFit(above, 830, controls, { ...picture, ...change }, from);
+  assert.equal(fits({ corners: [{ x: 0, y: 2100 }] }), null, 'low material on the left keeps the ordinary fit');
+  assert.equal(besidePanelFit(above, 830, { bottom: 16, panelRight: 1424 }, picture, ordinary), null, 'no corner beside a full-width panel');
+  assert.equal(fits({}, { ...ordinary, k: 0.35 }), null, 'a tree of comfortable size does not grow');
+  assert.equal(fits({}, { ...ordinary, k: pose.k * 0.95 }), null, 'a slight gain is not worth the move');
+  assert.notEqual(fits({}, { ...ordinary, y: 140, k: pose.k * 0.95 }), null, 'unless the ordinary fit leaves a mark behind the panel');
+});
 
 test('plaque containment leaves an already fitting camera exactly unchanged', () => {
   const preferred = { x: 173.4, y: 93.1, k: 0.27 };

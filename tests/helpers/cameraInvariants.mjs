@@ -223,6 +223,9 @@ export function checkSettledPathIndependence(trace, thresholds = CAMERA_THRESHOL
  * shows its syntax inside the usable view ('syntax-clipped'), keeps the stage
  * bounds there ('bounds-clipped'), and does not pin the stage envelope to one
  * edge while a large share of the view stays empty opposite ('pinned').
+ * A completed tree fitted beside the Replay panel (`frame.panel`) also keeps
+ * every painted corner off the panel ('behind-panel'), and counts as pinned to the
+ * right or the top only if the panel leaves it room to move towards the centre.
  */
 export function checkContentPlacement(trace, thresholds = CAMERA_THRESHOLDS) {
   const found = collect();
@@ -241,12 +244,19 @@ export function checkContentPlacement(trace, thresholds = CAMERA_THRESHOLDS) {
     if (spill.length) found.add({ ...place, subtype: 'bounds-clipped', measure: round(Math.max(...spill.map(([, amount]) => amount))),
       detail: `at ${poseText(pose)}, the stage bounds are clipped ${spill.map(([side, amount]) => `${side} ${round(amount)} px`).join(', ')}` }, source);
     const envelope = screenRect(pose, frame.envelope);
+    // How far the finished picture would stand behind the Replay panel, moved by (dx, dy).
+    const { panel } = frame, corners = panel ? frame.corners.map(corner => screen(pose, corner)) : [];
+    const behind = (dx = 0, dy = 0) => Math.max(0, ...corners.map(({ x, y }) => Math.min(y + dy - panel.top, panel.right - x - dx)));
+    if (behind() > thresholds.clipPx) found.add({ ...place, subtype: 'behind-panel', measure: round(behind()),
+      detail: `at ${poseText(pose)}, the finished picture reaches ${round(behind())} px behind the Replay panel` }, source);
+    const held = { right: behind(-thresholds.pinPx) > 0, top: behind(0, thresholds.pinPx) > 0 };
     if (envelope) for (const [low, high, extent] of [['left', 'right', view.right - view.left], ['top', 'bottom', view.bottom - view.top]]) {
       const gapLow = low === 'left' ? envelope.left - view.left : envelope.top - view.top;
       const gapHigh = high === 'right' ? view.right - envelope.right : view.bottom - envelope.bottom;
       if (gapLow < -thresholds.clipPx || gapHigh < -thresholds.clipPx) continue;
       const empty = Math.max(gapLow, gapHigh);
       if (Math.min(gapLow, gapHigh) > thresholds.pinPx || empty < thresholds.emptyShare * extent) continue;
+      if (held[gapLow <= gapHigh ? low : high]) continue;
       found.add({ ...place, subtype: 'pinned', measure: round(empty / extent),
         detail: `at ${poseText(pose)}, the content is pinned to the ${gapLow <= gapHigh ? low : high} edge with ${Math.round(empty)} px `
           + `(${Math.round(empty / extent * 100)}%) of the view empty opposite` }, source);
