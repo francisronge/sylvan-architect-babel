@@ -18,14 +18,14 @@ for (let i = 0; i < args.length; i++) {
   else if (args[i] === '--video') video = true;
   else throw new Error(`Unknown browser verification argument: ${args[i]}`);
 }
-const { specs, concurrency } = await browserSuite(root, suite, selected);
+const specs = await browserSuite(root, suite, selected);
 evidence = path.resolve(evidence || await mkdtemp(path.join(os.tmpdir(), 'babel-browser-verification-')));
 await mkdir(evidence, { recursive: true });
 const tapFile = path.join(evidence, 'tests.tap');
 const started = Date.now();
 const buildConcurrency = process.env.GOMAXPROCS || '2';
 const receipt = { suite, required: specs, startedAt: new Date(started).toISOString(), evidence,
-  node: process.version, testConcurrency: concurrency, buildConcurrency, video,
+  node: process.version, testConcurrency: 1, buildConcurrency, video,
   exitCode: null, signal: null, testSummary: null, elapsedMs: null, error: null };
 console.log(`Browser ${suite}: ${specs.length} required specs. Evidence: ${evidence}`);
 for (const spec of specs) console.log(`  ${spec.owner}: ${spec.file}`);
@@ -42,7 +42,7 @@ for (const app of ['internal', 'public']) {
   serverEnv[SHARED_SERVERS[app]] = server.url;
 }
 delete environment.BABEL_APP;
-const child = spawn(process.execPath, ['--test', `--test-concurrency=${concurrency}`, '--test-timeout=600000',
+const child = spawn(process.execPath, ['--test', '--test-concurrency=1', '--test-timeout=600000',
   '--test-reporter=spec', '--test-reporter=tap', '--test-reporter-destination=stdout',
   `--test-reporter-destination=${tapFile}`, ...specs.map(spec => `tests/browser/${spec.file}`)], {
   cwd: fileURLToPath(root), stdio: ['ignore', 'inherit', 'inherit'], env: { ...environment, ...serverEnv,

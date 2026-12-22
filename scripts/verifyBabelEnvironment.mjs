@@ -19,7 +19,7 @@ await check('Node 24', () => {
   return process.version;
 });
 await check('Dependency identity', () => verifyDependencyInstallation(root));
-await check('Browser suite ownership', async () => (await browserSuite(rootUrl, 'full')).specs.map(spec => ({ file: spec.file, owner: spec.owner })));
+await check('Browser suite ownership', async () => (await browserSuite(rootUrl, 'full')).map(spec => ({ file: spec.file, owner: spec.owner })));
 await check('Default corpus inputs', async () => {
   const manifest = await loadCorpusManifest(path.join(root, 'fixtures/replay-corpus/manifest.json'));
   return { path: 'fixtures/replay-corpus/manifest.json', records: manifest.records.length, mechanisms: manifest.coverage, sha256: manifest.sha256 };

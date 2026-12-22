@@ -10,23 +10,23 @@ import { readdir } from 'node:fs/promises';
 // judges nothing the tree drawing decides. scripts/ciChangeScope.mjs derives
 // from both which changes a spec can see.
 export const BROWSER_SPECS = [
-  { file: 'movementEndpointAttachment.test.mjs', owner: 'renderer', focused: true, ciSeconds: 22 },
-  { file: 'trajectoryLabelClearance.test.mjs', owner: 'renderer', focused: true, ciSeconds: 13 },
-  { file: 'connectorTextMask.test.mjs', owner: 'renderer', focused: true, ciSeconds: 8 },
-  { file: 'featureComposition.test.mjs', owner: 'renderer', focused: true, ciSeconds: 67 },
-  { file: 'plaqueClearance.test.mjs', owner: 'renderer', focused: true, ciSeconds: 50 },
-  { file: 'operatorBindingComposition.test.mjs', owner: 'renderer', focused: true, ciSeconds: 7 },
-  { file: 'relationMarksInView.test.mjs', owner: 'renderer', ciSeconds: 10 },
+  { file: 'movementEndpointAttachment.test.mjs', owner: 'renderer', focused: true, ciSeconds: 21 },
+  { file: 'trajectoryLabelClearance.test.mjs', owner: 'renderer', focused: true, ciSeconds: 14 },
+  { file: 'connectorTextMask.test.mjs', owner: 'renderer', focused: true, ciSeconds: 7 },
+  { file: 'featureComposition.test.mjs', owner: 'renderer', focused: true, ciSeconds: 61 },
+  { file: 'plaqueClearance.test.mjs', owner: 'renderer', focused: true, ciSeconds: 44 },
+  { file: 'operatorBindingComposition.test.mjs', owner: 'renderer', focused: true, ciSeconds: 5 },
+  { file: 'relationMarksInView.test.mjs', owner: 'renderer', ciSeconds: 11 },
   { file: 'relationInkObstacles.test.mjs', owner: 'renderer', ciSeconds: 1 },
   { file: 'relationEmphasis.test.mjs', owner: 'renderer', ciSeconds: 9 },
-  { file: 'relationOutcomePaint.test.mjs', owner: 'renderer', ciSeconds: 35 },
-  { file: 'thetaGridHistory.test.mjs', owner: 'renderer', ciSeconds: 4 },
+  { file: 'relationOutcomePaint.test.mjs', owner: 'renderer', ciSeconds: 34 },
+  { file: 'thetaGridHistory.test.mjs', owner: 'renderer', ciSeconds: 6 },
   { file: 'tier2ProductionRecipes.test.mjs', owner: 'atlas', ciSeconds: 53 },
   { file: 'appWorkflow.test.mjs', owner: 'application', page: 'internal', ciSeconds: 122 },
-  { file: 'rendererCloseout.test.mjs', owner: 'application', page: 'internal', ciSeconds: 15 },
+  { file: 'rendererCloseout.test.mjs', owner: 'application', page: 'internal', ciSeconds: 18 },
   { file: 'viewErrorBoundary.test.mjs', owner: 'application', ciSeconds: 1 },
   { file: 'publicLaunch.test.mjs', owner: 'application', page: 'public', ciSeconds: 115 },
-  { file: 'publicParses.test.mjs', owner: 'application', page: 'public', ciSeconds: 86 },
+  { file: 'publicParses.test.mjs', owner: 'application', page: 'public', ciSeconds: 60 },
   { file: 'publicTreeBank.test.mjs', owner: 'application', page: 'library', tree: false, runner: 'macos', ciSeconds: 58 },
   { file: 'libraryRooms.test.mjs', owner: 'application', page: 'library', tree: false, runner: 'macos', ciSeconds: 90 },
   { file: 'libraryCopies.test.mjs', owner: 'application', page: 'library', runner: 'macos', ciSeconds: 102 },
@@ -36,8 +36,8 @@ export const BROWSER_SPECS = [
   { file: 'libraryCatalogue.test.mjs', owner: 'application', page: 'library', tree: false, runner: 'macos', ciSeconds: 195 },
   { file: 'libraryWriting.test.mjs', owner: 'application', page: 'library', tree: false, runner: 'macos', ciSeconds: 98 },
   { file: 'libraryExports.test.mjs', owner: 'application', page: 'library', runner: 'macos', ciSeconds: 77 },
-  { file: 'reviewCompatibility.test.mjs', owner: 'compatibility', ciSeconds: 20 },
-  { file: 'captureHarness.test.mjs', owner: 'capture', page: 'internal', ciSeconds: 16 }
+  { file: 'reviewCompatibility.test.mjs', owner: 'compatibility', ciSeconds: 14 },
+  { file: 'captureHarness.test.mjs', owner: 'capture', page: 'internal', ciSeconds: 15 }
 ];
 
 // CI runs the specs a change can reach as parallel jobs, one per shard
@@ -49,12 +49,12 @@ export const BROWSER_SPECS = [
 // many there are: a stale or missing weight never drops a spec.
 // The Library's 3D room needs a graphics chip, which only the macOS runners
 // have, so its specs have shards of their own, numbered after the Linux ones.
-// Few macOS runners exist, so a small selection takes fewer of them. Specs on
-// Linux share a runner's four cores two at a time; the macOS ones, which time
-// the room's own frames, run alone.
+// Few macOS runners exist, so a small selection takes fewer of them. A shard
+// runs one file at a time: two at once on Linux doubled the slowest cases, close
+// to their timeouts, and finished no sooner.
 export const BROWSER_CI_RUNNERS = {
-  linux: { image: 'ubuntu-24.04', shards: 3, concurrency: 2 },
-  macos: { image: 'macos-15', shards: 3, concurrency: 1 }
+  linux: { image: 'ubuntu-24.04', shards: 3 },
+  macos: { image: 'macos-15', shards: 3 }
 };
 const SHARD_SECONDS = 200;
 
@@ -71,14 +71,14 @@ function balanced(specs, count) {
   return shards.map(shard => shard.specs);
 }
 
-/** The CI jobs that run `specs`: `{ shard, runner, image, concurrency, specs }`
- * each, numbered from 1. No specs, no jobs. */
+/** The CI jobs that run `specs`: `{ shard, runner, image, specs }` each,
+ * numbered from 1. No specs, no jobs. */
 export function browserShards(specs = BROWSER_SPECS) {
-  return Object.entries(BROWSER_CI_RUNNERS).flatMap(([runner, { image, shards, concurrency }]) => {
+  return Object.entries(BROWSER_CI_RUNNERS).flatMap(([runner, { image, shards }]) => {
     const own = specs.filter(spec => runnerOf(spec) === runner);
-    const seconds = own.reduce((sum, spec) => sum + (spec.ciSeconds ?? 1), 0) / concurrency;
+    const seconds = own.reduce((sum, spec) => sum + (spec.ciSeconds ?? 1), 0);
     const count = Math.min(shards, own.length, Math.ceil(seconds / SHARD_SECONDS));
-    return balanced(own, count).map(files => ({ runner, image, concurrency, specs: files }));
+    return balanced(own, count).map(files => ({ runner, image, specs: files }));
   }).map((job, index) => ({ shard: String(index + 1), ...job }));
 }
 
@@ -100,18 +100,17 @@ export function checkBrowserOwnership(actualFiles, specs = BROWSER_SPECS) {
   if (missing.length || unowned.length) throw new Error(`Browser suite ownership is incomplete. Missing: ${missing.join(', ') || 'none'}; unowned: ${unowned.join(', ') || 'none'}`);
 }
 
-/** The specs of one suite and how many files it runs at once. `selected`
- * narrows the CI shards to the specs a change can reach. */
+/** The specs of one suite. `selected` narrows the CI shards to the specs a
+ * change can reach. */
 export function selectBrowserSuite(actualFiles, suite = 'full', selected = BROWSER_SPECS) {
   checkBrowserOwnership(actualFiles);
   if (suite.startsWith('ci:')) {
     const job = browserShards(selected).find(({ shard }) => shard === suite.slice(3));
     if (!job) throw new Error(`Unknown browser suite: ${suite}`);
-    return { specs: job.specs, concurrency: job.concurrency };
+    return job.specs;
   }
   if (!['full', 'renderer', 'compatibility'].includes(suite)) throw new Error(`Unknown browser suite: ${suite}`);
-  return { concurrency: 1,
-    specs: BROWSER_SPECS.filter(spec => suite === 'full' || (suite === 'renderer' ? spec.focused : spec.owner === 'compatibility')) };
+  return BROWSER_SPECS.filter(spec => suite === 'full' || (suite === 'renderer' ? spec.focused : spec.owner === 'compatibility'));
 }
 
 /** Throws unless the CI shard jobs' receipts together ran `selected`: one
