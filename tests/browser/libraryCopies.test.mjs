@@ -49,20 +49,20 @@ async function copyWithNote(t,phone){
   await root.waitFor();
   await activate(button('Add note'));
   await activate(root);
-  const editor=page.getByRole('region',{name:'Add note'});
-  const field=editor.getByRole('textbox');
-  const empty=await field.boundingBox();
-  if(phone){
-    const card=await editor.boundingBox();
-    assert.ok(card.width<=page.viewportSize().width*.6,'leave room beside the note to see the tree on a phone');
-  }
+  const field=page.getByRole('textbox',{name:'Note text'});
+  const clear=async()=>{
+    const [paper,label]=await Promise.all([field.boundingBox(),root.boundingBox()]);
+    assert.ok(paper.x>=label.x+label.width||paper.x+paper.width<=label.x||paper.y>=label.y+label.height||paper.y+paper.height<=label.y,
+      'the note must leave the label it is about in view');
+    return paper;
+  };
+  const empty=await clear();
+  if(phone)assert.ok(empty.width<=page.viewportSize().width*.6,'leave room beside the note to see the tree on a phone');
   await field.fill('Why here?\nCompare the two readings.');
-  const expanded=await field.boundingBox();
-  assert.ok(expanded.height>empty.height,'a note starts with one line and grows with its text');
-  assert.equal(expanded.x,empty.x,'wrapping should not move the note editor across the tree');
+  assert.ok((await clear()).height>empty.height,'a note starts with one line and grows with its text');
   await field.fill('Why here?');
-  assert.equal((await field.boundingBox()).height,empty.height,'removing a line returns the space to the tree');
-  await activate(editor.getByRole('button',{name:'Add note'}));
+  assert.equal((await clear()).height,empty.height,'removing a line returns the space to the tree');
+  await field.press('Enter');
   const note=graphic.getByRole('img',{name:'Why here?'}).locator('text').first();
   await note.waitFor();
   const typeSize=label=>label.evaluate(text=>parseFloat(getComputedStyle(text).fontSize)*text.getScreenCTM().a);
@@ -146,9 +146,18 @@ test('a reader can carry a saved book to Annotations, return it untouched or kee
   const before=await top.innerText().catch(()=>top.textContent());
   await selectCopyLabel(page,top);
   await click('Rename');
-  assert.ok(await button('Apply').isDisabled(),'an unchanged label should not add a version');
-  await page.getByRole('textbox',{name:'Label',exact:true}).fill('My CP');
-  await click('Apply');
+  const name=page.getByRole('textbox',{name:'Label',exact:true});
+  await name.press('Enter');
+  assert.ok(await button('Undo').isDisabled(),'an unchanged label should not add a version');
+  await selectCopyLabel(page,top);
+  await click('Rename');
+  await name.fill('Never mind');
+  await name.press('Escape');
+  assert.ok(await button('Undo').isDisabled(),'Escape leaves the label as it was');
+  await selectCopyLabel(page,top);
+  await page.keyboard.press('Enter');
+  await name.fill('My CP');
+  await name.press('Enter');
   await top.filter({hasText:'My CP'}).waitFor();
   await click('Undo');
   await top.filter({hasText:before}).waitFor();
@@ -156,14 +165,31 @@ test('a reader can carry a saved book to Annotations, return it untouched or kee
   await top.filter({hasText:'My CP'}).waitFor();
   await top.click();
   await click('Add a relation');
+  await click('Case');
+  await page.getByRole('combobox',{name:'Choose bearer'}).selectOption({index:1});
+  await page.getByRole('textbox',{name:'Value 1'}).fill('nominative');
+  await click('Close');
+  await page.getByRole('textbox',{name:'Value 1'}).waitFor({state:'detached'});
+  assert.equal(await graphic.locator('.babel-feature-text').filter({hasText:'nominative'}).count(),0,'closing the page adds nothing');
+  await top.click();
+  // The arrow keys walk down to a daughter and back up.
+  const chosen=page.locator('.ann-grown');
+  const mother=await chosen.getAttribute('aria-label');
+  await page.keyboard.press('ArrowDown');
+  await page.waitForFunction(name=>document.querySelector('.ann-grown').getAttribute('aria-label')!==name,mother);
+  await page.keyboard.press('ArrowUp');
+  await page.waitForFunction(name=>document.querySelector('.ann-grown').getAttribute('aria-label')===name,mother);
+  await page.keyboard.press('r');
   await click('Agree');
   const [goal]=await page.getByRole('combobox',{name:'Choose goal'}).selectOption({index:1});
+  assert.equal(await page.getByRole('combobox',{name:'Change goal'}).inputValue(),goal);
+  // The plaque opens to be written on, and one press on Done keeps it and leaves.
+  await page.getByRole('textbox',{name:'Value 1'}).press('Enter');
+  await page.getByRole('alert').filter({hasText:'Fill in both sides.'}).waitFor();
+  await page.getByRole('textbox',{name:'Value 1'}).fill('uφ');
+  await page.getByRole('textbox',{name:'Value 2'}).fill('3sg');
   await click('Done');
-  await click('Keep editing');
-  assert.equal(await page.getByRole('combobox',{name:'Change goal'}).inputValue(),goal,
-    'a participant choice is already an edit before any features are typed');
-  await click('Done');
-  await click('Discard');
+  await graphic.locator('.babel-feature-text').filter({hasText:'3sg'}).first().waitFor();
   await button('Edit copy').waitFor();
   assert.equal(await page.evaluate(async()=> (await (await import('/services/treeBankStore.ts')).library()).entries.length),2);
   await click('Library, 2 saved');
@@ -199,14 +225,13 @@ test('a phone copy keeps editing controls reachable alongside the analysis picke
   await deep.tap();
   await button('Rename').waitFor({state:'hidden'});
   await tap('More edits');
-  await page.getByRole('heading',{name:'Edit copy',exact:true}).waitFor();
   await tap('Name analysis');
   await page.getByRole('textbox',{name:'Analysis 1'}).fill('My first reading');
-  await tap('Apply');
+  await page.keyboard.press('Enter');
   await button('My first reading, parse 1 of 2, choose a parse').waitFor();
   await tap('Next parse');
   await tap('More edits');
-  await tap('Edit source');
+  await tap('Edit source JSON');
   const source=page.getByRole('textbox',{name:'Source JSON'});
   const whole=JSON.parse(await source.inputValue());
   assert.deepEqual(whole.workspaceForest,readings.analyses[1].derivationStages.at(-1).workspaceForest);
@@ -229,7 +254,7 @@ test('a phone copy keeps editing controls reachable alongside the analysis picke
   await tap('More edits');
   await tap('Name analysis');
   await page.getByRole('textbox',{name:'Analysis 1'}).fill('');
-  await tap('Apply');
+  await page.keyboard.press('Enter');
   await button('Parse 1 of 2, choose a parse').waitFor();
   await tap('Undo');
   await button('My first reading, parse 1 of 2, choose a parse').waitFor();
@@ -267,10 +292,10 @@ test('one click selects a note for Delete or Backspace without intercepting text
   assert.equal(await text.inputValue(),'Why here?!');
   await text.press('Backspace');
   assert.equal(await text.inputValue(),'Why here?');
-  assert.ok(await button('Apply').isDisabled());
-  await button('Close').click();
-  assert.equal(await page.getByRole('alertdialog').count(),0,'returning to the original text leaves no unsaved draft');
-  assert.ok(await note.isVisible());
+  await button('Undo').click();
+  await note.waitFor({state:'detached'});
+  await button('Redo').click();
+  await note.waitFor();
 });
 
 test('two tree notes remain individually readable and can be hidden separately', {timeout:45_000},async t=>{
@@ -280,11 +305,11 @@ test('two tree notes remain individually readable and can be hidden separately',
   const word=await page.locator('svg[data-babel-tree] .terminal-label').last().boundingBox();
   await page.mouse.click(word.x+word.width/2,word.y+word.height/2);
   await page.getByRole('textbox',{name:'Note text'}).fill(question);
-  await page.getByRole('region',{name:'Add note'}).getByRole('button',{name:'Add note'}).click();
+  await page.keyboard.press('Enter');
   const second=page.getByRole('img',{name:question});
   await second.waitFor();
   await button('Notes').click();
-  const list=page.getByRole('region',{name:'Notes'});
+  const list=page.getByRole('list');
   const first=list.getByText('Why here?',{exact:true}),next=list.getByText(question,{exact:true});
   await first.waitFor();
   for(const entry of [first,next]) {
@@ -294,7 +319,6 @@ test('two tree notes remain individually readable and can be hidden separately',
   await button('Hide note 2').click();
   await second.waitFor({state:'detached'});
   assert.ok(await note.isVisible());
-  await button('Notes').click();
   await button('Show note 2').click();
   await second.waitFor();
 });
@@ -337,8 +361,7 @@ test('dragging a note across a phone moves it the full distance and tapping it a
   assert.ok(Math.abs(action.y+action.height/2-y)<95,'Delete should sit beside the note');
   // The pointer grip must leave the small note itself available for a second tap.
   await note.tap();
-  await page.getByRole('textbox',{name:'Note text'}).waitFor();
-  await button('Close').tap();
+  await page.getByRole('textbox',{name:'Note text'}).press('Escape');
   await note.tap();
   await remove.tap();
   await note.waitFor({state:'detached'});
@@ -686,7 +709,6 @@ test('a phrase folds into a triangle, one that must stay open says why beside it
   assert.ok(gap>=0,'the arrow must stay below the folded words, not '+gap+' inside them');
   await button('More edits').tap();
   await button('Nodes and relations').tap();
-  await button('Relations').tap();
   await button('Hide all').tap();
   await page.waitForFunction(()=>!document.querySelector('.babel-trajectory-path,.babel-feature-plaque-shell,.babel-theta-grid-shell'));
   assert.equal(await triangles.count(),2);

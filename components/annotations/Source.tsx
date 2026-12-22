@@ -3,12 +3,13 @@ import { Check, ChevronDown, MousePointer2 } from 'lucide-react';
 import type { DerivationStage } from '../../types.ts';
 import { editSource, nodesOf } from '../../services/annotationEdits.ts';
 import { message, scene, stageEnd, type Picked, type Scene } from './scene';
-import { nodeName, relationName } from './Relations';
+import { relationName } from '../../services/annotationRelations.ts';
+import { nodeName } from './names';
 
 import { SourceText } from './SourceText';
 
 export type Scope = {stage:number; field:string};
-export function scopeFor(target:Picked):Scope {
+function scopeFor(target:Picked):Scope {
   return {stage:target.stage,field:target.kind==='relation'?'r:'+target.index:'n:'+target.id};
 }
 

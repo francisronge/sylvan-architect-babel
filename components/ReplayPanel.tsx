@@ -38,7 +38,19 @@ export interface ReplayPanelProps {
   onStepChange: (index: number) => void;
   /** The star that keeps this analysis in the Library; absent where nothing is saved automatically. */
   keep?: ReplayKeep;
-  editControls?: React.ReactNode;
+  /** What the reader's own copy adds to the panel. */
+  desk?: ReplayDesk;
+}
+
+export interface ReplayDesk {
+  /** The editing tools, beside the playback buttons where they share the row. */
+  controls?: React.ReactNode;
+  /** In place of the step's details. */
+  details?: React.ReactNode;
+  /** In place of the whole panel, for a choice that needs the room. */
+  sheet?: React.ReactNode;
+  /** The Stage record's text, to be written where it is read. */
+  record?: React.ReactNode;
 }
 
 export interface ReplayKeep {
@@ -107,7 +119,7 @@ const buildStepDetails = (
 /** The panel's lower part for one step. */
 // A Stage Record is the panel's longest prose: at 13px most records show whole
 // on a computer without taking room from the tree.
-const ReplayStepDetails: React.FC<{ details: StepDetails; playbackSteps: PlaybackStep[] }> = ({ details, playbackSteps }) => {
+const ReplayStepDetails: React.FC<{ details: StepDetails; playbackSteps: PlaybackStep[]; record?: ReplayDesk['record'] }> = ({ details, playbackSteps, record }) => {
   const { activeStep, activePanelContent, activeDisplayDetailBlocks, activeNoteDisplay, constructionLine, workspace, macroStatement, listedSupportLines } = details;
   return (
     <>
@@ -162,7 +174,8 @@ const ReplayStepDetails: React.FC<{ details: StepDetails; playbackSteps: Playbac
                       {activeStep?.replayKind === 'macro' && block.title === 'Stage Record' && lineIndex === 0 && (
                         <span className="font-semibold text-emerald-300 mr-1.5">Stage record</span>
                       )}
-                      {formatReplayBlockLine(block.title, line, playbackSteps)}
+                      {record && activeStep?.replayKind === 'macro' && block.title === 'Stage Record'
+                        ? lineIndex === 0 && record : formatReplayBlockLine(block.title, line, playbackSteps)}
                       </div>
                     ))}
                   </div>
@@ -192,7 +205,7 @@ const ReplayPanel: React.FC<ReplayPanelProps> = ({
   playedRelationIndicesAttribute, activeStep, playbackSteps, derivationStages,
   sentence, inputTokens, activeStepIndex, canStepBackward, canStepForward,
   isAutoPlaying, isScrubbing, handlePrevStep, handleNextStep, handleTogglePlayback,
-  onFit, onPause, onScrubbingChange, onStepChange, keep, editControls
+  onFit, onPause, onScrubbingChange, onStepChange, keep, desk
 }) => {
   // The star pops only when pressed, not when a starred analysis opens.
   const [starPressed, setStarPressed] = useState(false);
@@ -229,6 +242,7 @@ const ReplayPanel: React.FC<ReplayPanelProps> = ({
       <p role="status" className="sr-only">
         {!isAutoPlaying && !isScrubbing && [`Frame ${activeStepIndex + 1} of ${playbackSteps.length}`, activeDetails.activePanelContent.heading].filter(Boolean).join('. ')}
       </p>
+      {desk?.sheet ?? <>
       <div className="babel-replay-controls flex items-center gap-1">
         <button type="button" onClick={handlePrevStep} disabled={!canStepBackward} title="Previous step" className={REPLAY_ICON_BUTTON}>
           <svg viewBox="0 0 24 24" className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -266,7 +280,7 @@ const ReplayPanel: React.FC<ReplayPanelProps> = ({
             </p>
           </div>
         </div>
-        {editControls}
+        {desk?.controls}
         {keep && (
           <button type="button" aria-pressed={keep.kept} className={REPLAY_ICON_BUTTON}
             title={keep.kept ? 'Starred: kept in the Library' : 'Star to keep in the Library'}
@@ -341,8 +355,9 @@ const ReplayPanel: React.FC<ReplayPanelProps> = ({
         tabIndex={0}
         className="sm:mt-1 min-h-0 flex-1 overflow-y-auto rounded focus:outline-none focus-visible:ring-1 focus-visible:ring-emerald-300/60 pr-1 space-y-1.5 sm:space-y-2.5"
       >
-        <ReplayStepDetails details={activeDetails} playbackSteps={playbackSteps} />
+        {desk?.details ?? <ReplayStepDetails details={activeDetails} playbackSteps={playbackSteps} record={desk?.record} />}
       </div>
+      </>}
     </div>
   );
 };

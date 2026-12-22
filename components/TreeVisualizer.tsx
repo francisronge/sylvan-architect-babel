@@ -34,7 +34,7 @@ import { canopyPlacesInReplayFrame, selectCanopyReplayFrame } from './renderer/f
 import { drawTreeFrame } from './renderer/treeFrame.ts';
 import { paintTreeNotes } from './annotations/noteInk';
 import type { Annotation } from '../services/annotations.ts';
-import ReplayPanel, { type ReplayKeep } from './ReplayPanel';
+import ReplayPanel, { type ReplayDesk, type ReplayKeep } from './ReplayPanel';
 import LoadingMark from './LoadingMark';
 import { createTreeInkTextMeasure } from './treeInkTextMeasure';
 import { createTreeLabelMeasure } from './treeLabelMeasure.ts';
@@ -79,7 +79,7 @@ export interface TreeVisualizerProps {
   sentenceCheck?: SentenceCheck;
   /** Public Babel's star, shown in the Replay controls. */
   keep?: ReplayKeep;
-  editControls?: React.ReactNode;
+  desk?: ReplayDesk;
 }
 
 type RelationMoment = {
@@ -106,7 +106,7 @@ const TreeVisualizer: React.FC<TreeVisualizerProps> = ({
   editingCopy = false,
   inspectRef,
   manualCameraState,
-  keep, editControls
+  keep, desk
 }) => {
   const reportViewError = useViewErrorHandler();
   const treeDirection = useTreeDirection(sentence);
@@ -1001,7 +1001,7 @@ const TreeVisualizer: React.FC<TreeVisualizerProps> = ({
           onPause={() => setIsAutoPlaying(false)}
           onScrubbingChange={setIsScrubbing}
           onStepChange={setActiveStepIndex}
-          keep={keep} editControls={editControls}
+          keep={keep} desk={desk}
         />
       )}
       {!layoutReady && <div className="absolute inset-0 z-20 flex items-center justify-center bg-[#03130e]/90">
