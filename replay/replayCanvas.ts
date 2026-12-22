@@ -14,10 +14,9 @@ import { isResolvedMovementLink, resolveDerivationMovementTransitions } from './
 import { shouldExpandPreterminalLeaf } from './replaySurfaceNotation.ts';
 import { cloneSyntaxTree, findExactNodeByIdInForest, projectAuthoredSyntaxNode } from './syntaxForest.ts';
 import { type HierNode, type ReplayDerivationFrame } from './types.ts';
+import { buildDerivationCanvasData } from './workspaceRoot.ts';
 
-export const DERIVATION_WORKSPACE_ROOT_LABEL = '__DERIVATION_WORKSPACE__';
-
-const DERIVATION_WORKSPACE_ROOT_ID = '__derivation_workspace_root__';
+export { buildDerivationCanvasData, DERIVATION_WORKSPACE_ROOT_LABEL } from './workspaceRoot.ts';
 
 /**
  * Index laid-out syntax by its current renderer id and by every preserved
@@ -49,18 +48,6 @@ export const indexHierarchyNodesByIdAndAliases = <T extends HierNode>(nodes: rea
 };
 
 export const isSyntheticWorkspaceRootNode = (node: HierNode): boolean => node.data?.replayOrigin?.kind === 'workspace';
-
-export const buildDerivationCanvasData = (forest: SyntaxNode[], identity = createReplayIdentityContext(forest)): SyntaxNode | null => {
-  if (!Array.isArray(forest) || forest.length === 0)
-    return null;
-  const replayOrigin = { kind: 'workspace' } as const;
-  return forest.length === 1 ? forest[0] : {
-    id: identity.allocate(DERIVATION_WORKSPACE_ROOT_ID, replayOrigin),
-    label: DERIVATION_WORKSPACE_ROOT_LABEL,
-    replayOrigin,
-    children: forest
-  };
-};
 
 const normalizeReplayStableIdPart = (value?: string | number | null): string => String(value ?? '')
   .trim()

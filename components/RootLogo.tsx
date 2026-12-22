@@ -11,9 +11,9 @@ interface RootLogoProps {
 }
 
 const getRootLogoSrc = () => {
-  if (typeof window === 'undefined') return '/babellogo.png';
+  if (typeof window === 'undefined') return '/babellogo-320.webp';
   const configuredSrc = String((window as Window & { __BABEL_LOGO_SRC__?: string }).__BABEL_LOGO_SRC__ || '').trim();
-  return configuredSrc || '/babellogo.png';
+  return configuredSrc || '/babellogo-320.webp';
 };
 
 const RootLogo: React.FC<RootLogoProps> = ({

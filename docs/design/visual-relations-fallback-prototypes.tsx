@@ -37,7 +37,7 @@ function FallbackPrototypeCardView({ card }: { card: FallbackPrototypeCard }) {
     if (!host) return;
 
     const fixStandaloneLogoPath = () => {
-      host.querySelectorAll<HTMLImageElement>('img[src="/babellogo.png"]').forEach((image) => {
+      host.querySelectorAll<HTMLImageElement>('img[src="/babellogo-320.webp"]').forEach((image) => {
         image.src = '../../public/babellogo.png';
       });
     };
