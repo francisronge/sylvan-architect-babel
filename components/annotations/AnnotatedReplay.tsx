@@ -382,8 +382,10 @@ export default function AnnotatedReplay({visit,index,step,paused,exitGuard,onSte
             const next=addRelation(reading,steps,frame,claim);
             const inserted=next.derivationStages[stage].relations.length-1;
             const compiled=scene(next,frame);
-            const at=compiled.replay.playbackSteps.findIndex(s=>s.replayRelationIdentity?.stageIndex===stage
-              && s.replayRelationIdentity.relationIndex===inserted);
+            // Stay on a completed stage. Otherwise show the new moment.
+            const at=compiled.replay.playbackSteps.findIndex(s=>active.operation==='StageRecord' ?
+              s.operation==='StageRecord' && s.replayFrameIndex===stage :
+              s.replayRelationIdentity?.stageIndex===stage && s.replayRelationIdentity.relationIndex===inserted);
             write(next,'Add '+title,at>=0?at:frame);
           } catch(error){report(message(error));}
         }}/>;

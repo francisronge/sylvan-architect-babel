@@ -95,8 +95,7 @@ export function highlight(host: Host, target?: Picked) {
     if(target.kind==='node'){
       const id=CSS.escape(target.id);
       for(const row of svg.querySelectorAll('[data-node-group-id="'+id+'"],[data-node-group-id="'+id+'::__leaf"]')) {
-        const word=row.getAttribute('data-node-group-id')?.endsWith('::__leaf');
-        if (word===target.word)row.setAttribute('data-edit-selected','');
+        if (!!row.querySelector('.terminal-label')===target.word)row.setAttribute('data-edit-selected','');
       }
     } else {
       for(const mark of svg.querySelectorAll('[data-vr-owner-refs~="'+target.stage+':'+target.index+'"]'))
