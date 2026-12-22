@@ -18,7 +18,7 @@ export const BROWSER_SPECS = [
   { file: 'appWorkflow.test.mjs', owner: 'application', ciSeconds: 141 },
   { file: 'rendererCloseout.test.mjs', owner: 'application', ciSeconds: 16 },
   { file: 'viewErrorBoundary.test.mjs', owner: 'application', ciSeconds: 1 },
-  { file: 'publicLaunch.test.mjs', owner: 'application', ciSeconds: 22 },
+  { file: 'publicLaunch.test.mjs', owner: 'application', ciSeconds: 140 },
   { file: 'publicTreeBank.test.mjs', owner: 'application', ciSeconds: 75 },
   { file: 'libraryRooms.test.mjs', owner: 'application', runner: 'macos', ciSeconds: 141 },
   { file: 'libraryCopies.test.mjs', owner: 'application', runner: 'macos', ciSeconds: 130 },

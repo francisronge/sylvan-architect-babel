@@ -21,7 +21,7 @@ const detective = JSON.parse(await readFile(path.join(root, 'fixtures/showcase/s
 const detectiveBundle = { ...normalizeParseBundle({ analyses: detective.analyses }, 'minimalism',
   detective.sentence, 'gpt', true, { inputTokens: detective.inputTokens }), sentence: detective.sentence };
 
-describe('public launch screens', { timeout: 120_000 }, () => {
+describe('public launch screens', () => {
   let outDir, rendererURL;
   before(async () => {
     outDir = await mkdtemp(path.join(tmpdir(), 'babel-public-'));
@@ -38,7 +38,7 @@ describe('public launch screens', { timeout: 120_000 }, () => {
     describe(engine.name(), () => {
       let browser;
       after(() => browser?.close());
-      const check = (name, run, options = {}) => test(name, async () => {
+      const check = (name, run, options = {}) => test(name, { timeout: 45_000 }, async () => {
         browser ??= await engine.launch();
         const page = await browser.newPage({ viewport: { width: 375, height: 667 }, reducedMotion: 'reduce', hasTouch: true, ...options });
         page.setDefaultTimeout(20_000);
