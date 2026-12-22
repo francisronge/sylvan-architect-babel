@@ -52,3 +52,24 @@ export function placeAnnotationMoments(steps: PlaybackStep[], stages: Derivation
   }
   return recountReplayProgress(steps.flatMap((step, i) => [step, ...(following.get(i) ?? [])]), plan);
 }
+
+/** The same stages with these relations left out of every drawing. Each keeps
+ * its place in its stage, so the others keep their identity. */
+export const quietStages = (stages: DerivationStage[], quiet: ReadonlySet<string>) => stages.map((stage, i) =>
+  stage.relations.some((_, j) => quiet.has(i + ':' + j))
+    ? { ...stage, relations: stage.relations.map((claim, j) => quiet.has(i + ':' + j) ? { relation: claim.relation, anchors: {} } : claim) }
+    : stage);
+
+/** A hidden relation keeps its step only where the step changes the tree, as a
+ * movement's does. Otherwise nothing would happen on screen. */
+export function withoutQuietMoments(steps: PlaybackStep[], quiet: ReadonlySet<string>, plan: DerivationReplayPlan | null) {
+  const picture = (step?: PlaybackStep) => step && JSON.stringify([step.replayCanvasData, step.replayVisibleNodeIds]);
+  let shown: PlaybackStep | undefined;
+  const kept = steps.filter(step => {
+    const claim = step.replayRelationIdentity;
+    if (claim && quiet.has(claim.stageIndex + ':' + claim.relationIndex) && picture(step) === picture(shown)) return false;
+    shown = step;
+    return true;
+  });
+  return recountReplayProgress(kept, plan);
+}

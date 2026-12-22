@@ -629,3 +629,50 @@ test('the empty copying closet brings the selected original straight back, and l
   assert.equal(await page.locator('.lib-title').count(),3);
   assert.deepEqual(await page.evaluate(async()=> (await (await import('/services/treeBankStore.ts')).library()).entries.map(e=>e.title).sort()),['','Copy of Question 1','Question 1']);
 });
+
+test('a phrase folds into a triangle, one that must stay open says why beside its label, and relations hide', {timeout:55_000},async t=>{
+  const farmer=JSON.parse(await readFile(new URL('../../public/farmer-tree.json',import.meta.url),'utf8'));
+  const {page,button,click}=await library(t,1,{width:390,height:844},{},{...farmer,sentence:'The farmer ate the pig.'},{isMobile:true,hasTouch:true});
+  await click('Open catalogue');
+  await click('Read The farmer ate the pig.');
+  await page.locator('.lib-tree .lib-impression svg').waitFor();
+  await click('Make a copy');
+  await click('Copy and edit');
+  const graphic=page.locator('svg[data-babel-tree][data-babel-rendered-step]');
+  const label=name=>graphic.locator('.node-group .category-label').filter({hasText:name});
+  const triangles=graphic.locator('.babel-folded-phrase');
+  const marks=graphic.locator('.vr-item[data-vr-relation-index]');
+  await label(/^VP$/).last().tap();
+  await button('Fold').tap();
+  const answer=page.getByRole('alert');
+  await answer.waitFor();
+  const [said,phrase]=[await answer.boundingBox(),await label(/^VP$/).last().boundingBox()];
+  assert.ok(said.x>=0 && said.x+said.width<=390,'the answer must stay on the screen');
+  assert.ok(said.y>phrase.y+phrase.height || said.y+said.height<phrase.y || said.x>phrase.x+phrase.width || said.x+said.width<phrase.x,
+    'the answer must leave its phrase in view');
+  assert.equal(await triangles.count(),0);
+  // An arrow can end on a label. A tap there still means the label.
+  const subject=await label(/^DP/).first().boundingBox();
+  await page.touchscreen.tap(subject.x+subject.width/2,subject.y+subject.height/2);
+  await answer.waitFor({state:'detached'});
+  await button('Fold').tap();
+  // The subject folds where it lands and where it started.
+  await page.waitForFunction(()=>document.querySelectorAll('.babel-folded-phrase').length===2);
+  assert.ok(await marks.count()>0);
+  // Its arrow ends under the words, not at the label through the triangle.
+  const gap=await graphic.evaluate(svg=>{
+    const path=svg.querySelector('.babel-trajectory-path[data-trajectory-to=DP_farmer_high]');
+    const end=path.getPointAtLength(path.getTotalLength()).matrixTransform(path.getScreenCTM());
+    const words=[...svg.querySelectorAll('.terminal-label')].find(el=>el.textContent.startsWith('The farmer'));
+    return end.y-words.getBoundingClientRect().bottom;
+  });
+  assert.ok(gap>=0,'the arrow must stay below the folded words, not '+gap+' inside them');
+  await button('More edits').tap();
+  await button('Nodes and relations').tap();
+  await button('Relations').tap();
+  await button('Hide all').tap();
+  await page.waitForFunction(()=>!document.querySelector('.babel-trajectory-path,.babel-feature-plaque-shell,.babel-theta-grid-shell'));
+  assert.equal(await triangles.count(),2);
+  await button('Undo').tap();
+  await graphic.locator('.babel-theta-grid-shell').first().waitFor();
+});

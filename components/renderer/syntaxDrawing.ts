@@ -1,7 +1,7 @@
 import * as d3 from 'd3';
 import type { ResolvedRelationLink } from '../../relationLinks.ts';
 import {
-  CATEGORY_LABEL, categoryLineBaselineY, quadraticTrajectoryBellyY, TERMINAL_LABEL, TERMINAL_STEM, TRAJECTORY_ROUTES, TRIANGLE_WORDS
+  CATEGORY_LABEL, categoryLineBaselineY, FOLDED_PHRASE, foldedHalfWidth, quadraticTrajectoryBellyY, TERMINAL_LABEL, TERMINAL_STEM, TRAJECTORY_ROUTES, TRIANGLE_WORDS
 } from '../../replay/rendererMetrics.ts';
 import { getNodeId } from '../../replay/displayIdentity.ts';
 import {
@@ -328,7 +328,7 @@ export function paintSyntaxTree({
 
   // Resolved movement arrows draw here only when the compiled overlay is not
   // already drawing authored trajectories.
-  const planOwnsTrajectories = Boolean(relationRenderPlan?.frames.some((planFrame) =>
+  const planOwnsTrajectories = Boolean(relationRenderPlan?.quiet || relationRenderPlan?.frames.some((planFrame) =>
     planFrame.items.some((planItem) => planItem.kind === 'trajectory')));
   if (movementArrows.length > 0 && !planOwnsTrajectories) {
     const defs = g.append('defs');
@@ -585,9 +585,20 @@ export function paintSyntaxTree({
     .classed('babel-moved-from-copy', true);
 
   // Vertical dashed connection for leaf nodes
-  terminals.append('line')
+  terminals.filter(d => !d.data.folded).append('line')
     .attr('x1', 0).attr('y1', TERMINAL_STEM.topY).attr('x2', 0).attr('y2', TERMINAL_STEM.bottomY)
     .attr('stroke', BRANCH_COLOR).attr('stroke-width', TERMINAL_STEM.strokeWidth).attr('stroke-dasharray', '8,8').attr('opacity', 0.6);
+
+  // A folded phrase: one triangle from its label to the ends of its words,
+  // in place of the branch and the stem.
+  terminals.filter(d => Boolean(d.data.folded && d.parent)).each(function (d) {
+    const leaf = d as d3.HierarchyPointNode<SyntaxNode>, { x, y } = leaf.parent!;
+    const text = d3.select(this).select<SVGTextElement>('.terminal-label').node();
+    const half = foldedHalfWidth(String(d.data.word), text?.getComputedTextLength?.()), base = leaf.y + FOLDED_PHRASE.baseY;
+    g.selectAll<SVGPathElement, VisibleLink>('.branch').filter(link => link.target === d).classed('babel-folded-phrase', true)
+      .attr('stroke-linejoin', 'round')
+      .attr('d', `M${x} ${y + FOLDED_PHRASE.apexY}L${leaf.x - half} ${base}H${leaf.x + half}Z`);
+  });
 
   // 5. ABSTRACTION MODE (Triangles)
   // Triangulation sets both fields on every triangulated node.

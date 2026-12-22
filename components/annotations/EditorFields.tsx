@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Check, Eye, EyeOff } from 'lucide-react';
-import type { Editable, TreeNote } from '../../services/annotations.ts';
+import type { Editable, RelationAddress, TreeNote } from '../../services/annotations.ts';
 import { nodesOf } from '../../services/annotationEdits.ts';
 import type { PlaybackStep } from '../../replay/types.ts';
 import { nodeName, nodeWords, relationName } from './Relations';
@@ -27,22 +27,31 @@ export function TextField({label,initial,apply,markDirty,long=false,allowEmpty=f
   </form>;
 }
 
-export function Browse({reading,stage,visible,steps,pick}:{
+export function Browse({reading,stage,visible,steps,pick,hide}:{
+  hide:(relations:RelationAddress[],hidden:boolean)=>void;
   reading:Editable;stage:number;visible:Set<string>;steps:PlaybackStep[];pick:(target:Picked)=>void;
 }) {
   const [relations,select]=useState(false);
-  const claims=steps.map(s=>s.replayRelationIdentity).filter((claim): claim is {stageIndex:number;relationIndex:number} => !!claim);
+  const {hiddenRelations=[]}=reading.annotation;
+  const isHidden=(r:RelationAddress)=>hiddenRelations.some(h=>h.stage===r.stage&&h.relation===r.relation);
+  // A hidden relation has no step of its own to list it by.
+  const claims=[...steps.flatMap(({replayRelationIdentity:r})=>r?[{stage:r.stageIndex,relation:r.relationIndex}]:[]).filter(r=>!isHidden(r)),
+    ...hiddenRelations.filter(r=>r.stage<=stage)].sort((a,b)=>a.stage-b.stage||a.relation-b.relation);
+  const shown=claims.filter(r=>!isHidden(r));
   return <>
     <div className="ann-switch">
       <button aria-pressed={!relations} onClick={()=>select(false)}>Nodes</button>
       <button aria-pressed={relations} onClick={()=>select(true)}>Relations</button>
     </div>
     <div className="ann-list" key={String(relations)}>
-      {relations ? claims.map(({stageIndex:i,relationIndex:j})=>{
-        const claim=reading.derivationStages[i].relations[j];
-        return claim&&<button key={i+':'+j} onClick={()=>pick({kind:'relation',stage:i,index:j})}>
-          {relationName(claim)}<small>Stage {i+1}</small>
-        </button>;
+      {relations ? claims.map(address=>{
+        const {stage:i,relation:j}=address, off=isHidden(address);
+        const name=relationName(reading.derivationStages[i].relations[j]);
+        return <div key={i+':'+j} className="ann-claim" data-hidden={off||undefined}>
+          <button onClick={()=>pick({kind:'relation',stage:i,index:j})}>{name}<small>Stage {i+1}</small></button>
+          <button className="ann-icon" aria-label={(off?'Show ':'Hide ')+name+', stage '+(i+1)} onClick={()=>hide([address],!off)}>
+            {off?<EyeOff size={16}/>:<Eye size={16}/>}</button>
+        </div>;
       }) : nodesOf(reading.derivationStages[stage]).filter(n=>visible.has(n.id!)).map(n=>
         <div key={n.id}>
           <button aria-label={nodeName(n)} onClick={()=>pick({kind:'node',id:n.id!,word:false,stage})}>
@@ -52,6 +61,10 @@ export function Browse({reading,stage,visible,steps,pick}:{
         </div>)}
       {relations&&!claims.length&&<p>No relations yet in this frame.</p>}
     </div>
+    {relations&&claims.length>1&&<footer>
+      {!!shown.length&&<button onClick={()=>hide(shown,true)}>Hide all</button>}
+      {shown.length<claims.length&&<button onClick={()=>hide(claims,false)}>Show all</button>}
+    </footer>}
   </>;
 }
 

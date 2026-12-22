@@ -326,6 +326,7 @@ export const materializeReplayPreterminals = (node: SyntaxNode, identity = creat
         word,
         ...(String(current.lineageId || '') ? { lineageId: current.lineageId } : {}),
         ...(current.silent === true ? { silent: true } : {}),
+        ...(current.folded ? { folded: true } : {}),
         ...(currentIsReplayLayoutOnly ? { replayLayoutOnly: true } : {})
       }];
       return next;

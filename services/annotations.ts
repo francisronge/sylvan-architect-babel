@@ -8,6 +8,7 @@ export interface Placement {
   /** Number of ordinary Replay steps in this stage before the added mark. */
   after: number;
 }
+export interface RelationAddress { stage: number; relation: number }
 export interface Point { x: number; y: number }
 export interface TreeNote extends Point {
   id: string;
@@ -29,6 +30,10 @@ export interface Annotation {
   notes: TreeNote[];
   hideNotes?: boolean;
   placements: Placement[];
+  /** Phrases drawn as triangles, by node. Each occurrence has its own. */
+  folded?: string[];
+  /** Relations left off the tree. They stay in the analysis. */
+  hiddenRelations?: RelationAddress[];
 }
 export interface Version {
   at: string;
@@ -145,9 +150,15 @@ function placement(p: Placement) {
   valid(p.after > 0);
   return {stage:index(p.stage), relation:index(p.relation), after:index(p.after)};
 }
+function appearance({folded, hiddenRelations}: Annotation) {
+  valid(folded === undefined || Array.isArray(folded) && folded.every(id => typeof id === 'string' && id));
+  valid(hiddenRelations === undefined || Array.isArray(hiddenRelations));
+  return { ...(folded?.length ? {folded:[...folded]} : {}),
+    ...(hiddenRelations?.length ? {hiddenRelations:hiddenRelations.map(r => ({stage:index(r.stage),relation:index(r.relation)}))} : {}) };
+}
 export function sharedAnnotation(value: Edition, sentence: string, tokens?: string[]): Edition {
   valid(Array.isArray(value.notes) && Array.isArray(value.placements));
-  return { sentence, ...(tokens ? {tokens} : {}), placements: value.placements.map(placement),
+  return { sentence, ...(tokens ? {tokens} : {}), ...appearance(value), placements: value.placements.map(placement),
     notes: value.hideNotes ? [] : value.notes.filter(note => !note.hidden).map(mark), past: [], future: [] };
 }
 export function validateEdition(edition: Edition, stages: DerivationStage[]) {
@@ -159,6 +170,7 @@ export function validateEdition(edition: Edition, stages: DerivationStage[]) {
     valid(Array.isArray(v.notes) && Array.isArray(v.placements));
     valid(new Set(v.notes.map(n => mark(n).id)).size === v.notes.length);
     valid(v.notes.every(n => n.stage < state.length));
+    valid(appearance(v).hiddenRelations?.every(r => state[r.stage]?.relations[r.relation]) ?? true);
     // Added relations occupy the end of each stage, in insertion order.
     const remaining = new Map<number, number>();
     for (let i=v.placements.length-1; i>=0; i--) {

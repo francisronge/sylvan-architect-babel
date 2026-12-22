@@ -76,7 +76,9 @@ _Avoid_: Generation Archive, Reviewed Derivational Corpus
 An independent book made in the copying closet. Its owner can edit the
 chosen analysis in Replay, including labels, words, relations, feature
 plaques, notes and the written Stage Record. Each analysis has its own
-local history. The original book and its Replay stay unchanged.
+local history. A copy can fold a phrase into a triangle or hide a relation;
+both change only what is drawn, never the analysis. The original book and
+its Replay stay unchanged.
 _Avoid_: sandbox, fork, edited analysis
 
 **Generation Archive**:

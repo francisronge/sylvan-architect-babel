@@ -134,10 +134,13 @@ export function createRelationMeasurements({ treeData, g, measureGraphicsElement
     || measuredSubtreeRect(nodeId);
   const measureRenderedElementsInTreeSpace = (elements: SVGGraphicsElement[]) => measureScreenGraphics(g, elements);
   const measuredTrajectoryShellRect = (nodeId: string) => {
-    const label = g.selectAll<SVGTextElement, HierNode>('.category-label')
-      .filter((candidate) => getNodeId(candidate) === nodeId)
-      .node();
-    return label ? measureRenderedElementsInTreeSpace([label]) : null;
+    // A folded phrase is its label, its triangle and its words together.
+    const folded = postFitNodeById.get(nodeId)?.data.folded;
+    const labels = g.selectAll<SVGTextElement, HierNode>('.category-label' + (folded ? ', .terminal-label' : ''))
+      .filter((candidate) => getNodeId(candidate) === nodeId
+        || Boolean(folded && candidate.parent && getNodeId(candidate.parent as HierNode) === nodeId))
+      .nodes();
+    return labels.length ? measureRenderedElementsInTreeSpace(folded ? labels : labels.slice(0, 1)) : null;
   };
   const measuredTrajectoryTerminalRect = (nodeId: string) => {
     const anchor = postFitNodeById.get(nodeId);
