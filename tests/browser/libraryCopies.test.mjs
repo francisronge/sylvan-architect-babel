@@ -14,6 +14,11 @@ async function selectCopyLabel(page,label,touch=false){
     text.selectNodeContents(ring);
     return text.getBoundingClientRect().height;
   });
+  // The choices grow out of the label. A panel around them would cover the tree.
+  const [menu,choice]=await Promise.all([page.locator('.ann-float'),page.getByRole('button',{name:'Add a relation'})]
+    .map(el=>el.boundingBox()));
+  assert.ok(menu.x>=0&&menu.x+menu.width<=page.viewportSize().width,'the choices must stay on the screen');
+  assert.ok(menu.width<=choice.width+24,'the choices must take no more room than their words');
   const selected=await label.boundingBox();
   assert.ok(selected.height===original.height && selected.width===original.width && overlayHeight<=original.height,
     'selecting a label must not enlarge its text over nearby syntax');
