@@ -87,6 +87,7 @@ test('each failure Babel can send shows the screen for what happened, with the a
     assert.match(copy.explanation, explanation, JSON.stringify(error));
     assert.deepEqual(copy.actions, actions, JSON.stringify(error));
     assert.ok(!`${copy.headline} ${copy.explanation}`.includes('provider text'), 'the provider message never shows');
+    assert.doesNotMatch(`${copy.headline} ${copy.explanation}`, /\b(model|AI)\b/i);
   }
 });
 

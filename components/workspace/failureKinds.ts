@@ -16,7 +16,9 @@ import type { GenerationError } from '../../services/generationState';
  * - sentence: Babel would not send the sentence. It offers editing it.
  *
  * It reads only Babel's own error code and failure class, which production
- * error bodies keep; it never shows provider text.
+ * error bodies keep; it never shows provider text. No screen names a model
+ * while a tree is growing (Francis, 22 Dec 2026: "i want magic"); the saved
+ * book does.
  */
 export type FailureKind = 'broken' | 'noAnswer' | 'visitorLimit' | 'siteLimit' | 'sentence';
 export type FailureAction = 'retry' | 'edit' | 'treeBank';
@@ -35,9 +37,9 @@ const MODEL_OUTPUT_CLASSES = new Set([
 
 // One plain line for every way the model's analysis can be unusable (words
 // missing or out of order, output cut off or malformed, pieces that do not fit):
-// a student needs to know it was the model's slip and that retrying helps, not
-// which rule caught it (Francis, 5 Nov 2026).
-const BROKEN_EXPLANATION = "The model's analysis didn't hold together, so Babel can't draw it. The same sentence usually works on another try.";
+// a student needs to know that retrying helps, not which rule caught it
+// (Francis, 5 Nov 2026).
+const BROKEN_EXPLANATION = "The analysis didn't hold together, so Babel can't draw it. The same sentence usually works on another try.";
 
 const sentenceExplanation = (error: GenerationError) => {
   const ruleId = error.failure?.ruleId;
@@ -76,10 +78,10 @@ export const describeFailure = (error: GenerationError): FailureCopy => {
   }
   if (code === 'PROVIDER_TIMEOUT' || code === 'PROVIDER_DEADLINE_EXCEEDED') {
     return { kind: 'noAnswer', headline: 'No answer came back.',
-      explanation: 'The model took too long this time. Try again; most sentences take about a minute.', actions: ['retry', 'edit'] };
+      explanation: 'Babel took too long this time. Try again; most sentences take about a minute.', actions: ['retry', 'edit'] };
   }
   return { kind: 'noAnswer', headline: 'No answer came back.',
-    explanation: 'The model may be busy, or the connection dropped. Wait a minute and try again.', actions: ['retry', 'edit'] };
+    explanation: 'Babel may be busy, or the connection dropped. Wait a minute and try again.', actions: ['retry', 'edit'] };
 };
 
 export const FAILURE_ACTION_LABELS: Record<FailureAction, string> = {
