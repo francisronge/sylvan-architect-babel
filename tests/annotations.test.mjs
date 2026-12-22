@@ -254,7 +254,7 @@ test('a triangle keeps the words of a phrase, wherever the phrase moves, and ope
 test('a phrase something moves out of stays open',()=>{
   const a=farmerCopy(), {playbackSteps:steps}=replay(a);
   const verbPhrase=lastTree(a).find(n=>n.label==='VP').id;
-  assert.throws(()=>foldPhrase(a,verbPhrase,steps),/across a movement/);
+  assert.throws(()=>foldPhrase(a,verbPhrase,steps),/over a movement/);
 });
 
 test('hiding relations clears their marks and empty steps, keeps the structure they build, and undoes',()=>{
