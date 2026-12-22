@@ -287,7 +287,6 @@ test('the search prompt fits a landscape phone and Privacy is legible on backup 
   assert.ok(fits,'clipped search prompt');
   await click('Backups');
   const link=page.getByRole('link',{name:'Privacy'});
-  await readFile(join(root,'PRIVACY.md'));
   assert.equal(await link.getAttribute('href'),'https://github.com/francisronge/sylvan-architect-babel/blob/main/PRIVACY.md');
   const colour=await link.evaluate(a=>getComputedStyle(a).color);
   assert.ok(contrast(colour,['#e4d3b2'])>=4.5,'Privacy has too little contrast');

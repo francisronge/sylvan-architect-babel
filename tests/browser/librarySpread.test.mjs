@@ -394,7 +394,7 @@ test('the printer uses spare margin to keep the entire inscription off the centr
     const collection=JSON.parse(await readFile(new URL('../../fixtures/showcase/'+fixture+'.json',import.meta.url),'utf8'));
     const {sentence,derivationStages,framework}=collection.cases.find(c=>c.sentence===text);
     const example=exampleBundle(sentence,derivationStages,framework);
-    const {page,click,browser}=await library(t,1,{width:1280,height:880},{},example);
+    const {page,click}=await library(t,1,{width:1280,height:880},{},example);
     await click('Open catalogue');
     await click('Read '+sentence);
     const tree=page.locator('.lib-tree .lib-impression svg');
@@ -421,7 +421,7 @@ test('the printer uses spare margin to keep the entire inscription off the centr
       if(width!==390)assert.deepEqual(metrics.gutter,[],width+'px at the fold in '+sentence);
       if(width!==390)assert.deepEqual(metrics.bisected,[],width+'px split a plaque in '+sentence);
     }
-    await browser.close();
+    await page.context().close();
   }
 });
 

@@ -32,16 +32,27 @@ export const launchArgs = process.platform === 'darwin'
   ? ['--use-angle=metal', '--enable-gpu']
   : ['--enable-unsafe-swiftshader'];
 
-// All cases exercise the same public app. Reuse Vite's compilation cache
-// while keeping each browser, IndexedDB and WebGL context independent.
+// All cases exercise the same public app. Reuse Vite's compilation cache and
+// one running browser per set of launch options, whose compiled shaders later
+// cases find ready. Each case still has its own profile, IndexedDB and WebGL
+// contexts; one that times the first shaders launches a browser of its own.
 export let server;
+const browsers=new Map();
+const sharedBrowser=async options=>{
+  const key=JSON.stringify(options);
+  if(!browsers.get(key)?.isConnected())browsers.set(key,await chromium.launch(options));
+  return browsers.get(key);
+};
 test.before(async()=>{server=await startBrowserTestServer({root});});
-test.after(async()=>{await server?.close();});
+test.after(async()=>{
+  await Promise.all([...browsers.values()].map(browser=>browser.close()));
+  await server?.close();
+});
 
 export async function library(t, count = 1, viewport = {width: 960, height: 760}, launch = {}, example = bundle, {onRequest, init, ...context} = {}) {
-  const browser = await chromium.launch({headless:true,args:launchArgs,...launch});
-  t.after(() => browser.close());
+  const browser = await sharedBrowser({headless:true,args:launchArgs,...launch});
   const profile = await browser.newContext({viewport,reducedMotion:'reduce',...context});
+  t.after(() => profile.close());
   if(onRequest)profile.on('request',onRequest);
   if(init)await profile.addInitScript(init);
   const page = await profile.newPage();
@@ -51,7 +62,10 @@ export async function library(t, count = 1, viewport = {width: 960, height: 760}
   t.after(() => assert.deepEqual(errors, []));
   const button = name => page.getByRole('button', {name,exact:true}).first();
   const click = name => button(name).click({timeout:6000});
-  await page.goto(server.url);
+  // Fill the shelf from an empty page of the same site, so the app loads once.
+  const shelf = new URL('empty-shelf', server.url).href;
+  await profile.route(shelf, route => route.fulfill({contentType:'text/html',body:'<!doctype html><title>Shelf</title>'}));
+  await page.goto(shelf);
   await page.evaluate(async ({bundle,count}) => {
     const {saveTreeBankEntry,editBooks} = await import('/services/treeBankStore.ts');
     for (let i = 0; i < count; i++) {
@@ -61,7 +75,7 @@ export async function library(t, count = 1, viewport = {width: 960, height: 760}
       if(i) await editBooks([id], {title:'Question ' + i});
     }
   }, {bundle:example,count});
-  await page.reload();
+  await page.goto(server.url);
   await click('Tree Bank, ' + count + ' saved');
   await page.locator('.lib[data-engine=scene]').waitFor();
   return {page,button,click,browser};

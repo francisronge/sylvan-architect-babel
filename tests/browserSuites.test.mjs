@@ -6,30 +6,28 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
-  assignBrowserShards,
-  BROWSER_CI_SHARD_COUNT,
-  BROWSER_CI_SHARDS,
   BROWSER_SPECS,
-  checkBrowserShards,
+  browserShards,
+  checkBrowserOwnership,
   checkShardReceipts,
+  namedBrowserSpecs,
   requiredTestSummary,
-  selectBrowserSpecs
+  selectBrowserSuite
 } from '../scripts/browserSuites.mjs';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import { transform } from 'esbuild';
 
-test('browser ownership keeps the existing fast gate and complete coverage distinct', () => {
-  const actual = BROWSER_SPECS.map(spec => spec.file);
-  assert.deepEqual(selectBrowserSpecs(actual, 'renderer').map(spec => spec.file), [
-    'movementEndpointAttachment.test.mjs', 'trajectoryLabelClearance.test.mjs', 'connectorTextMask.test.mjs',
-    'featureComposition.test.mjs', 'plaqueClearance.test.mjs', 'operatorBindingComposition.test.mjs'
-  ]);
-  assert.deepEqual(selectBrowserSpecs(actual, 'compatibility').map(spec => spec.file), ['reviewCompatibility.test.mjs']);
-  assert.equal(selectBrowserSpecs(actual).length, actual.length);
-  assert.throws(() => selectBrowserSpecs([...actual, 'new-unowned.test.mjs']), /unowned: new-unowned/);
-  assert.throws(() => selectBrowserSpecs(actual.slice(1)), /Missing: movementEndpointAttachment/);
-  assert.throws(() => selectBrowserSpecs(actual, 'unknown'), /Unknown browser suite/);
+const actual = BROWSER_SPECS.map(spec => spec.file);
+const names = specs => specs.map(spec => spec.file);
+
+test('a browser spec without an owner, or an owned spec that is missing, fails every suite', () => {
+  assert.equal(selectBrowserSuite(actual).specs.length, actual.length);
+  assert.throws(() => selectBrowserSuite([...actual, 'new-unowned.test.mjs']), /unowned: new-unowned/);
+  assert.throws(() => selectBrowserSuite(actual.slice(1), 'ci:1'), new RegExp(`Missing: ${actual[0]}`));
+  assert.throws(() => checkBrowserOwnership(actual, [...BROWSER_SPECS, BROWSER_SPECS[0]]), /repeats a spec/);
+  assert.throws(() => selectBrowserSuite(actual, 'unknown'), /Unknown browser suite/);
+  assert.throws(() => selectBrowserSuite(actual, 'ci:unknown'), /Unknown browser suite: ci:unknown/);
 });
 
 test('required browser coverage cannot pass with skipped, todo or unfinished tests', () => {
@@ -43,54 +41,47 @@ test('required browser coverage cannot pass with skipped, todo or unfinished tes
   assert.throws(() => requiredTestSummary('TAP version 13\n'), /completed test denominator/);
 });
 
-test('CI browser shards together select every required spec exactly once', () => {
-  const actual = BROWSER_SPECS.map(spec => spec.file);
-  const shards = Object.keys(BROWSER_CI_SHARDS).map(shard => selectBrowserSpecs(actual, `ci:${shard}`).map(spec => spec.file));
-  assert.deepEqual(shards.flat().sort(), [...actual].sort());
-  assert.equal(new Set(shards.flat()).size, actual.length);
-  assert.ok(shards.every(files => files.length > 0));
-  assert.equal(Object.keys(BROWSER_CI_SHARDS).length, BROWSER_CI_SHARD_COUNT);
-  assert.throws(() => selectBrowserSpecs(actual, 'ci:unknown'), /Unknown browser suite: ci:unknown/);
-  const withNewSpec = [...BROWSER_SPECS, { file: 'newSpec.test.mjs', owner: 'renderer' }];
-  assert.throws(() => selectBrowserSpecs([...actual, 'newSpec.test.mjs'], 'ci:1', withNewSpec), /unsharded: newSpec/);
-  const [first, ...others] = Object.values(BROWSER_CI_SHARDS);
-  assert.throws(() => checkBrowserShards(BROWSER_SPECS, { ...BROWSER_CI_SHARDS, extra: [first[0]] }), new RegExp(`Repeated: ${first[0]}`));
-  assert.throws(() => checkBrowserShards(BROWSER_SPECS, { 1: first.slice(1), ...Object.fromEntries(others.map((files, index) => [index + 2, files])) }),
-    new RegExp(`unsharded: ${first[0]}`));
-  assert.throws(() => checkBrowserShards(BROWSER_SPECS, { ...BROWSER_CI_SHARDS, extra: [] }), /empty shards: extra/);
-});
-
-test('the workflow runs every shard, each on the runner its specs need', () => {
-  const workflow = readFileSync(new URL('../.github/workflows/browser-verification.yml', import.meta.url), 'utf8');
-  const listed = workflow.match(/shard: \[([^\]]+)\]/)[1].split(',').map(value => value.trim());
-  assert.deepEqual(listed, Object.keys(BROWSER_CI_SHARDS));
-  const lastLinux = Number(workflow.match(/matrix\.shard > (\d+) && 'macos-15' \|\| 'ubuntu-24\.04'/)[1]);
-  for (const [shard, files] of Object.entries(BROWSER_CI_SHARDS)) {
-    for (const file of files) {
-      assert.equal(BROWSER_SPECS.find(spec => spec.file === file).runner === 'macos', Number(shard) > lastLinux, `${file} in shard ${shard}`);
+test('CI browser shards run each selected spec exactly once, on the runner it needs', () => {
+  const selections = [BROWSER_SPECS, [...BROWSER_SPECS].reverse(), BROWSER_SPECS.slice(0, 1),
+    BROWSER_SPECS.filter(spec => spec.runner === 'macos'),
+    [...BROWSER_SPECS, { file: 'unweighted.test.mjs' }, { file: 'slow.test.mjs', ciSeconds: 5000 }]];
+  for (const selection of selections) {
+    const jobs = browserShards(selection);
+    assert.deepEqual(jobs.flatMap(job => names(job.specs)).sort(), names(selection).sort());
+    assert.deepEqual(jobs.map(job => job.shard), jobs.map((_, index) => String(index + 1)));
+    for (const { image, specs } of jobs) {
+      assert.ok(specs.length > 0);
+      for (const spec of specs) assert.equal(image, spec.runner === 'macos' ? 'macos-15' : 'ubuntu-24.04', spec.file);
     }
   }
+  // Every job computes the split for itself, so the order of the list cannot matter.
+  assert.deepEqual(browserShards(selections[1]), browserShards());
+  assert.deepEqual(browserShards([]), []);
+  // A small selection does not queue for as many macOS runners as the full gate.
+  const mac = specs => browserShards(specs).filter(job => job.runner === 'macos').length;
+  assert.equal(mac([BROWSER_SPECS.find(spec => spec.runner === 'macos')]), 1);
+  assert.ok(mac(BROWSER_SPECS) > 1);
 });
 
-test('the CI browser split is deterministic and gives a new spec, weighted or not, exactly one shard', () => {
-  assert.deepEqual(assignBrowserShards(), BROWSER_CI_SHARDS);
-  assert.deepEqual(assignBrowserShards([...BROWSER_SPECS].reverse()), BROWSER_CI_SHARDS);
-  for (const added of [{ file: 'newSpec.test.mjs', owner: 'renderer' }, { file: 'newSpec.test.mjs', owner: 'renderer', ciSeconds: 500 }]) {
-    const specs = [...BROWSER_SPECS, added], shards = assignBrowserShards(specs);
-    assert.doesNotThrow(() => checkBrowserShards(specs, shards));
-    assert.equal(Object.values(shards).flat().filter(file => file === added.file).length, 1);
-  }
+test('the shard and receipt commands read the selection the scope job wrote', () => {
+  assert.deepEqual(namedBrowserSpecs(names(BROWSER_SPECS).reverse().join(',')), BROWSER_SPECS);
+  assert.equal(namedBrowserSpecs(undefined), BROWSER_SPECS);
+  assert.throws(() => namedBrowserSpecs('gone.test.mjs'), /not a set of owned specs/);
+  assert.throws(() => namedBrowserSpecs('none'), /not a set of owned specs/);
+  assert.throws(() => namedBrowserSpecs(`${actual[0]},${actual[0]}`), /not a set of owned specs/);
 });
 
-const passingReceipt = (shard, specs = selectBrowserSpecs(BROWSER_SPECS.map(spec => spec.file), `ci:${shard}`)) => ({
+const passingReceipt = ({ shard, specs }) => ({
   suite: `ci:${shard}`, required: specs, exitCode: 0, signal: null, error: null,
   testSummary: { tests: 3, pass: 3, fail: 0, cancelled: 0, skipped: 0, todo: 0 }
 });
 
-test('shard receipts pass only when they ran the full gate, each spec once', () => {
-  const actual = BROWSER_SPECS.map(spec => spec.file);
-  const good = Object.keys(BROWSER_CI_SHARDS).map(shard => passingReceipt(shard));
-  assert.deepEqual(checkShardReceipts(actual, good), { shards: BROWSER_CI_SHARD_COUNT, specs: actual.length });
+test('shard receipts pass only when they ran the selection, each spec once', () => {
+  const good = browserShards().map(passingReceipt);
+  assert.deepEqual(checkShardReceipts(actual, good), { shards: good.length, specs: actual.length });
+  const few = BROWSER_SPECS.filter(spec => spec.owner === 'application');
+  assert.deepEqual(checkShardReceipts(actual, browserShards(few).map(passingReceipt), few), { shards: browserShards(few).length, specs: few.length });
+  assert.throws(() => checkShardReceipts(actual, browserShards(few).map(passingReceipt)), /not run by any shard/);
   const [first, last] = [good[0], good.at(-1)], middle = good.slice(1, -1);
   const lastFirstSpec = last.required[0].file;
   assert.throws(() => checkShardReceipts(actual, [first, ...middle]), new RegExp(`no receipt for ${last.suite}[\\s\\S]*not run by any shard: ${lastFirstSpec}`));
@@ -115,16 +106,15 @@ test('the receipt check reads the latest attempt of each shard and fails on a mi
   };
   const run = () => spawnSync(process.execPath, [script, dir], { encoding: 'utf8' });
   try {
-    const [first, ...others] = Object.keys(BROWSER_CI_SHARDS), last = others.at(-1);
-    for (const shard of others.slice(0, -1)) await put(`browser-receipt-${shard}-1`, passingReceipt(shard));
-    await put(`browser-receipt-${first}-1`, passingReceipt(first));
-    assert.match(run().stderr, new RegExp(`no receipt for ci:${last}`));
-    await put(`browser-receipt-${last}-1`, { ...passingReceipt(last), exitCode: 1, error: 'Error: failed' });
+    const jobs = browserShards(), last = jobs.at(-1);
+    for (const job of jobs.slice(0, -1)) await put(`browser-receipt-${job.shard}-1`, passingReceipt(job));
+    assert.match(run().stderr, new RegExp(`no receipt for ci:${last.shard}`));
+    await put(`browser-receipt-${last.shard}-1`, { ...passingReceipt(last), exitCode: 1, error: 'Error: failed' });
     assert.equal(run().status, 1);
-    await put(`browser-receipt-${last}-2`, passingReceipt(last));
+    await put(`browser-receipt-${last.shard}-2`, passingReceipt(last));
     const result = run();
     assert.equal(result.status, 0, result.stderr);
-    assert.match(result.stdout, new RegExp(`${BROWSER_CI_SHARD_COUNT} shards ran all ${BROWSER_SPECS.length} required browser specs, each exactly once`));
+    assert.match(result.stdout, new RegExp(`${jobs.length} shards ran all ${BROWSER_SPECS.length} selected browser specs, each exactly once`));
   } finally {
     await rm(dir, { recursive: true, force: true });
   }

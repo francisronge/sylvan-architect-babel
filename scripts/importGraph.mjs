@@ -52,28 +52,40 @@ function resolveSpecifier(from, specifier, root) {
   return resolveFrom(path.dirname(from), specifier) ?? resolveFrom(root, specifier);
 }
 
+function importsOf(file, root, runtimeOnly, cache) {
+  const key = `${runtimeOnly}:${file}`;
+  if (cache?.has(key)) return cache.get(key);
+  const imports = [];
+  const source = fs.readFileSync(file, 'utf8');
+  for (const pattern of SPECIFIER_PATTERNS) {
+    for (const match of source.matchAll(pattern)) {
+      if (runtimeOnly && pattern === FROM_IMPORT && isTypeOnlyImport(match[0])) continue;
+      const resolved = resolveSpecifier(file, match[1], root);
+      if (resolved && !resolved.includes(`${path.sep}node_modules${path.sep}`)) imports.push(resolved);
+    }
+  }
+  for (const match of source.matchAll(ROOT_RELATIVE)) {
+    const resolved = path.join(root, match[1]);
+    if (isFile(resolved)) imports.push(resolved);
+  }
+  cache?.set(key, imports);
+  return imports;
+}
+
 /** Repository-relative paths, with "/" separators, of every file the entries
  * reach. With `runtimeOnly`, type-only imports are not followed, so the closure
- * is what runs; by default every import counts. */
-export function importClosure(entries, root, { runtimeOnly = false } = {}) {
+ * is what runs; by default every import counts. Files in `without` are
+ * left out, with everything only they reach. Calls that share a `cache` (a Map)
+ * read each file once. */
+export function importClosure(entries, root, { runtimeOnly = false, without = [], cache } = {}) {
+  const omitted = new Set(without.map(file => path.join(root, file)));
   const seen = new Set();
   const queue = entries.map(file => path.join(root, file));
   while (queue.length) {
     const file = queue.pop();
-    if (seen.has(file)) continue;
+    if (seen.has(file) || omitted.has(file)) continue;
     seen.add(file);
-    const source = fs.readFileSync(file, 'utf8');
-    for (const pattern of SPECIFIER_PATTERNS) {
-      for (const match of source.matchAll(pattern)) {
-        if (runtimeOnly && pattern === FROM_IMPORT && isTypeOnlyImport(match[0])) continue;
-        const resolved = resolveSpecifier(file, match[1], root);
-        if (resolved && !resolved.includes(`${path.sep}node_modules${path.sep}`)) queue.push(resolved);
-      }
-    }
-    for (const match of source.matchAll(ROOT_RELATIVE)) {
-      const resolved = path.join(root, match[1]);
-      if (isFile(resolved)) queue.push(resolved);
-    }
+    queue.push(...importsOf(file, root, runtimeOnly, cache));
   }
   return new Set([...seen].map(file => path.relative(root, file).split(path.sep).join('/')));
 }
