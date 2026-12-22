@@ -96,12 +96,15 @@ export const createStageRelationSnapshots = (
         return;
       const retainedSource = relationPlacements.some(placement => {
         const movements = placement.relation.recoveredMovements ?? (placement.relation.recoveredMovement ? [placement.relation.recoveredMovement] : []);
-        return !activeRelationIndexes.has(placement.relationIndex)
-          && movements.some(movement => movement.priorSourceNodeId === normalizedTargetNodeId
-            && movement.sourceNodeId !== normalizedTargetNodeId)
-          && Boolean(findNodeByIdInForest(preservedForest, normalizedTargetNodeId))
-          && findParentNodeIdInForest(preservedForest, normalizedTargetNodeId)
-          === findParentNodeIdInForest(previousFrameWorkspaceRoots, normalizedTargetNodeId);
+        if (activeRelationIndexes.has(placement.relationIndex) || !findNodeByIdInForest(preservedForest, normalizedTargetNodeId))
+          return false;
+        const parentId = findParentNodeIdInForest(preservedForest, normalizedTargetNodeId);
+        const priorParentId = findParentNodeIdInForest(previousFrameWorkspaceRoots, normalizedTargetNodeId);
+        // An object that was still loose waits where this stage first merges it.
+        return movements.some(movement => movement.priorSourceNodeId === normalizedTargetNodeId
+          && movement.sourceNodeId !== normalizedTargetNodeId
+          && (parentId === priorParentId || !priorParentId
+            && parentId === findParentNodeIdInForest(workspaceRoots, movement.sourceNodeId)));
       });
       if (retainedSource)
         return;

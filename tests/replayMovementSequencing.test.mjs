@@ -38,6 +38,34 @@ test('a thematic description of an ordinary merge waits for that merge without i
   assert.deepEqual(stages, original);
 });
 
+test('a loose verb merged and raised in one stage waits in place, then moves at its own moment', () => {
+  const verb = { id: 'V', label: 'V', word: 'waited', lineageId: 'wait' };
+  const stage = (workspaceForest, relations = []) => ({ statement: 'State', stageRecord: 'Account', workspaceForest, relations });
+  const built = { id: 'vbar', label: 'v', children: [
+    { id: 'complex', label: 'v', children: [verb, { id: 'v0', label: 'v', silent: true }] },
+    { id: 'lower', label: 'V', word: 'waited', silent: true, lineageId: 'wait' }] };
+  const raising = { relation: 'Head movement', anchors: { source: 'lower', landing: 'V', host: 'v0' } };
+  const play = forest => {
+    const { playbackSteps: steps } = prepareReplay({ derivationStages: [stage([verb]), stage(forest, [raising])],
+      sentence: 'waited', includePlayback: true });
+    return { steps, shows: id => steps.map((step, i) => step.replayVisibleNodeIds.includes(id) ? i : -1).filter(i => i >= 0),
+      moment: steps.findIndex(step => step.replayRelationIdentity?.stageIndex === 1) };
+  };
+  const { steps, shows, moment } = play([built]);
+  assert.deepEqual(shows('V'), steps.map((_, i) => i), 'the verb never leaves the screen');
+  assert.ok(shows('v0')[0] < moment, 'its host is selected first');
+  assert.deepEqual([shows('lower')[0], shows('complex')[0]], [moment, moment]);
+  assert.ok(shows('vbar')[0] > moment);
+  assert.ok(steps[moment].replayRelationLinks.some(link => link.renderFamily === 'trajectory'
+    && link.sourceNodeId === 'lower' && link.targetNodeId === 'V'));
+  assert.ok(!steps[moment].movementDiagnostics?.length);
+  // A third occurrence leaves the verb's first position open.
+  const doubled = clone(built);
+  doubled.children[1] = { id: 'vp', label: 'V', children: [doubled.children[1], { ...doubled.children[1], id: 'other' }] };
+  const open = play([doubled]);
+  assert.ok(open.steps[open.moment].movementDiagnostics.some(text => text.startsWith('MOVEMENT_PRIOR_POSITION_UNPROVEN')));
+});
+
 // The contract requires a moved occurrence to be shown in place by an earlier
 // stage. This builds that base stage from the final tree: the landing is
 // absent and the listed lower occurrences are pronounced with their words.

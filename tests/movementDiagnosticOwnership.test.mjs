@@ -141,6 +141,21 @@ for (const [name, mutate] of [
   assert.equal(observe(input, 0).quiet, false);
 });
 
+test('restricting a noun by a finished relative clause asks for no movement of its operator', () => {
+  const chain = extra => ({ lineageId: 'which', ...extra });
+  const clause = node('clause', 'C', [node('which', 'D', [], chain({ word: 'which' })),
+    node('tense', 'T', [node('verb', 'V', [], { word: 'fell' }), node('gap', 'D', [], chain({ word: 'which', silent: true }))])]);
+  const restriction = { relation: 'Restrictive modification',
+    anchors: { modifier: 'clause', head: 'noun', operator: 'which', variable: 'gap' } };
+  const restrict = relative => ({ derivationStages: [stage([structuredClone(clause)]),
+    stage([node('modified', 'N', [node('noun', 'N', [], { word: 'tree' }), relative])], [restriction])] });
+  assert.equal(observe(restrict(clause), 0).quiet, true);
+  // Once the operator itself moves, the claim is no longer about a finished chain.
+  const moved = structuredClone(clause);
+  moved.children.reverse();
+  assert.equal(observe(restrict(moved), 0).quiet, false);
+});
+
 const chainRestatement = () => {
   const input = headContext();
   input.derivationStages[1].relations[1] = {
