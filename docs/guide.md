@@ -107,10 +107,10 @@ finished tree plays just before it, so the last frame shows every mark.
 Tap a plaque to change its rows. Removing a relation removes its marks
 throughout the copy.
 
-**Fold** draws a phrase as a triangle over its words. If the phrase moves,
-its copies fold with it. A phrase that something moves out of stays open,
-because its triangle would hide where the move starts. **Unfold** on the
-triangle's label brings the branches back.
+**Triangle** draws a phrase as a triangle over its words. If the phrase
+moves, its copies fold with it. A phrase that something moves out of stays open,
+because its triangle would hide where the move starts. **Remove
+triangle** on its label brings the branches back.
 
 To hide a relation, tap its mark and choose **Hide relation**, or use
 the eye beside it under **More edits**, **Nodes and relations**. **Hide

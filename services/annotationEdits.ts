@@ -290,7 +290,7 @@ export function foldPhrase(reading: Editable, id: string, steps: PlaybackStep[])
   const inside = new Set(stages.flatMap(nodesOf).filter(n => phrase.includes(n.id))
     .flatMap(n => n.children!.flatMap(child => nodesOf({workspaceForest:[child]}))).map(n => n.id));
   if (movements(steps).some(([from, to]) => inside.has(from) !== inside.has(to)))
-    throw new Error('Can’t fold across a movement.');
+    throw new Error('Can’t draw a triangle over a movement.');
   return withAppearance(reading, {folded: [...folded, ...phrase]}, steps);
 }
 

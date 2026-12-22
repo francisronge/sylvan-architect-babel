@@ -373,7 +373,7 @@ export default function AnnotatedReplay({visit,index,step,paused,exitGuard,onSte
       title=targetTitle(t);
       const folded=!!a.folded?.includes(t.id);
       const phrase=!t.word&&!!nodeAt(reading,t.stage,t.id)?.children?.length;
-      const act=folded?'Unfold':'Fold';
+      const act=folded?'Remove triangle':'Triangle';
       // The answer grows from the label in place of the choices.
       if(problem){
         body=<div className="ann-node-actions">

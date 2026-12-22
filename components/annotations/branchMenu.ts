@@ -8,10 +8,11 @@ type Fan = {x:number;y:number;left:boolean;start:number;rise:number;lead:number;
 export function placeBranches(svg:SVGSVGElement,label:Label,outer:DOMRect,ink:DOMRect[],controls:DOMRect[]) {
   const menu=svg.parentElement!;
   const {width:w,height:h,top:menuTop}=menu.getBoundingClientRect();
-  const ends=Array.from(menu.querySelectorAll('button,p'),b=>{
-    const row=b.getBoundingClientRect();
-    return row.top+row.height/2-menuTop;
+  const rows=Array.from(menu.querySelectorAll('button,p'),b=>{
+    const {top,width,height}=b.getBoundingClientRect();
+    return {top:top-menuTop,width,height};
   });
+  const ends=rows.map(row=>row.top+row.height/2);
   const {x:cx,y:cy,width,height}=label;
   const half=width/2,tall=height/2;
   const compact=outer.width<620;
@@ -29,9 +30,14 @@ export function placeBranches(svg:SVGSVGElement,label:Label,outer:DOMRect,ink:DO
     let score=bias+Math.abs(preferred-x)*.55+Math.abs(top-y)*.15;
     if(score>=best)return;
     const hits=(b:DOMRect)=>b.right+5>x && b.left-5<x+w && b.bottom+5>y && b.top-5<y+h;
+    // Beside a short row the menu's box is empty, and the tree can show there.
+    const covers=(b:DOMRect)=>hits(b) && rows.some(row=>{
+      const from=left?x+w-row.width:x;
+      return b.right>from && b.left<from+row.width && b.bottom>y+row.top && b.top<y+row.top+row.height;
+    });
     if(cx+half+4>x && cx-half-4<x+w && cy+tall+4>y && cy-tall-4<y+h)score+=5000;
     if(controls.some(hits))score+=1000;
-    for(const b of ink)if(hits(b))score+=180;
+    for(const b of ink)if(covers(b))score+=180;
     // At small scales the only clear path past another word can leave
     // from one of the rounded corners of the label's outline.
     for(const route of ['side','end','wide','narrow','near','far']){
@@ -42,7 +48,8 @@ export function placeBranches(svg:SVGSVGElement,label:Label,outer:DOMRect,ink:DO
       const dx=vertical?corner*(half-tall+dy):half;
       const start=(cx-origin)*sign+dx;
       const rise=cy-y+(vertical?Math.sign(y+h/2-cy)*dy:0);
-      if(!vertical && start>-12)continue;
+      // A label on the words' side of the dots would bend every branch back.
+      if(start>-12)continue;
       const lead=route==='narrow'?start+8:route==='wide'?0:vertical?start:start*.54;
       const bend=vertical?rise+Math.sign(h/2-rise)*Math.min(56,Math.abs(h/2-rise)*.45):rise;
       const tail=Math.min(-15,start*.67);
@@ -82,7 +89,7 @@ export function placeBranches(svg:SVGSVGElement,label:Label,outer:DOMRect,ink:DO
       }
     }
   }
-  for(const gap of compact?[26,18,36,52,78,110,150]:[52,36,78,110,150,192,244]){
+  for(const gap of compact?[26,18,36,52,78,110,150]:[52,36,24,78,110,150,192,244]){
     const distance=Math.abs(gap-reach)*.18;
     if(distance>=best)break;
     for(let i=-12;i<=12;i++){
