@@ -1,4 +1,5 @@
-import { describeArchivedFailure, describeArchivedResponse, failureEndsParse, formatApiError, parseFromRequest, parseRequestKind, readPublicRequestOnly, refundsFailedParse, startWasRefused, validateParseRequest } from '../server/parseApi.js';
+import { findStartedParse } from '../server/babelParser.js';
+import { describeArchivedFailure, describeArchivedResponse, failureEndsParse, formatApiError, parseFromBody, parseFromRequest, parseRequestKind, readPublicRequestOnly, readStartId, refundsFailedParse, startWasRefused, validateParseRequest } from '../server/parseApi.js';
 import { createMemoryCounterStore, createParseAllowance, readCounterStore, readParseAllowanceLimits } from '../server/parseAllowance.js';
 import { readArchiveStore } from '../server/archiveStore.js';
 import { createGenerationArchive } from '../server/generationArchive.js';
@@ -51,6 +52,16 @@ const archiveParse = async (kind, body, validated, outcome) => {
   const responseId = outcome.response?.generationRecord?.outcome?.attempts?.[0]?.responseId;
   await archive.record({ request: validated, outcome, responseId });
 };
+
+/** Archives a parse as its answer arrives, since its reader may never come back for it. */
+const archiveWhenFinished = archive && (async (ticket) => {
+  const body = { ticket };
+  try {
+    await archiveParse('check', body, null, { response: describeArchivedResponse(await parseFromBody(body, { publicRequestOnly })) });
+  } catch (error) {
+    if (failureEndsParse('check', error)) await archiveParse('check', body, null, { failure: describeArchivedFailure(error) });
+  }
+});
 
 const NO_COUNTER = {
   status: 503,
@@ -124,12 +135,16 @@ export default async function handler(req, res) {
       return send(res, NO_COUNTER);
     }
     if (visitor.cookie) return issueAllowance(res, visitor.cookie);
+    const started = await findStartedParse(readStartId(body));
+    if (started) return res.status(200).json(started);
     const admitted = await allowance.admitParse(address, visitor.browser);
     if (!admitted.ok) return send(res, admitted);
   }
 
   try {
-    const result = await parseFromRequest(req, res, undefined, { deadlineAt, publicRequestOnly, browser: visitor.browser });
+    const result = await parseFromRequest(req, res, undefined, {
+      deadlineAt, publicRequestOnly, browser: visitor.browser, onFinished: archiveWhenFinished
+    });
     if (result?.status !== 'pending') await archiveParse(kind, body, validated, { response: describeArchivedResponse(result) });
     if (!res.destroyed) return res.status(200).json(result);
   } catch (error) {

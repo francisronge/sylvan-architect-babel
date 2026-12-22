@@ -9,7 +9,8 @@ import helmet from 'helmet';
 import { trackProviderCalls } from './babelParser/providerTransport.js';
 import { createMemoryCounterStore, createParseAllowance, readCounterStore, readParseAllowanceLimits, visitorKey } from './parseAllowance.js';
 import { issueAllowance, parseVisitor } from './parseVisitor.js';
-import { formatApiError, parseFromRequest, parseRequestKind, readPublicRequestOnly, refundsFailedParse, startWasRefused, validateParseRequest } from './parseApi.js';
+import { findStartedParse } from './babelParser.js';
+import { formatApiError, parseFromRequest, parseRequestKind, readPublicRequestOnly, readStartId, refundsFailedParse, startWasRefused, validateParseRequest } from './parseApi.js';
 import {
   MALFORMED_JSON,
   MAX_PARSE_BODY_BYTES,
@@ -167,6 +168,8 @@ app.post('/api/parse', parseLimiter, enforceParseRequestSecurity, async (req, re
     return res.status(formatted.status).json(formatted.body);
   }
   if (req.visitor.cookie) return issueAllowance(res, req.visitor.cookie);
+  const started = await findStartedParse(readStartId(req.body));
+  if (started) return res.status(200).json(started);
   if (inFlightParses >= maxInFlightParses) {
     return res.status(503).json({
       error: { code: 'SERVER_BUSY', message: 'Too many parse requests are in-flight. Please retry shortly.' }

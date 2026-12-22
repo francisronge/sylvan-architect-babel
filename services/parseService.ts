@@ -12,6 +12,8 @@ export class ParseServiceError extends Error {
   generationRecord?: GenerationRecord;
   /** The input tokens the model was sent, when the request reached it. */
   inputTokens?: string[];
+  /** The browser stopped looking; the server may still hold the finished tree. */
+  uncollected?: boolean;
 
   constructor({
     code,
@@ -101,6 +103,8 @@ export const PARSE_CHECK_INTERVAL_MS = 4000;
 // by itself only after this many checks in a row found no server at all:
 // about 22 minutes awake. A count, since a sleeping phone's clock runs on.
 export const PARSE_CHECKS_UNANSWERED = 330;
+// Tries at starting a parse whose reply never came, about twenty seconds awake.
+const PARSE_START_TRIES = 6;
 export const PARSE_TICKET_KEPT_MS = 24 * 60 * 60 * 1000;
 // A check that could not look (Babel's own CHECK_UNAVAILABLE, a rate limit, or
 // a platform error page without Babel's body) is tried again; any other
@@ -157,25 +161,44 @@ export const parseSentenceInBackground = async (
 ): Promise<ParseBundle> => {
   let pending = resume;
   if (!pending) {
-    const body = { sentence, framework, modelId, settings, start: true };
-    let response = await postParse(body, true);
-    // Only this explicit empty response guarantees no provider call was made.
-    if (response.status === 204 && response.headers.get('X-Babel-Allowance') === 'issued') {
-      response = await postParse(body);
+    // A phone locked in the first seconds may miss the reply to a start the
+    // server did receive. Asking again under the same name brings back that
+    // parse and never pays for a second.
+    const body = { sentence, framework, modelId, settings, start: true, startId: globalThis.crypto?.randomUUID?.() };
+    const start = async () => {
+      let response = await postParse(body, true);
+      // Only this explicit empty response guarantees no provider call was made.
+      if (response.status === 204 && response.headers.get('X-Babel-Allowance') === 'issued') {
+        response = await postParse(body);
+      }
+      return { response, started: response.ok ? await response.json() : null };
+    };
+    let reply: Awaited<ReturnType<typeof start>> | undefined;
+    for (let tries = 1; !reply; tries++) {
+      try {
+        reply = await start();
+      } catch (error) {
+        if (!body.startId || tries >= PARSE_START_TRIES) throw error;
+        await wait(PARSE_CHECK_INTERVAL_MS);
+      }
     }
+    const { response, started } = reply;
     if (!response.ok) throw await parseErrorFromResponse(response);
-    const started = await response.json();
     if (started?.status !== 'pending') return finishedBundle(started);
     pending = { ticket: String(started.ticket), sentence, startedAt: Date.now() };
     onTicket?.(pending);
   }
   let unanswered = 0;
+  // A resumed parse may have finished long ago: look at once, but only once.
+  let lookNow = Boolean(resume);
   for (;;) {
     if (unanswered++ >= PARSE_CHECKS_UNANSWERED) {
-      throw new ParseServiceError({ code: 'PROVIDER_TIMEOUT', message: 'The analysis took too long to arrive. Please try again.' });
+      const error = new ParseServiceError({ code: 'PROVIDER_TIMEOUT', message: 'The analysis took too long to arrive. Please try again.' });
+      error.uncollected = true;
+      throw error;
     }
-    // A resumed parse may have finished long ago: look at once.
-    if (!resume || unanswered > 1) await wait(PARSE_CHECK_INTERVAL_MS);
+    if (!lookNow) await wait(PARSE_CHECK_INTERVAL_MS);
+    lookNow = false;
     let response: Response;
     try {
       response = await postParse({ ticket: pending.ticket });

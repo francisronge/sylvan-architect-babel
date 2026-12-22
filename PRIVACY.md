@@ -17,9 +17,10 @@ cookie to give browsers on the same network separate allowances. It contains
 a random identifier, expires at midnight UTC and is sent only to Babel’s
 parse endpoint. If cookies are blocked, browsers on the same network share
 one allowance. The counter store keeps counts under hashes of the identifier
-and network address for up to two days. The same store holds a finished tree
-under a random name for a day, so that your browser can collect it. The
-research archive receives none of these identifiers.
+and network address for up to two days. The same store holds a parse you
+started and its finished tree under random names for a day, so that your
+browser can collect them. The research archive receives none of these
+identifiers.
 
 **Your Tree Bank** stays in this browser. Babel keeps your saved analyses,
 titles, notes, galleries and recently deleted trees here. A full backup

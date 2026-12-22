@@ -73,12 +73,34 @@ test('a resumed parse asks the server first, however long ago it started', async
   assert.deepEqual(sent, [{ ticket: 'R' }]);
 });
 
+test('a resumed parse still being written is looked at once, then only at intervals', async t => {
+  scriptFetch(t, [...Array.from({ length: 4 }, () => json(200, { status: 'pending', ticket: 'R' })), json(200, bundle)]);
+  let waits = 0;
+  await parseSentenceInBackground(...args, {
+    wait: async () => { waits++; }, resume: { ticket: 'R', sentence: 'Mia laughed.', startedAt: Date.now() }
+  });
+  assert.equal(waits, 4);
+});
+
+test('a start whose reply is lost is asked for again under the same name', async t => {
+  const sent = scriptFetch(t, [
+    new TypeError('Failed to fetch'),
+    new Response('{"status":"pen', { status: 200 }),
+    json(200, { status: 'pending', ticket: 'T' }),
+    json(200, bundle)
+  ]);
+  assert.deepEqual(await parseSentenceInBackground(...args, { wait: noWait }), bundle);
+  assert.ok(sent[0].startId);
+  assert.deepEqual(sent.slice(0, 3).map(body => body.startId), Array(3).fill(sent[0].startId));
+  assert.deepEqual(sent[3], { ticket: 'T' });
+});
+
 test('a parse no server answers for gives up after a bounded number of checks', async t => {
   let checks = 0;
   t.mock.method(globalThis, 'fetch', async () => { checks++; throw new TypeError('Failed to fetch'); });
   await assert.rejects(parseSentenceInBackground(...args, {
     wait: noWait, resume: { ticket: 'R', sentence: 'Mia laughed.', startedAt: Date.now() }
-  }), { code: 'PROVIDER_TIMEOUT' });
+  }), { code: 'PROVIDER_TIMEOUT', uncollected: true });
   assert.equal(checks, PARSE_CHECKS_UNANSWERED);
 });
 

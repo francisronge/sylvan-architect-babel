@@ -113,6 +113,9 @@ test('the shared store is read from either pair of names, and deployed servers d
   assert.deepEqual(readParseAllowanceLimits({}, { deployed: false }), { perVisitorPerDay: 1200, perNetworkPerDay: Infinity, totalPerDay: Infinity, perVisitorPerMinute: 30 });
   assert.deepEqual(readParseAllowanceLimits({ BABEL_PARSE_DAILY_LIMIT_PER_IP: '3', BABEL_PARSE_DAILY_LIMIT_PER_NETWORK: '25', BABEL_PARSE_DAILY_LIMIT_TOTAL: '50' }, { deployed: true }),
     { perVisitorPerDay: 3, perNetworkPerDay: 25, totalPerDay: 50, perVisitorPerMinute: 30 });
+  // 0 closes the site; a blank setting changes nothing.
+  assert.equal(readParseAllowanceLimits({ BABEL_PARSE_DAILY_LIMIT_TOTAL: '0' }, { deployed: true }).totalPerDay, 0);
+  assert.equal(readParseAllowanceLimits({ BABEL_PARSE_DAILY_LIMIT_TOTAL: ' ' }, { deployed: true }).totalPerDay, 20);
 });
 
 test('one class can start examples behind one campus address until the site cap', async t => {

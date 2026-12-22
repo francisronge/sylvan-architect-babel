@@ -77,6 +77,13 @@ export const parseRequestKind = (body) => {
   return 'parse';
 };
 
+/**
+ * The random name a browser gives a start, so that asking again after a lost
+ * reply finds the parse it already has. Null when it sent none.
+ */
+export const readStartId = (body) => (parseRequestKind(body) === 'start' && typeof body.startId === 'string'
+  && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(body.startId) ? body.startId : null);
+
 // Check failures that end nothing or prove no parse: the browser checks again
 // after CHECK_UNAVAILABLE, and a malformed body or a forged or altered ticket
 // names no parse this server started.
@@ -96,13 +103,15 @@ export const refundsFailedParse = (kind, error) => {
 };
 
 // The provider's own refusals of a start: a rejected key, an exhausted quota,
-// a missing model or a malformed request. None of them generates or charges.
-// A timeout or a server error may have started one, so it is not listed.
+// a missing model or a malformed request. None of them generates or charges,
+// and nor does an error status such as Anthropic's 529, "overloaded". A timeout
+// or a dropped connection may have started one, so it is not listed.
 const START_REFUSALS = new Set(['API_KEY_INVALID', 'PROVIDER_QUOTA', 'MODEL_UNAVAILABLE', 'INVALID_REQUEST']);
 
 /** Whether a failed start cost nothing, so the site's count is given back too. */
 export const startWasRefused = (kind, error) =>
-  kind === 'start' && error instanceof ParseApiError && START_REFUSALS.has(error.code);
+  kind === 'start' && error instanceof ParseApiError
+  && (START_REFUSALS.has(error.code) || (error.code === 'PROVIDER_UNAVAILABLE' && error.details?.providerStatus >= 500));
 
 /**
  * Whether a failed request ended a parse, so the Generation Archive records it.
@@ -219,7 +228,7 @@ const withoutWordOrderMisses = (bundle) => {
 export const parseFromBodyWithProviders = async (
   requestBody,
   providers = DEFAULT_PROVIDERS,
-  { abortSignal, deadlineAt, publicRequestOnly = false, browser } = {}
+  { abortSignal, deadlineAt, publicRequestOnly = false, browser, onFinished } = {}
 ) => {
   abortSignal?.throwIfAborted();
   const kind = parseRequestKind(requestBody);
@@ -235,7 +244,8 @@ export const parseFromBodyWithProviders = async (
   const { sentence, framework, modelId, settings } = validateParseRequest(requestBody, { publicRequestOnly });
   return withDerivedInputTokens(async () => {
     const bundle = await (kind === 'start' ? providers.start : providers.research)(sentence, framework, modelId, {
-      settings, abortSignal, deadlineAt, ...(kind === 'start' && browser ? { browser } : {})
+      settings, abortSignal, deadlineAt,
+      ...(kind === 'start' ? { ...(browser ? { browser } : {}), startId: readStartId(requestBody), onFinished } : {})
     });
     return bundle.status === 'pending' ? bundle : finished({ ...bundle, sentence });
   });
@@ -249,7 +259,7 @@ export const parseFromBody = async (body, options) => parseFromBodyWithProviders
  * hosted function passes one, the Express runtime does not.
  * `publicRequestOnly` sends the public request instead of the browser's choice.
  */
-export const parseFromRequest = async (req, res, parse = parseFromBody, { deadlineAt, publicRequestOnly = false, browser } = {}) => {
+export const parseFromRequest = async (req, res, parse = parseFromBody, { deadlineAt, publicRequestOnly = false, browser, onFinished } = {}) => {
   const controller = new AbortController();
   const onClose = () => {
     if (!res.writableFinished) {
@@ -263,6 +273,7 @@ export const parseFromRequest = async (req, res, parse = parseFromBody, { deadli
     return await parse(req.body, {
       abortSignal: controller.signal,
       ...(browser ? { browser } : {}),
+      ...(onFinished ? { onFinished } : {}),
       ...(deadlineAt === undefined ? {} : { deadlineAt }),
       ...(publicRequestOnly ? { publicRequestOnly } : {})
     });

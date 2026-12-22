@@ -258,10 +258,8 @@ export const createParseAllowance = ({
   };
 };
 
-const toLimit = (value, fallback) => {
-  const parsed = Number(value);
-  return Number.isInteger(parsed) && parsed > 0 ? parsed : fallback;
-};
+// A limit of 0 closes Babel to new parses; an unset or unreadable one is ignored.
+const toLimit = (value, fallback) => (/^\d+$/.test(String(value ?? '').trim()) ? Number(value) : fallback);
 
 /**
  * The allowances a server applies. A deployed server defaults to public
