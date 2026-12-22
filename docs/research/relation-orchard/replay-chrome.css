@@ -735,9 +735,6 @@ Constrain images and videos to the parent width and preserve their intrinsic asp
 :where(.babel-render-mount) .inline-flex {
   display: inline-flex;
 }
-:where(.babel-render-mount) .table {
-  display: table;
-}
 :where(.babel-render-mount) .\!grid {
   display: grid !important;
 }
