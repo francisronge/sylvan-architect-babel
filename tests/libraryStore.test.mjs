@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { IDBFactory, IDBObjectStore } from 'fake-indexeddb';
 import { createTreeBankStore } from '../services/treeBankStore.ts';
+import { recordEdit } from '../services/annotations.ts';
+import { renameNode } from '../services/annotationEdits.ts';
 
 const stamp = '2026-11-22T08:22:00.000Z';
 const input = (id, sentence = 'Mia laughed.') => ({
@@ -229,18 +231,66 @@ test('a verified file recovers a fresh library including notes, empty galleries 
   assert.equal((await d.library()).removed.length,0);
 });
 
-test('bad hashes, truncated files and colliding saves leave the receiving library untouched', async () => {
+test('bad hashes and truncated files leave the receiving library untouched', async () => {
   const a=db(), b=db();
   await a.saveGallery('New');
   await a.saveTreeBankEntry(input('a'));
-  await a.saveTreeBankEntry(input('b'));
   await b.saveTreeBankEntry(input('b','Other text.'));
   const file=await a.backup(), before=await b.library();
   await assert.rejects(b.restore(file.replace('Mia','Nia')),/integrity/i);
   await assert.rejects(b.restore(file.slice(0,-16)));
-  await assert.rejects(b.restore(file),/collision|different/i);
   assert.deepEqual(await b.library(),before);
   assert.deepEqual((await b.loadTreeBankEntry('b')).bundle,input('b','Other text.').bundle);
+});
+
+test('a backup made before a copy was edited still recovers an erased book, and keeps both versions of the copy', async () => {
+  const bank=db();
+  const tree={id:'clause',label:'TP',word:'Mia laughed.'};
+  const original=input('original');
+  original.bundle.analyses=[{tree,derivationStages:[{statement:'Build TP.',stageRecord:'TP.',workspaceForest:[tree],relations:[]}]}];
+  original.replayStep=null;
+  await bank.saveTreeBankEntry(original);
+  await bank.saveTreeBankEntry(input('erased'));
+  const copy=await bank.copyAndEdit('original');
+  await bank.editBooks([copy.id],{note:'Before'});
+  const file=await bank.backup();
+  const opened=await bank.loadTreeBankEntry(copy.id), reading=opened.bundle.analyses[0];
+  await bank.saveAnnotation(opened,0,recordEdit(reading,renameNode(reading,0,'clause','label','CP'),'Rename'),0);
+  await bank.removeTreeBankEntry('erased');
+  assert.deepEqual(await bank.restore(file),{added:2,skipped:1});
+  const {entries}=await bank.library();
+  assert.ok(entries.some(e=>e.id==='erased'),'the erased book is back');
+  const label=async id=>(await bank.loadTreeBankEntry(id)).bundle.analyses[0].derivationStages[0].workspaceForest[0].label;
+  const earlier=entries.find(e=>e.id.startsWith(copy.id+'-'));
+  assert.deepEqual([await label(copy.id),await label(earlier.id)],['CP','TP']);
+  assert.equal(earlier.note,'Before');
+  assert.deepEqual(await bank.restore(file),{added:0,skipped:3},'a second import adds nothing');
+  // Editing the version that came in does not bring it in a third time.
+  const second=await bank.loadTreeBankEntry(earlier.id), again=second.bundle.analyses[0];
+  await bank.saveAnnotation(second,0,recordEdit(again,renameNode(again,0,'clause','label','DP'),'Rename'),0);
+  assert.deepEqual(await bank.restore(file),{added:0,skipped:3});
+});
+
+test('one damaged book is left out of a backup, and the rest are saved', async () => {
+  const factory=new IDBFactory(), bank=createTreeBankStore(factory,'books');
+  await bank.saveTreeBankEntry(input('good'));
+  await bank.saveTreeBankEntry(input('bad','Mia left.'));
+  await bank.editBooks(['bad'],{note:'Its note'});
+  await new Promise(resolve=>{
+    const open=factory.open('books');
+    open.onsuccess=()=>{
+      const tx=open.result.transaction('savedWorks','readwrite'), works=tx.objectStore('savedWorks');
+      works.get('bad').onsuccess=({target})=>works.put({...target.result,stageCounts:[99]});
+      tx.oncomplete=()=>{open.result.close();resolve();};
+    };
+  });
+  let missing=0;
+  const file=await bank.backup(undefined,books=>{missing=books;});
+  assert.equal(missing,1);
+  const elsewhere=db();
+  assert.deepEqual(await elsewhere.restore(file),{added:1,skipped:0});
+  assert.equal((await elsewhere.library()).entries[0].id,'good');
+  await assert.rejects(bank.backup({ids:['bad']}),/integrity|Invalid/i,'a file of nothing is refused');
 });
 
 test('keeping a facsimile gives it its own blank note, preserving the original analysis and Replay', async () => {
@@ -342,7 +392,7 @@ test('a removed or missing volume leaves no half-written facsimile', async () =>
   assert.equal(removed.length,1);
 });
 
-test('a second import tolerates a local star change but still rejects a different work at the same address',async()=>{
+test('a second import tolerates a local star change and keeps a different work beside the local one',async()=>{
   const original=db(),destination=db();
   await original.saveTreeBankEntry(input('local'));
   const file=await original.backup();
@@ -355,7 +405,7 @@ test('a second import tolerates a local star change but still rejects a differen
   assert.equal(local.note,'Local annotation');
   const other=db();
   await other.saveTreeBankEntry({...input('local'),replayStep:2,kept:true});
-  await assert.rejects(destination.restore(await other.backup()),/collision/i);
+  assert.deepEqual(await destination.restore(await other.backup()),{added:1,skipped:0});
   assert.equal((await destination.loadTreeBankEntry('local')).replayStep,5);
 });
 
