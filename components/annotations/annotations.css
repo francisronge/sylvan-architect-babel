@@ -484,7 +484,9 @@
   .ann-float {width:calc(100% - 32px)}
   .ann-float:has(.ann-node) {width:max-content}
   .ann-node-actions {gap:0}
-  .ann .ann-node-actions button {min-height:36px;font-size:17px}
+  .ann .ann-node-actions button {min-height:32px;padding:0 8px;font-size:15px}
+  .ann-branches path {stroke-width:.7}
+  .ann-branches circle {r:1.5px}
   .ann .ann-bar .ann-tools button.ann-primary {padding:0 4px}
   .ann .ann-menu button {min-height:44px}
   .ann .ann-card .ann-context {letter-spacing:.07em;margin:0}
