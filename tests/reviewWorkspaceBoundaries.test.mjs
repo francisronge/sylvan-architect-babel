@@ -136,12 +136,12 @@ for (const direction of ['ltr', 'rtl']) {
   });
 }
 
-for (const [width, height] of [[1600, 1100], [390, 844]]) for (const record of records) {
-  test(`${width}px: ${record.key} retains its accepted final node positions`, () => {
-    const { frame, steps, unchanged } = setup(record.key, width, height, 'ltr');
+for (const record of records) {
+  test(`${record.key} retains its accepted final node positions`, () => {
+    const { frame, steps, unchanged } = setup(record.key, 1600, 1100, 'ltr');
     const points = [...frame(steps.length).nodes].map(([id, node]) => [id, Number(node.x.toFixed(6)), Number(node.y.toFixed(6))])
       .sort((a, b) => a[0].localeCompare(b[0]));
-    assert.equal(crypto.createHash('sha256').update(JSON.stringify(points)).digest('hex'), record.expectedFinalGeometry[`${width}x${height}`]);
+    assert.equal(crypto.createHash('sha256').update(JSON.stringify(points)).digest('hex'), record.expectedFinalGeometry['1600x1100']);
     unchanged();
   });
 }

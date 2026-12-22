@@ -112,12 +112,6 @@ export const normalizeTraceIndexForDisplay = (index?: string | null): string => 
   return /^[a-z]+$/.test(normalized) ? normalized : '';
 };
 
-export const buildTraceDisplayLabel = (index?: string | null): string => {
-  const normalized = normalizeTraceIndexForDisplay(index);
-  const suffix = /^\d+$/.test(normalized) ? normalized : '';
-  return suffix ? `t${toSubscriptDigits(suffix)}` : 't';
-};
-
 export const formatIndexedSurfaceForDisplayValue = (
   surface: string,
   index?: string | null
@@ -188,7 +182,6 @@ export const isOwnNodeNotation = (node: SyntaxNode | undefined, text: string): b
   return Boolean(notation && node) && paintedAuthoredTexts(node!).includes(notation);
 };
 
-
 /**
  * Pronunciation is decided by authored fields (nodePronunciation.js). The
  * helpers below add notation styling for unpronounced leaves and inherit
@@ -198,7 +191,6 @@ export const isNotationSurface = (surface?: string): boolean => {
   const trimmed = String(surface || '').trim();
   return Boolean(trimmed) && (isTraceLike(trimmed) || isNullLike(trimmed));
 };
-
 
 export const shouldExpandPreterminalLeaf = (node: SyntaxNode): boolean => {
   if (Array.isArray(node.children) && node.children.length > 0) return false;

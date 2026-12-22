@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { dispatchRelationClaimBatch, dispatchRelationClaims } from '../replay/relations/tier2RelationDispatch.ts';
+import { dispatchRelationClaims } from '../replay/relations/tier2RelationDispatch.ts';
 import { createRelationRegistry } from '../replay/relationDispatch/relationRegistry.js';
 
 const leaf = (id, word, extras = {}) => ({ id, label: 'X', word, ...extras });
@@ -31,6 +31,10 @@ const dispatch = (relation, currentForest, extras = {}) => dispatchRelationClaim
   currentForest,
   ...extras
 });
+
+const dispatchEach = ({ relations, ...input }) => relations.map((relation, relationIndex) => (
+  { dispatch: dispatchRelationClaims({ ...input, relation, relationIndex }) }
+));
 
 const claimTiers = (result) => result.claims.map(({ tier }) => tier);
 const primaryFallbackReason = (result) => (
@@ -739,7 +743,7 @@ test('structurally identical authored entries remain independent through dispatc
     },
     relation: 'UnknownMovement'
   };
-  const entries = dispatchRelationClaimBatch({
+  const entries = dispatchEach({
     relations: [first, duplicateWithReorderedObjectKeys],
     stageIndex: 3,
     currentForest: movementForest()
@@ -765,7 +769,7 @@ test('different unknown names remain separate claims but may earn the same compl
     'trace witness': 'witness',
     landing: 'landing'
   };
-  const entries = dispatchRelationClaimBatch({
+  const entries = dispatchEach({
     relations: [
       { relation: 'UnknownMovementOne', anchors },
       { relation: 'UnknownMovementTwo', anchors }
@@ -783,7 +787,7 @@ test('different unknown names remain separate claims but may earn the same compl
 });
 
 test('role aliases normalize together while extra values and prior anchors keep outputs separate', () => {
-  const entries = dispatchRelationClaimBatch({
+  const entries = dispatchEach({
     relations: [
       {
         relation: 'UnknownMovement',
@@ -826,7 +830,7 @@ test('role aliases normalize together while extra values and prior anchors keep 
 });
 
 test('movement, Forest light, feature valuation, and lens survive together on shared anchors', () => {
-  const entries = dispatchRelationClaimBatch({
+  const entries = dispatchEach({
     relations: [
       {
         relation: 'UnknownMovement',

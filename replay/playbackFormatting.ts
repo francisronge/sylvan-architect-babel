@@ -11,14 +11,6 @@ import { type DerivationReplayPlan, type DerivationReplayPlanStage, type Playbac
 export const STEP_DELAY_MS = 1000;
 
 /** The first non-blank authored text. Prose is never classified as boilerplate. */
-export const pickPreferredReplayText = (...values: Array<string | undefined | null>): string | undefined => {
-  for (const value of values) {
-    const trimmed = String(value || '').trim();
-    if (trimmed)
-      return trimmed;
-  }
-  return undefined;
-};
 
 export const buildStructuralReplayFallback = (
   operation: DerivationOperation | string | undefined,

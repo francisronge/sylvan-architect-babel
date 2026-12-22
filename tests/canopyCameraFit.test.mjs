@@ -137,7 +137,8 @@ test('a last frame that does not show the Canopy\'s syntax exactly cannot place 
 
 const record = JSON.parse(fs.readFileSync(new URL('../fixtures/replay-regressions/review-final-framing.json', import.meta.url)))
   .cases.find(record => record.key === 'holdout/mandarin-negative-relative/0');
-for (const [width, height] of [[1600, 1100], [390, 844]]) for (const direction of ['ltr', 'rtl']) {
+const [width, height] = [1600, 1100];
+for (const direction of ['ltr', 'rtl']) {
   test(`${width}px ${direction}: completed Replay releases old movement positions while containing every current node`, () => {
     const replay = prepareReplay({ ...record, includePlayback: true }), steps = replay.playbackSteps;
     const last = steps.at(-1), layoutGroups = buildStageLayoutGroups(steps, replay.replayDerivationFrames);

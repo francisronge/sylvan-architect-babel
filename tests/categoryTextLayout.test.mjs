@@ -3,7 +3,6 @@ import test, { describe } from 'node:test';
 import { categoryTextLayout } from '../replay/categoryTextLayout.ts';
 import { measureCategoryText } from './helpers/visualFontMetrics.mjs';
 import { checkLabelTypography } from './helpers/visualRules.mjs';
-import { authoredDeterminerHasNominalComplement } from '../replay/replayCasing.ts';
 import { isPhrasalReplayMovement } from '../replay/movementLinks.ts';
 import { readCategoryLabel } from '../replay/categoryLabel.ts';
 import { recoverMovementEvidence } from '../replay/relations/movementEvidence.ts';
@@ -217,17 +216,6 @@ test('a label that would need more than four lines widens them, up to twice the 
   assert(kept.lines.length > 4);
   assert(kept.lines.every(line => measure(line.trimEnd()) <= 380));
   assert(probes < 400, `${probes} measurements`);
-});
-
-test('a selected determiner retains its authored nominal context before its projection exists', () => {
-  const forest = [{ id: 'phrase', label: 'D', children: [
-    { id: 'determiner', label: 'D[negative]', word: 'No' }, { id: 'noun', label: 'N', word: 'student' }
-  ] }];
-  const selected = { id: 'selected', label: 'No', word: 'No', replayOrigin: { kind: 'lexical', authoredId: 'determiner' } };
-  const projected = { id: 'terminal', label: 'No', word: 'No', replayOrigin: { kind: 'word', ownerId: 'determiner' } };
-  assert.equal(authoredDeterminerHasNominalComplement(forest, selected), true);
-  assert.equal(authoredDeterminerHasNominalComplement(forest, projected), true);
-  assert.equal(authoredDeterminerHasNominalComplement([{ id: 'determiner', label: 'D', word: 'Mia' }], selected), false);
 });
 
 test('casing follows resolved phrasal movement regardless of the authored operation name', () => {

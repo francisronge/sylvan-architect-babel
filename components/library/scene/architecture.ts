@@ -44,7 +44,6 @@ export const STAIR_POST_ANGLE = .104;
 export const INNER_RAIL = STAIR_INNER + .018;
 export const OUTER_RAIL = STAIR_R - .06;
 export const STAIR_STEPS = 17;
-export const STAIR_TURN = TAU;
 
 export interface Point { x: number; y: number; z: number }
 export interface Slot { wall: number; row: number; column: number }

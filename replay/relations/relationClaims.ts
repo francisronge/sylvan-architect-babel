@@ -140,14 +140,3 @@ export type ExclusiveRelationDispatchInput = {
   drawnMovements?: ReadonlySet<string>;
 };
 
-export type RelationClaimDispatchEntry = {
-  relation: DerivationStageRelation;
-  dispatch: RelationClaimDispatch;
-};
-
-export type ExclusiveRelationBatchDispatchInput = Omit<
-  ExclusiveRelationDispatchInput,
-  'relation' | 'relationIndex'
-> & {
-  relations: readonly DerivationStageRelation[];
-};

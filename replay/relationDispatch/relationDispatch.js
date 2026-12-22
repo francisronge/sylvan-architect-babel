@@ -355,16 +355,3 @@ export const dispatchRelation = ({
   };
 };
 
-export const summarizeUnregisteredRelations = (dispatchResults) => {
-  if (!Array.isArray(dispatchResults)) {
-    throw new TypeError('dispatchResults must be an array.');
-  }
-  const counts = new Map();
-  dispatchResults.forEach((result) => {
-    if (result?.outcome !== 'unregistered') return;
-    const name = result.authoredRelationName;
-    if (typeof name !== 'string') return;
-    counts.set(name, (counts.get(name) ?? 0) + 1);
-  });
-  return Array.from(counts, ([relation, count]) => ({ relation, count }));
-};

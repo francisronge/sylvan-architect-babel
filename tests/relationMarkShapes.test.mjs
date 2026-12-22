@@ -10,8 +10,7 @@ import {
   analysisVerdictGutterScale,
   analysisVerdictInitialLocalScale,
   planAnalysisVerdictRows,
-  placeRectBelowCollisions,
-  placeStackedRect
+  placeRectBelowCollisions
 } from '../replay/relations/overlayGeometry.ts';
 
 const leaf = (id, label, word, extra = {}) => ({ id, label, ...(word ? { word } : {}), ...extra });
@@ -264,22 +263,6 @@ test('measured feature plaques preserve the first placement and stack later coll
     placeRectBelowCollisions(first, [first]),
     { ...first, y: 272 }
   );
-});
-
-test('measured PF plates keep the first placement and allocate later same-anchor plates', () => {
-  const preferred = { x: 120, y: 120, width: 180, height: 80 };
-  const viewport = { x: 0, y: 0, width: 640, height: 480 };
-  assert.deepEqual(
-    placeStackedRect(preferred, [], viewport),
-    preferred,
-    'the canonical single-plate placement is unchanged'
-  );
-
-  const second = placeStackedRect(preferred, [preferred], viewport);
-  assert.deepEqual(second, { x: 120, y: 218, width: 180, height: 80 });
-
-  const third = placeStackedRect(preferred, [preferred, second], viewport);
-  assert.deepEqual(third, { x: 120, y: 316, width: 180, height: 80 });
 });
 
 test('a licensing feature and ellipsis domain use the ordinary plaque and ghost primitives', () => {

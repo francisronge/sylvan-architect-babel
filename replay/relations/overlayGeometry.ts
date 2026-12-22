@@ -260,18 +260,6 @@ export const analysisVerdictGutterScale = (
   return available > 0 && width > available ? localScale * available / width : localScale;
 };
 
-const rectOverlapArea = (left: Rect, right: Rect): number => {
-  const overlapWidth = Math.max(
-    0,
-    Math.min(left.x + left.width, right.x + right.width) - Math.max(left.x, right.x)
-  );
-  const overlapHeight = Math.max(
-    0,
-    Math.min(left.y + left.height, right.y + right.height) - Math.max(left.y, right.y)
-  );
-  return overlapWidth * overlapHeight;
-};
-
 /**
  * Keeps the preferred first rectangle untouched and moves only later
  * colliding rectangles downward in deterministic authored order.
@@ -292,53 +280,6 @@ export const placeRectBelowCollisions = (
     };
   }
   return placed;
-};
-
-/**
- * Places a measured plate after earlier plates that share its anchor.
- * The first plate is untouched. Later plates prefer down, up, right, then
- * left; occupied-plate overlap takes priority over incidental obstacles.
- */
-export const placeStackedRect = (
-  preferred: Rect,
-  occupied: Rect[],
-  viewport: Rect,
-  obstacles: Rect[] = [],
-  gap = 18
-): Rect => {
-  if (occupied.length === 0) return { ...preferred };
-
-  const viewportRight = viewport.x + viewport.width;
-  const viewportBottom = viewport.y + viewport.height;
-  const clamp = (candidate: Rect): Rect => ({
-    ...candidate,
-    x: Math.max(viewport.x, Math.min(candidate.x, viewportRight - candidate.width)),
-    y: Math.max(viewport.y, Math.min(candidate.y, viewportBottom - candidate.height))
-  });
-  const minX = Math.min(...occupied.map((rect) => rect.x));
-  const maxX = Math.max(...occupied.map((rect) => rect.x + rect.width));
-  const minY = Math.min(...occupied.map((rect) => rect.y));
-  const maxY = Math.max(...occupied.map((rect) => rect.y + rect.height));
-  const candidates = [
-    clamp({ ...preferred, y: maxY + gap }),
-    clamp({ ...preferred, y: minY - preferred.height - gap }),
-    clamp({ ...preferred, x: maxX + gap }),
-    clamp({ ...preferred, x: minX - preferred.width - gap })
-  ].filter((candidate, index, all) => all.findIndex((other) =>
-    other.x === candidate.x && other.y === candidate.y) === index);
-  const score = (candidate: Rect) => ({
-    occupied: occupied.reduce((total, rect) => total + rectOverlapArea(candidate, rect), 0),
-    obstacles: obstacles.reduce((total, rect) => total + rectOverlapArea(candidate, rect), 0)
-  });
-
-  return candidates.reduce((best, candidate) => {
-    const bestScore = score(best);
-    const candidateScore = score(candidate);
-    if (candidateScore.occupied !== bestScore.occupied) {
-      return candidateScore.occupied < bestScore.occupied ? candidate : best;
-    }
-    return candidateScore.obstacles < bestScore.obstacles ? candidate : best;
-  });
 };
 
 /**

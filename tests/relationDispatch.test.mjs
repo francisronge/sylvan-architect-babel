@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import { createRelationRegistry } from '../replay/relationDispatch/relationRegistry.js';
-import { dispatchRelation, summarizeUnregisteredRelations } from '../replay/relationDispatch/relationDispatch.js';
+import { dispatchRelation } from '../replay/relationDispatch/relationDispatch.js';
 import { productionRelationRegistry } from '../replay/relationDispatch/productionRegistry.js';
 
 const createTestRegistry = () => createRelationRegistry({
@@ -474,18 +474,3 @@ test('dispatch requires stable stage and relation coordinates for provenance', (
   }), /relation.relation must be a non-empty string/);
 });
 
-test('unregistered-name counts preserve exact authored identities and input order', () => {
-  const results = ['Unknown', 'unknown', 'Unknown'].map((relation, relationIndex) => (
-    dispatchRelation({
-      registry: productionRelationRegistry,
-      relation: { relation, anchors: { witness: `n${relationIndex}` } },
-      stageIndex: 0,
-      relationIndex
-    })
-  ));
-
-  assert.deepEqual(summarizeUnregisteredRelations(results), [
-    { relation: 'Unknown', count: 2 },
-    { relation: 'unknown', count: 1 }
-  ]);
-});

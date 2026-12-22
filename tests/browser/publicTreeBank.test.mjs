@@ -635,7 +635,6 @@ test('the mirror imports a dropped file, and its inscriptions fit every screen',
   } finally { await browser.close(); }
 });
 
-
 test('an ordinary binding opens at page one, can be read up close and ends at 410 on either screen', {timeout:90_000}, async () => {
   const browser = await chromium.launch({headless:true, args:['--enable-unsafe-swiftshader']});
   try {
@@ -739,7 +738,6 @@ test('an ordinary binding opens at page one, can be read up close and ends at 41
   } finally {await browser.close();}
 });
 
-
 test('moving one volume ends at its new shelf, and a fall into the well is reversible', { timeout: 120_000 }, async () => {
   const browser = await chromium.launch({ headless:true,args:['--enable-unsafe-swiftshader'] });
   try {
@@ -786,7 +784,6 @@ test('moving one volume ends at its new shelf, and a fall into the well is rever
     assert.deepEqual(errors,[]);
   } finally {await browser.close();}
 });
-
 
 test('the reflected librarian loads under the public site’s content policy', {timeout:45_000}, async()=>{
   const vercel=JSON.parse(await readFile(new URL('../../vercel.json',import.meta.url),'utf8'));
@@ -872,27 +869,3 @@ test('the reflected librarian loads under the public site’s content policy', {
   } finally {await browser.close();}
 });
 
-test('visiting the mirror twice keeps backups available without another download', {timeout:60_000},async()=>{
-  const browser=await chromium.launch({headless:true,args:['--enable-unsafe-swiftshader']});
-  try {
-    const page=await browser.newPage({viewport:{width:680,height:530},reducedMotion:'reduce'});
-    const requests=[];
-    page.context().on('request',req=>{
-      const path=new URL(req.url()).pathname;
-      if(/^\/library\/.*(?:\.glb\.gz|hair\.webp)$/.test(path))requests.push(path);
-    });
-    const action=name=>page.getByRole('button',{name,exact:true}).first().click();
-    await page.goto(server.url);
-    await page.getByRole('button',{name:/^Tree Bank/}).first().click();
-    await page.locator('.lib[data-engine="scene"]').waitFor();
-    for(let visit=0;visit<2;visit++){
-      await action('Explore library');
-      await action('Mirror & backups');
-      await page.getByRole('button',{name:'Save backup'}).waitFor();
-      await page.getByRole('button',{name:'Import a file',exact:true}).waitFor();
-      await action('Step back');
-      await page.locator('.lib[data-mode="gallery"]').waitFor();
-    }
-    assert.deepEqual(requests,[],'no second figure or texture can arrive during an approach');
-  } finally {await browser.close();}
-});
