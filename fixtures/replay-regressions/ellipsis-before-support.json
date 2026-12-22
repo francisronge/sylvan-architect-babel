@@ -1,0 +1,335 @@
+{
+  "description": "Mary raises out of vP, vP is elided and do-support then voices T. The phrase falls silent at the ellipsis moment, not with the completed stage.",
+  "sentence": "Mary did",
+  "analyses": [
+    {
+      "derivationStages": [
+        {
+          "statement": "vP is built",
+          "stageRecord": "v merges with its object and then with Mary.",
+          "relations": [],
+          "workspaceForest": [
+            {
+              "id": "vP",
+              "label": "vP",
+              "children": [
+                {
+                  "id": "MaryLow",
+                  "label": "D",
+                  "word": "Mary",
+                  "lineageId": "mary"
+                },
+                {
+                  "id": "vbar",
+                  "label": "v'",
+                  "children": [
+                    {
+                      "id": "v",
+                      "label": "v",
+                      "word": "eat"
+                    },
+                    {
+                      "id": "DP",
+                      "label": "DP",
+                      "children": [
+                        {
+                          "id": "D",
+                          "label": "D",
+                          "word": "an"
+                        },
+                        {
+                          "id": "N",
+                          "label": "N",
+                          "word": "apple"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "statement": "T merges and Mary raises",
+          "stageRecord": "T agrees with Mary, who raises to its specifier.",
+          "relations": [
+            {
+              "relation": "Agree (phi-features and nominative Case)",
+              "anchors": {
+                "probe": "T",
+                "goal": "MaryLow"
+              },
+              "priorAnchors": {
+                "goal": "MaryLow"
+              },
+              "values": {
+                "phi": [
+                  "3rd person",
+                  "singular"
+                ],
+                "case": "nominative"
+              }
+            },
+            {
+              "relation": "A-movement (EPP)",
+              "anchors": {
+                "landing": "Mary",
+                "source": "MaryLow"
+              },
+              "priorAnchors": {
+                "source": "MaryLow"
+              }
+            }
+          ],
+          "workspaceForest": [
+            {
+              "id": "TP",
+              "label": "TP",
+              "children": [
+                {
+                  "id": "Mary",
+                  "label": "D",
+                  "word": "Mary",
+                  "lineageId": "mary"
+                },
+                {
+                  "id": "Tbar",
+                  "label": "T'",
+                  "children": [
+                    {
+                      "id": "T",
+                      "label": "T[past, E]"
+                    },
+                    {
+                      "id": "vP",
+                      "label": "vP",
+                      "children": [
+                        {
+                          "id": "MaryLow",
+                          "label": "D",
+                          "word": "Mary",
+                          "silent": true,
+                          "lineageId": "mary"
+                        },
+                        {
+                          "id": "vbar",
+                          "label": "v'",
+                          "children": [
+                            {
+                              "id": "v",
+                              "label": "v",
+                              "word": "eat"
+                            },
+                            {
+                              "id": "DP",
+                              "label": "DP",
+                              "children": [
+                                {
+                                  "id": "D",
+                                  "label": "D",
+                                  "word": "an"
+                                },
+                                {
+                                  "id": "N",
+                                  "label": "N",
+                                  "word": "apple"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "statement": "C merges",
+          "stageRecord": "A silent declarative C takes the clause.",
+          "relations": [],
+          "workspaceForest": [
+            {
+              "id": "CP",
+              "label": "CP",
+              "children": [
+                {
+                  "id": "C",
+                  "label": "C",
+                  "silent": true
+                },
+                {
+                  "id": "TP",
+                  "label": "TP",
+                  "children": [
+                    {
+                      "id": "Mary",
+                      "label": "D",
+                      "word": "Mary",
+                      "lineageId": "mary"
+                    },
+                    {
+                      "id": "Tbar",
+                      "label": "T'",
+                      "children": [
+                        {
+                          "id": "T",
+                          "label": "T[past, E]"
+                        },
+                        {
+                          "id": "vP",
+                          "label": "vP",
+                          "children": [
+                            {
+                              "id": "MaryLow",
+                              "label": "D",
+                              "word": "Mary",
+                              "silent": true,
+                              "lineageId": "mary"
+                            },
+                            {
+                              "id": "vbar",
+                              "label": "v'",
+                              "children": [
+                                {
+                                  "id": "v",
+                                  "label": "v",
+                                  "word": "eat"
+                                },
+                                {
+                                  "id": "DP",
+                                  "label": "DP",
+                                  "children": [
+                                    {
+                                      "id": "D",
+                                      "label": "D",
+                                      "word": "an"
+                                    },
+                                    {
+                                      "id": "N",
+                                      "label": "N",
+                                      "word": "apple"
+                                    }
+                                  ]
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "statement": "vP is elided and T is supported",
+          "stageRecord": "A silent declarative C takes the clause. T licenses the ellipsis of its complement and is realized as did.",
+          "relations": [
+            {
+              "relation": "vP ellipsis",
+              "anchors": {
+                "licensor": "T",
+                "elided": "vP"
+              }
+            },
+            {
+              "relation": "Do-support",
+              "anchors": {
+                "strandedTense": "T"
+              },
+              "priorAnchors": {
+                "strandedTense": "T"
+              },
+              "values": {
+                "exponent": "did"
+              }
+            }
+          ],
+          "workspaceForest": [
+            {
+              "id": "CP",
+              "label": "CP",
+              "children": [
+                {
+                  "id": "C",
+                  "label": "C",
+                  "silent": true
+                },
+                {
+                  "id": "TP",
+                  "label": "TP",
+                  "children": [
+                    {
+                      "id": "Mary",
+                      "label": "D",
+                      "word": "Mary",
+                      "lineageId": "mary"
+                    },
+                    {
+                      "id": "Tbar",
+                      "label": "T'",
+                      "children": [
+                        {
+                          "id": "T",
+                          "label": "T[past, E]",
+                          "word": "did"
+                        },
+                        {
+                          "id": "vP",
+                          "label": "vP",
+                          "children": [
+                            {
+                              "id": "MaryLow",
+                              "label": "D",
+                              "word": "Mary",
+                              "silent": true,
+                              "lineageId": "mary"
+                            },
+                            {
+                              "id": "vbar",
+                              "label": "v'",
+                              "children": [
+                                {
+                                  "id": "v",
+                                  "label": "v",
+                                  "word": "eat"
+                                },
+                                {
+                                  "id": "DP",
+                                  "label": "DP",
+                                  "children": [
+                                    {
+                                      "id": "D",
+                                      "label": "D",
+                                      "word": "an"
+                                    },
+                                    {
+                                      "id": "N",
+                                      "label": "N",
+                                      "word": "apple"
+                                    }
+                                  ]
+                                }
+                              ]
+                            }
+                          ],
+                          "silent": true
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

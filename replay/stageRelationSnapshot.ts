@@ -210,8 +210,21 @@ export const createStageRelationSnapshots = (
       });
     // The anchored forest applies only the active relations' tree deltas. A
     // node an active relation names but does not move, such as an attracting
-    // head whose feature is checked, takes its stage label at that moment.
-    if (nonMovementTransitionForest !== workspaceRoots)
+    // head whose feature is checked or an elided phrase, takes its stage label
+    // and silence at that moment. A moving phrase falls silent when it moves,
+    // and one that a later claim of the stage rewrites falls silent there.
+    if (nonMovementTransitionForest !== workspaceRoots) {
+      const rewrittenLater = new Set([...fallbackTransitionOwnership.keys()].filter(relationIndex => !activeRelationIndexes.has(relationIndex))
+        .flatMap(relationIndex => getRelationAllAnchorNodeIds(frameRelationSteps[relationIndex])));
+      // A phrase that a later claim silences, such as an elided one, falls silent
+      // whole: an earlier claim that names a word inside it leaves that word sounding.
+      const silencedLater = new Set(frameRelationSteps.flatMap((relation, relationIndex) => activeRelationIndexes.has(relationIndex) ? []
+        : getRelationAllAnchorNodeIds(relation).filter(nodeId => findExactNodeByIdInForest(workspaceRoots, nodeId)?.silent
+          && !findExactNodeByIdInForest(previousFrameWorkspaceRoots, nodeId)?.silent)));
+      const silencedWithPhrase = (nodeId: string): boolean => {
+        const parentId = silencedLater.size ? findParentNodeIdInForest(workspaceRoots, nodeId) : '';
+        return Boolean(parentId) && (silencedLater.has(parentId) || silencedWithPhrase(parentId));
+      };
       frameRelationSteps.forEach((relation, relationIndex) => {
         if (!activeRelationIndexes.has(relationIndex))
           return;
@@ -221,8 +234,12 @@ export const createStageRelationSnapshots = (
           const current = findExactNodeByIdInForest(workspaceRoots, nodeId);
           if (shown && prior && current && shown.label === prior.label)
             shown.label = current.label;
+          if (shown && prior && current?.silent && !prior.silent && !shown.silent && !pendingMovementNodeIds.has(nodeId) && !rewrittenLater.has(nodeId)
+            && !silencedWithPhrase(nodeId))
+            shown.silent = true;
         });
       });
+    }
     let snapshotWorkspaceRoots = buildPreMovementStructuralForest(nonMovementTransitionForest, frameRelationSteps.flatMap((relation, relationIndex) => {
       if (activeRelationIndexes.has(relationIndex))
         return [];

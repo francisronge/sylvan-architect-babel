@@ -1704,6 +1704,17 @@
         "5:1 T3 fallback"
       ]
     },
+    "replay-regressions/ellipsis-before-support.json#/analyses/0": {
+      "frames": "1c7i5SDE 5SdfpzMh yIlBwNdh 6tW1q6vH hzz6KNju QYhsosoS ZjyK_c6r SAE8i_kA 5alyoLAz 3zaERs7X IR4--nVH J7VR-_If gsreJAvg MSdl29uk SUEgJocg -dMSo9Mm fyjh71Ci 99AdMmAH OYclar12",
+      "canopy": "rMNDAyZL",
+      "tiers": [
+        "1:0 T2 directed-path tier2.feature-dependency feature.dependency",
+        "1:0 T2 node-plaque feature-bundle.plaque feature.dependency",
+        "1:1 T2 trajectory tier2.movement-path movement.path",
+        "3:0 T3 fallback",
+        "3:1 T3 fallback"
+      ]
+    },
     "replay-regressions/es-wh-phase-edge-contour.json#": {
       "frames": "uX26KxaI qfhs8M7X HBCvVqQI mjDYtQJo MW89lONV QkmMpMTx Pa38Dqq0 Z7KcB0K- 3laCG_O1 l9qB4T25 sXPraoqk 5fej9wlp 9L6djR56 qDSzcl2h r7DhAHTm 6mAbprx_ 6GPZBQId tlwKfAkD bGK0BNkn rQnhNBe1 ho16No8c tB4bi7Ed pSRwH0UW p_UPYx3J AFYoXiVd kw7Ogu_I 9S1Ozf3J",
       "canopy": "KSsRq6MS",
