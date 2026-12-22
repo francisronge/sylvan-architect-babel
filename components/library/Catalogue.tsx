@@ -42,14 +42,15 @@ const INTRO='babel.library.bindingGuide';
 function firstCatalogue(){
   try{return !localStorage.getItem(INTRO);}catch{return true;}
 }
-const date=new Intl.DateTimeFormat(undefined,{day:'numeric',month:'short'});
-const month=new Intl.DateTimeFormat(undefined,{month:'short',year:'numeric'});
+// Every date in the Library reads the same way, as in the printed books (credit.ts).
+const date=new Intl.DateTimeFormat('en-GB',{day:'numeric',month:'short'});
+const month=new Intl.DateTimeFormat('en-GB',{month:'short',year:'numeric'});
 function period(first:Book,last:Book) {
   const a=Date.parse(first.removedAt??first.updatedAt), b=Date.parse(last.removedAt??last.updatedAt);
   if(!Number.isFinite(a)||!Number.isFinite(b))return '';
   return month.formatRange(new Date(Math.min(a,b)),new Date(Math.max(a,b)));
 }
-const clock=new Intl.DateTimeFormat(undefined,{hour:'numeric',minute:'2-digit',second:'2-digit'});
+const clock=new Intl.DateTimeFormat('en-GB',{hour:'numeric',minute:'2-digit',second:'2-digit'});
 const stamp=(s:string)=>Number.isFinite(Date.parse(s))?date.format(new Date(s)):'';
 
 // In the single-page view the previous list belongs only to the impression

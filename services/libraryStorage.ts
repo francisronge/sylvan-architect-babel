@@ -16,15 +16,22 @@ export function changedLibrary(){
   }catch{ /* unavailable */ }
 }
 
+// WebKit deletes what a page has stored after seven days of browsing without a
+// visit to the site. Every browser on an iPhone or iPad is WebKit underneath.
+export function forgetfulBrowser(agent=typeof navigator==='undefined'?'':navigator.userAgent){
+  return /AppleWebKit/.test(agent)&&!/Chrom(e|ium)\/|Android/.test(agent);
+}
+
 export function backupDue(shelved:readonly {id?:string;note:string}[]){
   const books=shelved.filter(book=>!book.id?.startsWith(STARTER_BOOK));
   try{
     const first=Number(localStorage.getItem(FIRST));
     const reminded=Number(localStorage.getItem(LATER));
     if(!first)return false;
-    // A new collection may already be valuable on its first day. Once
+    // A new collection may already be valuable on its first day, and its
+    // first tree already at risk in a browser that forgets. Once
     // the reader has opened Backups, keep the ordinary weekly cadence.
-    if(!reminded&&(books.length>=3||books.some(book=>book.note?.trim())))return true;
+    if(!reminded&&(books.length>=(forgetfulBrowser()?1:3)||books.some(book=>book.note?.trim())))return true;
     return Date.now()-Math.max(first,reminded)>=INTERVAL;
   }catch{return false;}
 }

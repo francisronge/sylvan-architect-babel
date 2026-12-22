@@ -115,6 +115,8 @@ test('opening saved work and external restoration retain their distinct reset be
 test('a padded draft sends its trimmed sentence, so the echoed bundle saves under the sentence the workspace shows', async () => {
   const options = { framework: 'xbar', modelId: 'openai:gpt-6.1-sol', settings: { reasoningEffort: 'high' } };
   assert.equal(submittedGenerationRequest(' \n\t ', options), null, 'a blank draft makes no request');
+  assert.equal(submittedGenerationRequest('\ufeffMia\u200b laug\u00adhed.\u200f', options).sentence, 'Mia laughed.', 'invisible characters copied with a sentence are not its words');
+  for (const spelled of ['می\u200cخواهم', '👩\u200d🌾']) assert.equal(submittedGenerationRequest(spelled, options).sentence, spelled);
   const analysis = { derivationStages: [{ statement: 's', stageRecord: 'r', relations: [],
     workspaceForest: [{ id: 'n1', label: 'V', word: 'laughed' }] }] };
   // The server echoes exactly the sentence it received.

@@ -23,7 +23,7 @@ export function History({base,preview,restore,name,markDirty}:{
       <button aria-pressed={selected<0} onClick={()=>choose(-1)}>Current version</button>
       {history.map((item,i)=><button key={i} data-named={!!item.name||undefined} aria-pressed={selected===i} onClick={()=>choose(i)}>
         <span>{item.name||'Before “'+item.description+'”'}
-          <time dateTime={item.at}>{new Date(item.at).toLocaleString(undefined,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})}</time>
+          <time dateTime={item.at}>{new Date(item.at).toLocaleString('en-GB',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})}</time>
         </span>
       </button>)}
     </div>

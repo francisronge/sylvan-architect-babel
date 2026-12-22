@@ -83,15 +83,23 @@ export interface GenerationRequest {
 }
 
 /**
+ * Characters nobody can see that come along when text is copied: a soft hyphen,
+ * zero-width space, word joiner, byte-order mark or direction mark. They spell
+ * nothing, so a tree could never account for them. The zero-width joiner and
+ * non-joiner stay: Persian, Indic scripts and emoji are spelled with them.
+ */
+const INVISIBLE = /[\u00ad\u061c\u200b\u200e\u200f\u202a-\u202e\u2060\u2066-\u2069\ufeff]/g;
+
+/**
  * The request a submitted draft makes, or null for a blank draft. Outer
- * whitespace is not part of the sentence: the server echoes the sentence it
- * receives, and the workspace and Tree Bank keep this same trimmed sentence.
+ * whitespace and invisible characters are not part of the sentence: the server echoes the sentence it
+ * receives, and the workspace and Tree Bank keep this same sentence.
  */
 export const submittedGenerationRequest = (
   draft: string,
   options: Omit<GenerationRequest, 'sentence'>
 ): GenerationRequest | null => {
-  const sentence = draft.trim();
+  const sentence = draft.replace(INVISIBLE, '').trim();
   return sentence ? { ...options, sentence } : null;
 };
 

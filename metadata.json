@@ -1,5 +1,0 @@
-{
-  "name": "Sylvan Architect Babel",
-  "description": "A syntax tree generator built for research and learning. It helps researchers test how large language models reason about syntax under explicit theoretical prompts, while also giving students a clean and practical way to generate, inspect, and compare syntactic trees.",
-  "requestFramePermissions": []
-}

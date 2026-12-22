@@ -11,6 +11,7 @@ the official project.
 The official logo and its icon variants are excluded from the Apache-2.0 grant:
 
 - `public/babellogo.png`
+- `public/babellogo-320.webp`
 - `public/apple-touch-icon.png`
 - `public/favicon.png`
 - `docs/research/relation-orchard/assets/babellogo.png`

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Download, Upload } from 'lucide-react';
+import { forgetfulBrowser } from '../../services/libraryStorage.ts';
 
 type Props={busy:boolean;save:()=>void;choose:()=>void;gallery?:()=>void;visit?:()=>void};
 
@@ -21,6 +22,7 @@ export function Backups({busy,save,choose,gallery,visit}:Props){
   }
   return <>
     <p>Your trees live in this browser. A full backup includes all galleries, private notes and recently deleted trees.</p>
+    {forgetfulBrowser()&&<p>Safari deletes them if you use it for seven days without visiting Babel. A backup file is safe.</p>}
     <div className="lib-options">
       <button disabled={busy} onClick={save}><Download size={15}/>Save Tree Bank</button>
       {gallery&&<button disabled={busy} onClick={gallery}><Download size={15}/>Save this gallery</button>}

@@ -50,7 +50,7 @@ export async function facsimile(book:Book,plate:SVGSVGElement) {
   pen.fillStyle='#875228';
   pen.font='italic 39px '+bookFace;
   const date=new Date(book.updatedAt);
-  if(Number.isFinite(+date)) pen.fillText(date.toLocaleDateString(undefined,{day:'numeric',month:'long',year:'numeric'}),72,1203);
+  if(Number.isFinite(+date)) pen.fillText(date.toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric'}),72,1203);
   pen.fillText(book.stageCount+(book.stageCount===1?' stage':' stages'),72,1148);
   // A fleuron repeated at the head of the second page.
   pen.save();
