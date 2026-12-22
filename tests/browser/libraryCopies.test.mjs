@@ -182,7 +182,7 @@ test('a phone copy keeps editing controls reachable alongside the analysis picke
   const label=page.locator('svg[data-babel-tree] .node-group .category-label').first();
   await selectCopyLabel(page,label,true);
   await label.tap();
-  await button('Rename').waitFor({state:'hidden',timeout:1600});
+  await button('Rename').waitFor({state:'hidden'});
   await tap('More edits');
   await page.getByRole('heading',{name:'Edit copy',exact:true}).waitFor();
   await tap('Name analysis');

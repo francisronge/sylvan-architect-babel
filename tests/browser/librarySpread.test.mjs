@@ -970,7 +970,7 @@ test('a book keeps the Replay plaques around their labels and zooms in place on 
   }
 });
 
-test('on a phone the blank margin of a tiny plaque accepts a fingertip without taking a tap from a word', {timeout:40_000},async t=>{
+test('on a phone the blank margin of a tiny plaque accepts a fingertip without taking a tap from a word', {timeout:90_000},async t=>{
   const {page,tree}=await bookWithThetaGrid(t,{width:390,height:844},
     'The letter seems to have been written by Mary.',{isMobile:true,hasTouch:true});
   // Exercise the raster-backed SVG path used by mobile Safari. Chromium

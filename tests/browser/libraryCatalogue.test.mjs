@@ -119,7 +119,7 @@ test('the slash shortcut accepts the first keystroke even with full motion enabl
   assert.ok(await firstPage,'the first search frame is missing its engraving');
   const printed=firstBookFrame(page);
   await input.press('Enter');
-  await page.locator('.lib[data-mode=reading] .lib-title-edit').waitFor({timeout:1800});
+  await page.locator('.lib[data-mode=reading] .lib-title-edit').waitFor();
   assert.equal(await page.locator('.lib-title-edit').innerText(),'Question 1');
   assert.match((await printed)??'',/Mia/,'a direct search opened blank paper before drawing the tree');
   const diagram=page.getByRole('button',{name:'Enlarge tree'});

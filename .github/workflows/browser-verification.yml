@@ -164,9 +164,9 @@ jobs:
           path: ~/browser-debs
           key: ${{ steps.debs.outputs.cache-primary-key }}
 
-      - name: Install the pinned browser on macOS
+      - name: Install the pinned browsers on macOS
         if: runner.os == 'macOS'
-        run: npx --no-install playwright install chromium
+        run: npx --no-install playwright install chromium webkit
 
       - name: Verify this shard's required browser suites
         run: npm run verify:browser -- --suite "ci:${{ matrix.shard }}" --evidence "$RUNNER_TEMP/browser-evidence"

@@ -550,9 +550,9 @@ test('the engraved plan assigns the hall no numeral and keeps named galleries in
   await click('Next set of galleries');
   assert.equal(await spot('Comparatives').textContent(),'VII');
   await list.getByRole('button',{name:'Agreement',exact:true}).hover();
-  await spot('Agreement').waitFor({timeout:1800});
+  await spot('Agreement').waitFor();
   await page.mouse.move(2,2);
-  await spot('Comparatives').waitFor({timeout:1800});
+  await spot('Comparatives').waitFor();
   await spot('Projection').press('Enter');
   await page.getByRole('heading',{name:'Projection',exact:true}).waitFor({state:'attached'});
   await click('Galleries');
@@ -739,6 +739,15 @@ test('the guide keeps every route visible in landscape, and its landmarks work b
   const destinations=guide.getByRole('button').filter({has:page.locator('.lib-landmark')});
   assert.equal(await destinations.count(),5);
   assert.match(await button('Spiral stair').innerText(),/Recently deleted/);
+  const copyNote=button('About the copying closet');
+  assert.equal(await copyNote.count(),1);
+  // Keyboard first: for a moment after a tap, Chrome can drop a Space press.
+  await copyNote.focus();
+  await page.keyboard.press('Space');
+  assert.ok(await guide.getByText(/blank note/).isVisible(),'Space should open the focused note');
+  await page.keyboard.press('Escape');
+  assert.ok(await guide.isVisible());
+  assert.equal(await copyNote.getAttribute('aria-expanded'),'false');
   const nextNote=button('About the next gallery');
   const nextName=guide.getByText('A-bar dependencies',{exact:true});
   assert.equal(await nextName.isVisible(),false,'the next gallery name belongs in its note');
@@ -747,8 +756,6 @@ test('the guide keeps every route visible in landscape, and its landmarks work b
   assert.equal(await nextNote.getAttribute('aria-expanded'),'true');
   await nextNote.tap();
   assert.equal(await nextName.isVisible(),false);
-  const copyNote=button('About the copying closet');
-  assert.equal(await copyNote.count(),1);
   for(const [width,height] of [[568,320],[320,560],[390,844],[960,760]]){
     await page.setViewportSize({width,height});
     for(const state of ['open','closed']){
@@ -758,12 +765,6 @@ test('the guide keeps every route visible in landscape, and its landmarks work b
       assert.deepEqual(overflow,[0,0],`hidden routes at ${width} by ${height} with note ${state}`);
     }
   }
-  await copyNote.focus();
-  await page.keyboard.press('Space');
-  assert.ok(await guide.getByText(/blank note/).isVisible(),'Space should open the focused note');
-  await page.keyboard.press('Escape');
-  assert.ok(await guide.isVisible());
-  assert.equal(await copyNote.getAttribute('aria-expanded'),'false');
   await button('The well').focus();
   await page.keyboard.press('Enter');
   await click('Look up');

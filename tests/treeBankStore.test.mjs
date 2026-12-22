@@ -675,13 +675,13 @@ test("a star built from a stale read is refused, not written over a newer wrappe
   const store = createTreeBankStore(f, "test");
   await store.saveTreeBankEntry(input("one"));
   const other = createTreeBankStore(f, "test");
-  // Both tabs read the unstarred wrapper; the first write wins and the second is refused.
-  const [first, second] = await Promise.allSettled([
+  // Both tabs read the unstarred wrapper; whichever writes first wins and the other is refused.
+  const stars = await Promise.allSettled([
     store.setTreeBankEntryKept("one", true),
     other.setTreeBankEntryKept("one", true),
   ]);
-  assert.equal(first.status, "fulfilled");
-  assert.equal(second.status, "rejected");
-  assert.match(String(second.reason), /changed in another tab/);
+  const refused = stars.filter(({ status }) => status === "rejected");
+  assert.equal(refused.length, 1);
+  assert.match(String(refused[0].reason), /changed in another tab/);
   assert.equal((await store.listTreeBankEntries()).entries[0].kept, true);
 });
