@@ -10,7 +10,7 @@ const places = [
     zone:'M150 255H265L312 321L267 404H140L99 319Z'},
   {letter:'B',name:'Annotations',goal:{kind:'copy',side:-1},x:267,y:79,u:345,v:200,
     zone:'M296 137L376 117V250L315 269Z'},
-  {letter:'C',name:'Mirror & backups',goal:{kind:'mirror',side:-1},x:378,y:45,u:406,v:159,
+  {letter:'C',name:'Mirror and backups',goal:{kind:'mirror',side:-1},x:378,y:45,u:406,v:159,
     zone:'M376 117L426 98L435 222L376 248Z'},
   {letter:'D',name:'Spiral stair',goal:{kind:'stair',side:-1},x:565,y:332,u:482,v:241,
     zone:'M429 43H506L538 119V276L479 341H420V226L439 194Z'},
@@ -26,7 +26,7 @@ export function Guide({travel,stair,next,below}:{
   const notes={
     well:'Look up or down the shaft. Deleted books fall through it.',
     copy:'Edit a copy: nodes, relations, triangles and notes.',
-    mirror:'Save your Tree Bank to a file or import a backup.',
+    mirror:'Save the Library to a file or import a backup.',
     stair:below?'Climb back up to your saved trees.':'Go down to restore deleted trees or erase them for good.',
     passage:next,
   };

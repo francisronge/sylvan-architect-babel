@@ -161,6 +161,8 @@ test('spelling ignores case and punctuation but keeps the sentence spelling in t
 test('letter case is ignored for letters whose case forms differ in length or position', () => {
   const spells = [
     [['istanbul', 'güzel'], 'İstanbul güzel.', ['İstanbul', 'güzel']],
+    [['ışık', 'yandı'], 'Işık yandı.', ['Işık', 'yandı']],
+    [['it', 'fell'], 'It fell.', ['It', 'fell']],
     [['İSTANBUL'], 'istanbul', ['istanbul']],
     // İ lowers by default to i and a combining dot above (i̇), which matches İ and i.
     [['i\u0307stanbul'], 'İstanbul', ['İstanbul']],

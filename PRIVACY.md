@@ -10,7 +10,8 @@ found and deleted for you. Don't type personal information.
 **Who handles your sentence.** It is sent to Anthropic, whose model Claude
 generates the tree. Anthropic keeps it for up to 30 days, or longer if it breaks
 [Anthropic's rules](https://privacy.claude.com/en/articles/7996866-how-long-do-you-store-my-organization-s-data).
-The site runs on Vercel.
+The site runs on Vercel, the counter store described below on Upstash, and the
+research archive on Cloudflare.
 
 **Limits.** When you submit a sentence, Babel uses a temporary first-party
 cookie to give browsers on the same network separate allowances. It contains
@@ -22,10 +23,12 @@ started and its finished tree under random names for a day, so that your
 browser can collect them. The research archive receives none of these
 identifiers.
 
-**Your Tree Bank** stays in this browser. Babel keeps your saved analyses,
+**Your Library** stays in this browser. Babel keeps your saved analyses,
 titles, notes, galleries and recently deleted trees here. A full backup
 includes all of them. Keep backup files private. Clearing site data can erase
-your library, even if the browser grants persistent storage.
+your library, even if the browser grants persistent storage. Safari, and every
+browser on an iPhone or iPad, erases it after seven days of use without a visit
+to Babel.
 
 The Catalogue searches in this browser. To speed up repeat searches, Babel
 can keep a local list of node labels and relation names for each analysis.

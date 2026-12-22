@@ -42,7 +42,7 @@ Any single tree is the model's proposal, not the last word on the sentence.
 
 ![The Library of Babel: a hexagonal gallery of books around a well, with the crimson Catalogue floating at its centre](docs/images/library.webp)
 
-Your trees are kept in the Tree Bank, a walk-in version of Borges's Library of
+Your trees are kept in the Library, a walk-in version of Borges's Library of
 Babel. Each saved tree is a green book among shelves of jumbled ones. You can
 search the Catalogue by word, node or relation, write notes on a tree, copy and
 edit it, share it as a link, and export it as an image or a film of its Replay.
@@ -73,7 +73,7 @@ model.
 - Public Babel allows five analyses per browser each day and a set number for
   the whole site each day and month. Limits reset at midnight UTC. Reading, editing and sharing
   saved trees use none.
-- A sentence can be up to 600 characters.
+- A sentence can be up to 250 characters.
 
 ### Supported browsers
 
@@ -91,7 +91,7 @@ Before the app loads, `public/browser-support.js` checks for each feature
 (never the browser's name or version) and, if any is missing, shows a short
 message asking you to update instead of a broken page.
 
-Saving and reopening Tree Bank entries also need a secure page (`https://` or
+Saving and reopening trees also need a secure page (`https://` or
 `localhost`), because records are hashed with the Web Crypto API.
 
 ## More

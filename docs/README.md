@@ -12,7 +12,7 @@ This file answers one question: which document should be trusted for what?
 | [`docs/verification.md`](verification.md) | What every check proves, how to run it and what it cannot see. |
 | [`docs/qualification-runs.md`](qualification-runs.md) | Generating model analyses with the Codex and Anthropic runners. |
 | [`README.md`](../README.md) | Product overview and how to run it. |
-| [`docs/guide.md`](guide.md) | How to use the app: Replay, the Tree Bank, editing and sharing. |
+| [`docs/guide.md`](guide.md) | How to use the app: Replay, the Library, editing and sharing. |
 | [`server/babelParser/systemInstruction.js`](../server/babelParser/systemInstruction.js) and [`prompts.js`](../server/babelParser/prompts.js) | Model-facing authored contract. |
 | [`docs/implementation/invention-boundary.md`](implementation/invention-boundary.md) | Deterministic compiler and elaboration boundary. |
 | [`docs/design/visual-relations-tier2-shape-dispatch-spec.md`](design/visual-relations-tier2-shape-dispatch-spec.md) | Intended Tier-2 behavior and earlier fixture verification. |

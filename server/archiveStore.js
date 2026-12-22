@@ -41,12 +41,6 @@ export const signRequest = ({ method, url, headers, body, accessKeyId, secretAcc
     authorization: `AWS4-HMAC-SHA256 Credential=${accessKeyId}/${scope}, SignedHeaders=${names.join(';')}, Signature=${signature}` };
 };
 
-/**
- * The archive store from the environment, or null when this deployment does
- * not archive. `put(key, body, contentType)` writes one object and refuses to
- * replace an existing one, so a record, once written, is never changed. A
- * refusal throws with the HTTP `status`; a lost answer throws without one.
- */
 /** The archive settings from the environment, or null when any is missing. */
 export const readArchiveSettings = (env) => {
   const settings = {
@@ -58,6 +52,12 @@ export const readArchiveSettings = (env) => {
   return Object.values(settings).every(Boolean) ? settings : null;
 };
 
+/**
+ * The archive store from the environment, or null when this deployment does
+ * not archive. `put(key, body, contentType)` writes one object and refuses to
+ * replace an existing one, so a record, once written, is never changed. A
+ * refusal throws with the HTTP `status`; a lost answer throws without one.
+ */
 export const readArchiveStore = (env, { fetchImpl = fetch, timeoutMs = 10_000 } = {}) => {
   const settings = readArchiveSettings(env);
   if (!settings) return null;

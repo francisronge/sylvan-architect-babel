@@ -236,7 +236,7 @@ const FailureScreen: React.FC<FailureScreenProps> = ({ error, sentence, onRetry,
       }}
     >
       {sentence && (
-        <p dir="auto" className="serif italic text-[20px] md:text-[22px] leading-snug text-emerald-50 max-w-xl mt-auto mb-6 md:mb-8 [@media(max-height:520px)]:mb-2 break-words shrink-0 max-h-[5.5em] [@media(max-height:520px)]:max-h-[2.75em] overflow-y-auto">
+        <p dir="auto" className="serif italic text-[20px] md:text-[22px] leading-snug text-emerald-50 max-w-xl mt-auto mb-6 md:mb-8 [@media(max-height:520px)]:mb-2 [overflow-wrap:anywhere] shrink-0 max-h-[5.5em] [@media(max-height:520px)]:max-h-[2.75em] overflow-y-auto">
           “{sentence}”
         </p>
       )}
@@ -256,7 +256,7 @@ const FailureScreen: React.FC<FailureScreenProps> = ({ error, sentence, onRetry,
             onClick={run[action]}
             className={index === 0
               ? 'rounded-full px-5 py-2.5 text-[14px] font-semibold bg-[#a7f3d0] text-[#04261b] border border-[#a7f3d0] hover:brightness-105 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#efe3bf] focus-visible:ring-offset-2 focus-visible:ring-offset-[#020806]'
-              : 'rounded-full px-5 py-2.5 text-[14px] font-semibold text-[#a7f3d0] border border-[#a7f3d0]/35 hover:border-[#a7f3d0]/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#efe3bf] focus-visible:ring-offset-2 focus-visible:ring-offset-[#020806]'}
+              : 'rounded-full px-5 py-2.5 text-[14px] font-semibold text-[#a7f3d0] border border-[#a7f3d0]/45 hover:border-[#a7f3d0]/70 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#efe3bf] focus-visible:ring-offset-2 focus-visible:ring-offset-[#020806]'}
           >
             {FAILURE_ACTION_LABELS[action]}
           </button>

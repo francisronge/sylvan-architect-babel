@@ -19,7 +19,7 @@ running the affected gate. Use the project's existing locked dependencies.
 Browser tests start isolated local servers and disposable contexts themselves.
 For manual app inspection, reuse a suitable existing server or retain the session
 ID of one you start. Artifact capture needs an already running loopback app. Never
-use the user's browser-local Tree Bank for test seeding. Provider execution is a
+use the user's browser-local Library for test seeding. Provider execution is a
 separate task; these verification commands do not require fresh parses.
 
 ## Drive the affected workflow

@@ -439,7 +439,7 @@
 .ann-handle::after {content:"";width:5px;height:14px;border-radius:5px;border:1px solid #123329;background:#bdeed8;box-shadow:0 1px 4px #0005}
 .ann-handle.ann-tip::after {width:10px;height:10px;border-radius:50%}
 .ann-handle:hover::after {background:#7cf5c5;box-shadow:0 0 0 4px #7cf5c52b}
-.ann-shade {position:absolute;inset:0;display:grid;place-items:center;background:#02080680;z-index:60}
+.ann-shade {position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;border:0;padding:0;color:inherit;display:grid;place-items:center;background:#02080680;z-index:60}
 .ann-shade .ann-card {padding:20px}
 
 @container editor (max-width: 900px) {

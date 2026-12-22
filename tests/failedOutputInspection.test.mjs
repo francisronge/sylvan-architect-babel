@@ -479,7 +479,7 @@ test('authored node IDs are not collapsed by a stage-suffix spelling convention'
   assert.deepEqual(canvas.children.map(node => node.id), forest.map(node => node.id));
 });
 
-test('Tree Bank snapshots keep only current parse artifacts without mutating the source bundle', () => {
+test('Library snapshots keep only current parse artifacts without mutating the source bundle', () => {
   const bundle = {
     transientBundleField: 'not persisted',
     analyses: [

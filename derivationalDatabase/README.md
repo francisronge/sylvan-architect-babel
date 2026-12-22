@@ -71,11 +71,11 @@ raw byte hash, parses the canonical carrier, revalidates the complete W17
 record, and binds the export to that record's hash.
 
 Calling the pure function is the explicit export action. The module writes
-nothing, persists nothing, and has no product, Tree Bank, server, publication,
+nothing, persists nothing, and has no product, Library, server, publication,
 license-selection, or alternate-carrier path. Final-tree-only interchange
 formats remain outside this package.
 
-## Browser-local Tree Bank
+## Browser-local Library
 
 `services/treeBankRecords.ts` preserves received analyses and generation context
 as immutable local records using this package's canonical JSON helpers. It does

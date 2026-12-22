@@ -27,9 +27,9 @@ export const UI_CONTRAST_PAIRS = [
   { where: 'Framework button, X-bar', file: 'App.tsx', snippet: "'bg-emerald-500/10 border-emerald-500/30 text-emerald-400'", fg: 'emerald-400', bg: [...HEADER, 'emerald-500/10'], min: TEXT },
   { where: 'Constituent Glyphing, off', file: 'App.tsx', snippet: "'bg-white/5 border-white/10 text-white/50 hover:text-emerald-400", fg: 'white/50', bg: [...HEADER, 'white/5'], min: TEXT },
   { where: 'Constituent Glyphing, on', file: 'App.tsx', snippet: "'bg-amber-500/20 border-amber-500/40 text-amber-400'", fg: 'amber-400', bg: [...HEADER, 'amber-500/20'], min: TEXT },
-  { where: 'Save to Tree Bank / Tree Bank / Fullscreen buttons', file: 'App.tsx', snippet: 'border-white/10 bg-white/5 text-white/50 hover:text-emerald-400', fg: 'white/50', bg: [...HEADER, 'white/5'], min: TEXT },
-  { where: 'Save / Tree Bank buttons, active or saved', file: 'App.tsx', snippet: "'bg-emerald-500/20 border-emerald-500 text-emerald-300'", fg: 'emerald-300', bg: [...HEADER, 'emerald-500/20'], min: TEXT },
-  { where: 'Tree Bank Library label', file: 'App.tsx', snippet: 'bg-emerald-950/20 text-emerald-300/90', fg: 'emerald-300/90', bg: [...HEADER, 'emerald-950/20'], min: TEXT },
+  { where: 'Save to Library / Library / Fullscreen buttons', file: 'App.tsx', snippet: 'border-white/10 bg-white/5 text-white/50 hover:text-emerald-400', fg: 'white/50', bg: [...HEADER, 'white/5'], min: TEXT },
+  { where: 'Save / Library buttons, active or saved', file: 'App.tsx', snippet: "'bg-emerald-500/20 border-emerald-500 text-emerald-300'", fg: 'emerald-300', bg: [...HEADER, 'emerald-500/20'], min: TEXT },
+  { where: 'Library of Babel label', file: 'App.tsx', snippet: 'bg-emerald-950/20 text-emerald-300/90', fg: 'emerald-300/90', bg: [...HEADER, 'emerald-950/20'], min: TEXT },
   ...[['openai:gpt-6.1-sol', '#f6bf69'], ['openai:gpt-6-astra', '#eef59a'], ['anthropic:claude-opus-5-6', '#d8ac86'], ['anthropic:claude-opus-5', '#d8ac86'],
     ['anthropic:claude-fable-5-1', '#93baf3'], ['moonshot:kimi-k3', '#8ebfba'], ['xai:grok-4.6', '#d7dce2']]
     .flatMap(([id, color]) => [
@@ -43,12 +43,12 @@ export const UI_CONTRAST_PAIRS = [
   { where: 'Effort menu, High', file: 'components/ModelControls.tsx', snippet: 'bg-[#b7791f]/24 text-[#f3c777]', fg: '[#f3c777]', bg: [...HEADER, '[#b7791f]/24'], min: TEXT },
   { where: 'Effort menu, XHigh', file: 'components/ModelControls.tsx', snippet: 'bg-orange-500/20 text-orange-200', fg: 'orange-200', bg: [...HEADER, 'orange-500/20'], min: TEXT },
   { where: 'Effort menu, Max / Ultra', file: 'components/ModelControls.tsx', snippet: 'bg-[#7f1d1d]/36 text-[#fecaca]', fg: '[#fecaca]', bg: [...HEADER, '[#7f1d1d]/36'], min: TEXT },
-  { where: 'Fullscreen and Tree Bank error banners', file: 'App.tsx', snippet: 'bg-[#261114] px-4 py-3 text-rose-200', fg: 'rose-200', bg: ['#261114'], min: TEXT },
+  { where: 'Fullscreen and Library error banners', file: 'App.tsx', snippet: 'bg-[#261114] px-4 py-3 text-rose-200', fg: 'rose-200', bg: ['#261114'], min: TEXT },
 
   // Workspace
-  { where: 'Public: Tree Bank label, closed', file: 'components/workspace/TreeBankBranch.tsx', snippet: "'text-emerald-50/85 group-hover:text-white'", fg: 'emerald-50/85', bg: HEADER, min: TEXT },
+  { where: 'Public: Library label, closed', file: 'components/workspace/TreeBankBranch.tsx', snippet: "'text-emerald-50/85 group-hover:text-white'", fg: 'emerald-50/85', bg: HEADER, min: TEXT },
   { where: 'Public: parse progress in the library', file: 'components/workspace/TreeBankBranch.tsx', snippet: 'text-emerald-200 text-[11px] leading-none', fg: 'emerald-200', bg: HEADER, min: TEXT },
-  { where: 'Public: title while the Tree Bank is open', file: 'components/workspace/BabelTitle.tsx', snippet: "'text-white/50'", fg: 'white/50', bg: HEADER, min: TEXT },
+  { where: 'Public: title while the Library is open', file: 'components/workspace/BabelTitle.tsx', snippet: "'text-white/50'", fg: 'white/50', bg: HEADER, min: TEXT },
   { where: 'Public: "Press F for fullscreen" hint', file: 'publicApp/PublicApp.tsx', snippet: 'tracking-wide text-emerald-100/70', fg: 'emerald-100/70', bg: TREE, min: TEXT },
   { where: 'Parse selector, unselected', file: 'components/workspace/WorkspaceStates.tsx', snippet: "'text-white/60 hover:text-emerald-300'", fg: 'white/60', bg: [...SHELL, 'black/50'], min: TEXT },
   { where: 'Parse selector, selected', file: 'components/workspace/WorkspaceStates.tsx', snippet: "'moss-gradient text-white border border-emerald-400/50'", fg: 'white', bg: ['#065f46'], min: TEXT },
@@ -59,8 +59,11 @@ export const UI_CONTRAST_PAIRS = [
   { where: 'Failure screen: the sentence', file: 'components/workspace/FailureScreen.tsx', snippet: 'leading-snug text-emerald-50 max-w-xl', fg: 'emerald-50', bg: [...SHELL, 'rgba(2,8,6,0.95)'], min: TEXT },
   { where: 'Failure screen: what happened', file: 'components/workspace/FailureScreen.tsx', snippet: 'leading-tight text-emerald-50', fg: 'emerald-50', bg: [...SHELL, 'rgba(2,8,6,0.95)'], min: TEXT },
   { where: 'Failure screen: why, and what to do', file: 'components/workspace/FailureScreen.tsx', snippet: 'leading-relaxed text-emerald-300/90', fg: 'emerald-300/90', bg: [...SHELL, 'rgba(2,8,6,0.95)'], min: TEXT },
-  { where: 'Failure screen: first action ("Try again", "Open Tree Bank")', file: 'components/workspace/FailureScreen.tsx', snippet: 'bg-[#a7f3d0] text-[#04261b]', fg: '[#04261b]', bg: ['#a7f3d0'], min: TEXT },
-  { where: 'Failure screen: second action ("Edit sentence")', file: 'components/workspace/FailureScreen.tsx', snippet: 'text-[#a7f3d0] border border-[#a7f3d0]/35', fg: '[#a7f3d0]', bg: [...SHELL, 'rgba(2,8,6,0.95)'], min: TEXT },
+  { where: 'Failure screen: first action ("Try again", "Open the Library")', file: 'components/workspace/FailureScreen.tsx', snippet: 'bg-[#a7f3d0] text-[#04261b]', fg: '[#04261b]', bg: ['#a7f3d0'], min: TEXT },
+  { where: 'Failure screen: second action ("Edit sentence")', file: 'components/workspace/FailureScreen.tsx', snippet: 'text-[#a7f3d0] border border-[#a7f3d0]/45', fg: '[#a7f3d0]', bg: [...SHELL, 'rgba(2,8,6,0.95)'], min: TEXT },
+  { where: 'Failure screen: second action border', file: 'components/workspace/FailureScreen.tsx', snippet: 'border-[#a7f3d0]/45', fg: '[#a7f3d0]/45', bg: [...SHELL, 'rgba(2,8,6,0.95)'], min: ICON },
+  { where: 'Public: Privacy link', file: 'styles.css', snippet: 'color: rgba(167, 243, 208, .66)', fg: 'rgba(167,243,208,0.66)', bg: ['#062018'], min: TEXT },
+  { where: 'Public: slash in the parse counter', file: 'publicApp/parseBough.css', snippet: 'font-style: normal; color: #78a693;', fg: '#78a693', bg: ['#062018'], min: TEXT },
   { where: 'Empty workspace: "Cast a thought…"', file: 'components/workspace/WorkspaceStates.tsx', snippet: 'text-emerald-500/85 font-black uppercase text-[9px] md:text-[10px] tracking-[0.5em] md:tracking-[0.8em]', fg: 'emerald-500/85', bg: SHELL, min: TEXT },
 
   // Sentence console
@@ -109,6 +112,6 @@ export const UI_CONTRAST_PAIRS = [
   { where: 'Sentence check words out of order', file: 'components/TreeVisualizer.tsx', snippet: "outOfOrderSpan ? 'text-amber-400'", fg: 'amber-400', opacity: 0.75, bg: TREE, min: TEXT },
   { where: 'Replay layout message', file: 'components/TreeVisualizer.tsx', snippet: 'text-center text-emerald-100', fg: 'emerald-100', bg: [...TREE, 'rgba(3,19,14,0.9)'], min: TEXT },
 
-  // Tree Bank
+  // Library
   ...LIBRARY_CONTRAST_PAIRS,
 ];

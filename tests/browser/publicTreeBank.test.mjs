@@ -30,7 +30,7 @@ test('the Library opens the catalogue immediately, and a saved book survives a t
     await page.getByRole('textbox', { name: 'Sentence to analyse' }).fill('Mia laughed.');
     await page.getByRole('button', { name: 'Analyse sentence', exact: true }).click();
     await replayShown(page);
-    await page.getByRole('button', { name: 'Tree Bank, 1 saved', exact: true }).click();
+    await page.getByRole('button', { name: 'Library, 1 saved', exact: true }).click();
     await page.getByRole('button', { name: 'Open catalogue', exact: true }).click();
     const search = page.getByRole('searchbox', { name: 'Find a tree' });
     await search.fill('Mia');
@@ -63,7 +63,7 @@ test('each catalogue page shows every assigned title at desktop and phone sizes'
       }
     }, JSON.parse(JSON.stringify(bundle)));
     await page.reload();
-    await action('Tree Bank, 17 saved');
+    await action('Library, 17 saved');
     await action('Open catalogue');
     await page.locator('.lib-title').first().waitFor();
     for (const [width, height] of [[972, 790], [390, 832], [1024, 680], [844, 390]]) {
@@ -123,7 +123,7 @@ test('touch WebKit dismisses a guide note with Escape and an enlarged tree with 
   },JSON.parse(JSON.stringify(bundle)));
   await page.reload();
   const action=name=>page.getByRole('button',{name,exact:true}).first();
-  await action('Tree Bank, 1 saved').tap();
+  await action('Library, 1 saved').tap();
   await page.locator('.lib:not([data-engine=waiting])').waitFor();
   await action('Explore library').tap();
   const note=action('About the next gallery');
@@ -179,7 +179,7 @@ test('the catalogue stays over the well after closing, looking down and coming b
     page.on('pageerror', error => errors.push(error.message));
     const action = name => page.getByRole('button', { name, exact: true }).first().click();
     await page.goto(server.url);
-    await page.getByRole('button', { name: /^Tree Bank/ }).first().click();
+    await page.getByRole('button', { name: /^Library/ }).first().click();
     const room = page.locator('.lib[data-engine="scene"]');
     const cover = async () => {
       const canvas = room.locator('canvas.lib-world');
@@ -219,11 +219,11 @@ test('the mirror imports a dropped file, and its inscriptions fit every screen',
     page.on('pageerror', error => errors.push(error.message));
     const action = name => page.getByRole('button', { name, exact: true }).first().click();
     await page.goto(server.url);
-    await page.getByRole('button', { name: /^Tree Bank/ }).first().click();
+    await page.getByRole('button', { name: /^Library/ }).first().click();
     const room = page.locator('.lib[data-engine="scene"]');
     await room.waitFor();
     await action('Explore library');
-    await action('Mirror & backups');
+    await action('Mirror and backups');
     await room.locator('.lib-inscription button').first().waitFor();
     await assertRoomPaints(room);
     const transfer = await page.evaluateHandle(() => {
@@ -286,7 +286,7 @@ test('an ordinary binding opens at page one, can be read up close and ends at 41
     const errors=[];
     page.on('pageerror',e=>errors.push(e.message));
     await page.goto(server.url);
-    await page.getByRole('button',{name:/^Tree Bank/}).first().click();
+    await page.getByRole('button',{name:/^Library/}).first().click();
     const surface=page.locator('.lib[data-engine="scene"] canvas.lib-world');
     await surface.waitFor();
     const {width,height}=await surface.boundingBox();
@@ -399,7 +399,7 @@ test('moving one volume ends at its new shelf, and a fall into the well is rever
       await saveGallery('Questions');
     },JSON.parse(JSON.stringify(bundle)));
     await page.reload();
-    await action('Tree Bank, 1 saved');
+    await action('Library, 1 saved');
     const scene=page.locator('.lib[data-engine="scene"]');
     await scene.waitFor();
     await action('Open catalogue');

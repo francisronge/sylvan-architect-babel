@@ -99,7 +99,7 @@ test('requests refused before admission do not use the daily allowance', { timeo
   assert.deepEqual(await server.post({ headers: { 'content-type': 'text/plain' } }), { status: 415, code: 'UNSUPPORTED_MEDIA_TYPE' });
   // A request Babel would refuse uses no allowance: an empty body, or a sentence over the length limit.
   assert.deepEqual(await server.post(), { status: 400, code: 'INVALID_REQUEST' });
-  assert.deepEqual(await server.post({ body: { ...server.generation, sentence: 'a'.repeat(601) } }), { status: 400, code: 'INVALID_REQUEST' });
+  assert.deepEqual(await server.post({ body: { ...server.generation, sentence: 'a'.repeat(251) } }), { status: 400, code: 'INVALID_REQUEST' });
   // A failed parse gives its parse back; a successful one keeps it.
   assert.deepEqual(await server.parse(), server.admitted);
   assert.deepEqual(await server.succeed(), { status: 200, code: undefined }, server.output());

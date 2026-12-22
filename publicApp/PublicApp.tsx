@@ -29,19 +29,19 @@ import { PLACEHOLDER_SENTENCE } from '../components/workspace/placeholderSentenc
  * Public Babel: today's first screen without the framework switch, model and
  * effort controls, constituent glyphing or the input panel's label, and
  * Replay as the only view of an analysis. The internal app (App.tsx) keeps
- * those controls. Both share the engine, renderer and Tree Bank records.
+ * those controls. Both share the engine, renderer and Library records.
  *
- * Nothing but the logo and the Tree Bank sits above the tree (Francis,
+ * Nothing but the logo and the Library sits above the tree (Francis,
  * 3-4 Nov 2026): the logo returns to the sentence box, and F toggles
  * fullscreen, with a brief hint on devices that have a keyboard.
  *
  * Every finished parse is saved as it arrives. Organisation belongs in the
- * Tree Bank, and a failed save can be retried without running the parse again.
+ * Library, and a failed save can be retried without running the parse again.
  */
 type Screen = 'input' | 'tree' | 'treeBank';
 
 // PRIVACY.md is the whole privacy notice. The public app gives a new visitor
-// one quiet way to reach it, while the Tree Bank keeps the durable link.
+// one quiet way to reach it, while the Library keeps the durable link.
 const PRIVACY_URL = 'https://github.com/francisronge/sylvan-architect-babel/blob/main/PRIVACY.md';
 
 // A device with a precise pointer that can hover is the best available sign
@@ -86,7 +86,7 @@ const PublicApp: React.FC<{startInLibrary?:boolean}> = ({startInLibrary}) => {
 
   const activeParse = analysisBundle?.analyses[activeParseIndex] ?? null;
   // Each analysis keeps the Replay step it was left on, so leaving for the
-  // Tree Bank or another parse and coming back resumes there.
+  // Library or another parse and coming back resumes there.
   const replayPositions = useRef(new WeakMap<ParseResult, number>());
   const rememberReplayPosition = useCallback((step: number) => {
     if (activeParse) replayPositions.current.set(activeParse, step);
@@ -104,7 +104,7 @@ const PublicApp: React.FC<{startInLibrary?:boolean}> = ({startInLibrary}) => {
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key.toLowerCase() !== 'f' || event.metaKey || event.ctrlKey || event.altKey || event.repeat) return;
-      if (typingInto(event.target)) return;
+      if (typingInto(event.target) || document.querySelector('dialog[open]')) return;
       event.preventDefault();
       void toggleFullscreen();
     };

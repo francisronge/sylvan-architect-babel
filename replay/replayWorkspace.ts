@@ -1,4 +1,4 @@
-import type { SyntaxNode } from '../types.ts';
+import type { DerivationStage, SyntaxNode } from '../types.ts';
 import { normalizeSurfaceToken } from '../server/babelParser/surfaceTokens.js';
 import { replayEffectiveSilence } from './syntaxForest.ts';
 import type { PlaybackStep } from './types.ts';
@@ -37,9 +37,43 @@ const pruneToVisible = (node: SyntaxNode, visible: ReadonlySet<string>, inherite
 const someNode = (node: SyntaxNode, test: (node: SyntaxNode) => boolean): boolean =>
   test(node) || (node.children ?? []).some(child => someNode(child, test));
 
+/** What names one lexical item across stages, most exact first: its id, the lineage its copies share, its word. */
+const identities = (node: SyntaxNode): string[] => [
+  ...[node.id, ...(node.aliasIds ?? [])].filter(Boolean).map(id => `id ${id}`),
+  ...(node.lineageId ? [`lineage ${node.lineageId}`] : []),
+  `word ${normalizeSurfaceToken(node.word)}`
+];
+
+/**
+ * The sentence words each lexical item ends up spelling, read from the final
+ * stage's groups. An item can be selected long before its group forms: "eat"
+ * enters first, and only the finished verb spells "ate". A name two groups
+ * share, as a repeated word does, tells them apart no longer and is dropped.
+ */
+const spelledInTheEnd = (finalStage: DerivationStage | undefined): Map<string, readonly number[]> => {
+  const spelled = new Map<string, readonly number[]>();
+  const shared = new Set<string>();
+  const groups = finalStage?.realizations ?? [];
+  const walk = (node: SyntaxNode, inheritedSilence: boolean, inheritedTokens: readonly number[]) => {
+    const silent = replayEffectiveSilence(node, inheritedSilence);
+    const tokens = [...inheritedTokens, ...groups.filter(group => group.nodeIds.includes(String(node.id))).flatMap(group => group.tokenIndices)];
+    if (!node.children?.length && node.word && !silent && tokens.length) {
+      identities(node).forEach(name => {
+        if (spelled.has(name) && spelled.get(name)!.join() !== tokens.join()) shared.add(name);
+        spelled.set(name, tokens);
+      });
+    }
+    node.children?.forEach(child => walk(child, silent, tokens));
+  };
+  if (groups.length) finalStage!.workspaceForest.forEach(root => walk(root, false, []));
+  shared.forEach(name => spelled.delete(name));
+  return spelled;
+};
+
 export const buildReplayWorkspace = (
   step: PlaybackStep | null | undefined,
-  inputTokens: readonly string[]
+  inputTokens: readonly string[],
+  finalStage?: DerivationStage
 ): ReplayWorkspace | null => {
   const canvas = step?.replayCanvasData;
   if (!step || step.replayKind !== 'micro' || !canvas) return null;
@@ -50,18 +84,14 @@ export const buildReplayWorkspace = (
   const found = target === undefined ? -1 : objects.findIndex(object => someNode(object, node => String(node.id) === target));
   const currentIndex = found === -1 ? objects.length - 1 : found;
 
-  // A visible pronounced terminal selects its word: by its token position
-  // when it has one (the final tree's terminals do), otherwise by matching
-  // its word to the first unselected sentence word with the same text. Stage
-  // trees carry no positions, and a word is visible at its source before it
-  // moves, so matching by text counts it from its first appearance.
   // One walk over the whole canvas decides what is selected, carrying two
   // things down from every ancestor, drawn or not: silence (a silent phrase
   // silences its words) and realization groups (a group naming a node covers
   // every terminal beneath it, as in spell-out). A visible pronounced
   // terminal selects its word by token position (its own, or its category's
   // when Replay draws the word under it); a terminal a group covers selects
-  // the group's positions once visible; any other is matched by text to the
+  // the group's positions once visible; an item a final-stage group will
+  // spell selects that group's positions; any other is matched by text to the
   // first unselected sentence word with the same text. Stage trees carry no
   // positions, and a word is visible at its source before it moves, so
   // matching by text counts it from its first appearance. The step's own
@@ -71,6 +101,7 @@ export const buildReplayWorkspace = (
   groups.forEach((group, index) => group.nodeIds.forEach(id => {
     groupsNaming.set(String(id), [...(groupsNaming.get(String(id)) ?? []), index]);
   }));
+  const laterSpelled = spelledInTheEnd(finalStage);
   const selected = new Set<number>();
   const unpositioned: string[] = [];
   const walk = (node: SyntaxNode, parent: SyntaxNode | undefined, inheritedSilence: boolean, inheritedGroups: number[]) => {
@@ -82,7 +113,13 @@ export const buildReplayWorkspace = (
         : parent?.children?.length === 1 && Number.isInteger(parent.tokenIndex) ? parent.tokenIndex : undefined;
       if (position !== undefined) selected.add(position as number);
       if (covering.length) covering.forEach(index => groups[index].tokenIndices.forEach(token => selected.add(token)));
-      else if (position === undefined && node.word) unpositioned.push(String(node.word));
+      else if (position === undefined && node.word) {
+        const inSentence = inputTokens.some(token => normalizeSurfaceToken(token) === normalizeSurfaceToken(node.word));
+        const later = identities(node).filter(name => !inSentence || !name.startsWith('word '))
+          .map(name => laterSpelled.get(name)).find(Boolean);
+        if (later) later.forEach(token => selected.add(token));
+        else unpositioned.push(String(node.word));
+      }
     }
     children.forEach(child => walk(child, node, silent, covering));
   };

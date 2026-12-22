@@ -103,7 +103,7 @@ describe('public launch screens', () => {
           document.dispatchEvent(new Event('visibilitychange'));
         });
         await submit();
-        await page.getByRole('button', { name: 'Tree Bank, 1 saved' }).waitFor();
+        await page.getByRole('button', { name: 'Library, 1 saved' }).waitFor();
         await page.locator('.node-group').first().waitFor();
         await page.clock.runFor(2300);
         assert.equal(await page.getByRole('slider').inputValue(), '0');
@@ -269,7 +269,7 @@ describe('public launch screens', () => {
         await page.getByRole('slider').waitFor();
         assert.ok(state.downloads > failed);
         const button = name => page.getByRole('button', { name, exact: true });
-        await button('Tree Bank, 1 saved').click();
+        await button('Library, 1 saved').click();
         await (await catalogueTitles(page)).first().press('Enter');
         await button('Edit').click();
         await button('Copy and edit').click();
@@ -292,12 +292,12 @@ describe('public launch screens', () => {
         await page.goto('https://babel.test/');
         const button = name => page.getByRole('button', { name, exact: true });
         await submit();
-        await button('Tree Bank, 1 saved').waitFor();
+        await button('Library, 1 saved').waitFor();
         await button('Babel, parse a new sentence').click();
         state.hold = Promise.withResolvers();
         await submit();
         const second = await state.hold.promise;
-        await button('Tree Bank, 1 saved').click();
+        await button('Library, 1 saved').click();
         await (await catalogueTitles(page)).first().press('Enter');
         await button('Edit').click();
         const edit = button('Copy and edit');
@@ -315,7 +315,7 @@ describe('public launch screens', () => {
 
       check('waiting keeps the quotation and the entire status in reach on a small phone', async (page, state, submit) => {
         await page.goto('https://babel.test/');
-        for (const text of [sentence, 'word '.repeat(119) + 'ends.']) {
+        for (const text of [sentence, 'word '.repeat(49) + 'ends.']) {
           state.hold = Promise.withResolvers();
           await submit(text);
           const route = await state.hold.promise;
@@ -353,8 +353,8 @@ describe('public launch screens', () => {
       check('failure actions fit in landscape and below long input', async (page, state, submit) => {
         state.error = 'BAD_MODEL_RESPONSE';
         await page.goto('https://babel.test/');
-        for (const [width, height, text] of [[844, 390, sentence], [375, 667, 'word '.repeat(119) + 'ends.'],
-          [1366, 768, 'word '.repeat(119) + 'ends.']]) {
+        for (const [width, height, text] of [[844, 390, sentence], [375, 667, 'word '.repeat(49) + 'ends.'],
+          [1366, 768, 'word '.repeat(49) + 'ends.']]) {
           await page.setViewportSize({ width, height });
           await submit(text);
           const screen = page.locator('[data-babel-failure-screen]');

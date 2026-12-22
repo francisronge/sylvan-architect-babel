@@ -33,6 +33,27 @@ test('the first raster of a tree includes the labels inside the theta grids', {t
   assert.equal(coverage.first,coverage.loaded,'the preview or download lost the text of a relation');
 });
 
+test('an exported line keeps its share of the picture at every size', {timeout:45_000},async t=>{
+  const {page}=await library(t);
+  const share=await page.evaluate(async()=>{
+    const {drawing,paint,raster}=await import('/components/library/printDrawing.ts');
+    const image=new DOMParser().parseFromString('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 200"><g><g transform="scale(2)">'+
+      '<path d="M20 50H180" style="stroke:#ff00ff;stroke-width:6px;stroke-dasharray:12px,4px;vector-effect:non-scaling-stroke"/></g></g></svg>','image/svg+xml').documentElement;
+    const {svg}=drawing({image},'',false);
+    const at=async width=>{
+      const {canvas,context}=raster(width);
+      await paint(svg,context);
+      const {data}=context.getImageData(0,0,canvas.width,canvas.height);
+      let ink=0;
+      for(let i=0;i<data.length;i+=4)ink+=Math.max(0,data[i]-data[i+1])/255;
+      return ink/(canvas.width*canvas.height);
+    };
+    return [await at(480),await at(1920),await at(3840)];
+  });
+  const [preview,video,full]=share;
+  assert.ok(video>.001&&Math.abs(preview/video-1)<.1&&Math.abs(full/video-1)<.1,JSON.stringify(share));
+});
+
 test('the moving page keeps the printed weight of the words and the small theta grid', {timeout:45000},async t=>{
   const {page,tree}=await bookWithThetaGrid(t);
   // Compare both on white stock. The difference between magenta's

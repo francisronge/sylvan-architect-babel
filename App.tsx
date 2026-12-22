@@ -32,7 +32,7 @@ import {
 /**
  * The internal app: public Babel's screens (PublicApp.tsx) with the research
  * controls kept, namely the framework switch, model and effort menus,
- * Constituent Glyphing, Save to Tree Bank and fullscreen. Replay is the only
+ * Constituent Glyphing, Save to Library and fullscreen. Replay is the only
  * view of an analysis (Francis, 31 Oct 2026).
  *
  * The input screen holds the sentence bar; the tree screen gives the whole
@@ -68,7 +68,7 @@ const App: React.FC<AppProps> = ({ modelIds, startInLibrary }) => {
   const treeBank = useTreeBank(screen);
   const libraryProgress = useLibraryProgress(screen === 'treeBank', loading, Boolean(error));
   // Each analysis keeps the Replay step it was left on, so leaving for the
-  // input screen, the Tree Bank or another parse and coming back resumes there.
+  // input screen, the Library or another parse and coming back resumes there.
   const replayPositions = useRef(new WeakMap<ParseResult, number>());
   const [initialReplayPosition, setInitialReplayPosition] = useState<number | null>(null);
   const activeParse: ParseResult | null = analysisBundle?.analyses?.[activeParseIndex] ?? null;
@@ -104,7 +104,7 @@ const App: React.FC<AppProps> = ({ modelIds, startInLibrary }) => {
   const hasAmbiguity = (analysisBundle?.analyses?.length ?? 0) > 1;
   const isTreeBankView = screen === 'treeBank';
   // Dismissal closes only the failure display; nothing is requested, and the
-  // draft and Tree Bank stay. With an analysis held, it returns to that
+  // draft and Library stay. With an analysis held, it returns to that
   // analysis at its paused frame and focus moves to the logo, which leads back
   // to the draft; otherwise focus stays in the sentence box for a retry.
   const dismissShownFailure = () => {
@@ -286,7 +286,7 @@ const App: React.FC<AppProps> = ({ modelIds, startInLibrary }) => {
                   ) : (
                     <div className="flex items-center gap-3 px-4 py-2 rounded-xl border border-emerald-500/20 bg-emerald-950/20 text-emerald-300/90 text-[9px] font-black uppercase tracking-widest">
                       <Archive size={12} />
-                      Tree Bank Library
+                      Library of Babel
                     </div>
                   )}
                 </div>
@@ -301,10 +301,10 @@ const App: React.FC<AppProps> = ({ modelIds, startInLibrary }) => {
                           ? 'bg-emerald-500/20 border-emerald-500 text-emerald-300'
                           : 'border-white/10 bg-white/5 text-white/50 hover:text-emerald-400 hover:border-emerald-500/30 disabled:opacity-30 disabled:cursor-not-allowed'
                       }`}
-                      title={analysisBundle ? 'Save current analysis to Tree Bank' : 'Parse a sentence before saving'}
+                      title={analysisBundle ? 'Save current analysis to the Library' : 'Parse a sentence before saving'}
                     >
                       {treeBank.saveSuccess ? <Check size={12} /> : <Archive size={12} />}
-                      {treeBank.saving ? 'Saving...' : treeBank.saveSuccess ? 'Saved' : 'Save to Tree Bank'}
+                      {treeBank.saving ? 'Saving...' : treeBank.saveSuccess ? 'Saved' : 'Save to Library'}
                     </button>
                   )}
 

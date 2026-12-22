@@ -23,6 +23,31 @@ export function place(svg:SVGSVGElement,{x,y,k}:Pose){
   svg.querySelector(':scope > g')!.setAttribute('transform','translate('+x+' '+y+') scale('+k+')');
 }
 
+/**
+ * On screen a relation's lines keep their thickness as the tree zooms. A
+ * picture has one size, however large it is saved or shown, so give each line
+ * its thickness in the picture's own units. Otherwise a 4K image halves it, and
+ * the arrowheads, which grow with their line, swallow a small preview.
+ */
+function fixStrokes(group:SVGGElement,k:number){
+  const thin=(value:string,scale:number)=>value.replace(/-?[\d.]+(?:px)?/g,length=>parseFloat(length)/scale+'px');
+  const visit=(element:SVGElement,scale:number)=>{
+    const own=element!==group&&element instanceof SVGGraphicsElement?element.transform.baseVal.consolidate()?.matrix:undefined;
+    const size=own?scale*Math.sqrt(Math.abs(own.a*own.d-own.b*own.c)):scale;
+    const {style}=element;
+    if(style?.vectorEffect==='non-scaling-stroke'){
+      style.vectorEffect='none';
+      element.removeAttribute('vector-effect');
+      for(const name of ['stroke-width','stroke-dasharray','stroke-dashoffset']){
+        const value=style.getPropertyValue(name);
+        if(value&&size)style.setProperty(name,thin(value,size));
+      }
+    }
+    for(const child of element.children)if(child instanceof SVGElement)visit(child,size);
+  };
+  visit(group,k);
+}
+
 /** A figure is one tree filling its image. Otherwise each step keeps the
  * framing it shares with the rest of its Replay. */
 export function drawing({image,view,opening}:Print,credit:string,invalid:boolean,figure=false):Drawing{
@@ -46,6 +71,7 @@ export function drawing({image,view,opening}:Print,credit:string,invalid:boolean
     const to=fit(figure?undefined:view);
     if(!figure&&opening&&view)move={from:fit(opening),to};
     place(svg,to);
+    fixStrokes(group,to.k);
   }else svg.replaceChildren();
   svg.setAttribute('width',String(WIDTH));
   svg.setAttribute('height',String(HEIGHT));

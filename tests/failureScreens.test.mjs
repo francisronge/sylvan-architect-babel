@@ -57,12 +57,12 @@ const failure = (cls, ruleId) => ({ class: cls, ruleId, stageIndex: null, fieldP
 test('each failure Babel can send shows the screen for what happened, with the action that can help', () => {
   const cases = [
     // The model wrote an analysis Babel cannot use: another try usually works.
-    [{ code: 'BAD_MODEL_RESPONSE', failure: failure('linguistic_failure', 'SPELLOUT_MISMATCH') }, 'broken', /didn't hold together/, ['retry', 'edit']],
-    [{ code: 'BAD_MODEL_RESPONSE', failure: failure('linguistic_failure', 'SPELLOUT_WORD_ORDER') }, 'broken', /didn't hold together/, ['retry', 'edit']],
-    [{ code: 'BAD_MODEL_RESPONSE', failure: failure('linguistic_failure', 'SPELLOUT_GROUP_SPLIT') }, 'broken', /didn't hold together/, ['retry', 'edit']],
-    [{ code: 'INCOMPLETE_GENERATION', failure: failure('incomplete_generation', 'GENERATION_COMPLETED_STOP_FAILURE') }, 'broken', /didn't hold together/, ['retry', 'edit']],
-    [{ code: 'BAD_MODEL_RESPONSE', failure: failure('transport_serialization', 'TRANSPORT_JSON_DELIMITERS_BALANCED') }, 'broken', /didn't hold together/, ['retry', 'edit']],
-    [{ code: 'BAD_MODEL_RESPONSE', failure: failure('contract_misunderstanding', 'STAGE_WORKSPACE_ROOTS') }, 'broken', /didn't hold together/, ['retry', 'edit']],
+    [{ code: 'BAD_MODEL_RESPONSE', failure: failure('linguistic_failure', 'SPELLOUT_MISMATCH') }, 'broken', /didn’t hold together/, ['retry', 'edit']],
+    [{ code: 'BAD_MODEL_RESPONSE', failure: failure('linguistic_failure', 'SPELLOUT_WORD_ORDER') }, 'broken', /didn’t hold together/, ['retry', 'edit']],
+    [{ code: 'BAD_MODEL_RESPONSE', failure: failure('linguistic_failure', 'SPELLOUT_GROUP_SPLIT') }, 'broken', /didn’t hold together/, ['retry', 'edit']],
+    [{ code: 'INCOMPLETE_GENERATION', failure: failure('incomplete_generation', 'GENERATION_COMPLETED_STOP_FAILURE') }, 'broken', /didn’t hold together/, ['retry', 'edit']],
+    [{ code: 'BAD_MODEL_RESPONSE', failure: failure('transport_serialization', 'TRANSPORT_JSON_DELIMITERS_BALANCED') }, 'broken', /didn’t hold together/, ['retry', 'edit']],
+    [{ code: 'BAD_MODEL_RESPONSE', failure: failure('contract_misunderstanding', 'STAGE_WORKSPACE_ROOTS') }, 'broken', /didn’t hold together/, ['retry', 'edit']],
     // No answer: another try usually works.
     [{ code: 'PROVIDER_TIMEOUT' }, 'noAnswer', /took too long/, ['retry', 'edit']],
     [{ code: 'PROVIDER_UNAVAILABLE' }, 'noAnswer', /busy, or the connection dropped/, ['retry', 'edit']],
@@ -72,14 +72,14 @@ test('each failure Babel can send shows the screen for what happened, with the a
     // A provider refusing Babel's request is not the visitor's sentence.
     [{ code: 'INVALID_REQUEST', failure: failure('transport_serialization', 'PROVIDER_REQUEST') }, 'noAnswer', /busy/, ['retry', 'edit']],
     // Today's parses are used up: only tomorrow helps.
-    [{ code: 'RATE_LIMITED_DAILY' }, 'visitorLimit', /Tree Bank/, ['treeBank']],
-    [{ code: 'NETWORK_CAPACITY_REACHED' }, 'siteLimit', /Tree Bank/, ['treeBank']],
+    [{ code: 'RATE_LIMITED_DAILY' }, 'visitorLimit', /Library/, ['treeBank']],
+    [{ code: 'NETWORK_CAPACITY_REACHED' }, 'siteLimit', /Library/, ['treeBank']],
     [{ code: 'DAILY_CAPACITY_REACHED' }, 'siteLimit', /Come back tomorrow/, ['treeBank']],
     [{ code: 'MONTHLY_CAPACITY_REACHED' }, 'siteLimit', /Come back on the first/, ['treeBank']],
     // A provider's 429 is usually throttling a short wait clears, not Babel's daily limit.
     [{ code: 'PROVIDER_QUOTA' }, 'noAnswer', /Wait a minute and try again/, ['retry', 'edit']],
     // Babel would not send the sentence.
-    [{ code: 'INVALID_REQUEST', failure: failure('transport_serialization', 'REQUEST_SENTENCE_LENGTH') }, 'sentence', /600 characters/, ['edit']]
+    [{ code: 'INVALID_REQUEST', failure: failure('transport_serialization', 'REQUEST_SENTENCE_LENGTH') }, 'sentence', /250 characters/, ['edit']]
   ];
   for (const [error, kind, explanation, actions] of cases) {
     const copy = describeFailure({ message: 'provider text that is never shown', ...error });
@@ -110,7 +110,7 @@ test('failure screens escape the sentence, hide provider details and offer only 
   const yours = render({ code: 'RATE_LIMITED_DAILY' });
   const babels = render({ code: 'DAILY_CAPACITY_REACHED' });
   for (const resting of [yours, babels]) {
-    assert.match(resting, />Open Tree Bank</);
+    assert.match(resting, />Open the Library</);
     assert.ok(!resting.includes('Try again'), 'no retry that cannot work until tomorrow');
   }
 });

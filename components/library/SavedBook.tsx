@@ -211,7 +211,7 @@ export function SavedBook({book,group,page,resumed,error,inspect,edit,write,exit
         {credit?.date&&<time>{credit.generated?(credit.copy?'Original generated ':'Generated '):''}<span className="lib-long-date">{credit.date}</span><span className="lib-short-date">{credit.short}</span></time>}
       </footer>
     </Leaf>
-    <Leaf heading="Tree Bank" numero={2} show={editing}>
+    <Leaf heading="Syntax Trees" numero={2} show={editing}>
       {editing?<div className="lib-note">
         <header><h2>Notes</h2><Feather size={21} strokeWidth={1.25}/></header>
         <Editor field="note" book={book} exitGuard={exitGuard} finish={()=>write(null)} unavailable={unavailable}/>

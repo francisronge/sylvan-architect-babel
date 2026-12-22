@@ -36,7 +36,7 @@ export interface ReplayPanelProps {
   onPause: () => void;
   onScrubbingChange: (scrubbing: boolean) => void;
   onStepChange: (index: number) => void;
-  /** The star that keeps this analysis in the Tree Bank; absent where nothing is saved automatically. */
+  /** The star that keeps this analysis in the Library; absent where nothing is saved automatically. */
   keep?: ReplayKeep;
   editControls?: React.ReactNode;
 }
@@ -46,7 +46,7 @@ export interface ReplayKeep {
   onToggle: () => void;
 }
 
-// A kept analysis's star is the bark of the saved trees in the Tree Bank grove.
+// A kept analysis's star is the bark of the saved trees in the Library grove.
 const KEPT = '#c9a46a';
 
 const REPLAY_ICON_BUTTON = 'shrink-0 w-11 h-11 rounded-xl flex items-center justify-center text-white/75 enabled:hover:text-white enabled:hover:bg-white/[0.06] disabled:opacity-30 disabled:cursor-not-allowed focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-300/70';
@@ -95,7 +95,7 @@ const buildStepDetails = (
   // A construction step's one unlabelled line (D + N → DP) restates what its
   // workspace bracketing shows, where the new object's brackets are marked.
   const constructionLine = activeStep?.replayKind === 'micro' && activeReplaySupportLines.length === 1 && !activeReplaySupportLines[0].label;
-  const workspace = buildReplayWorkspace(activeStep, inputTokens);
+  const workspace = buildReplayWorkspace(activeStep, inputTokens, derivationStages?.at(-1));
   // A stage's own step shows its statement as every smaller step does, as the
   // stage's line above its Stage Record, not as a labelled detail.
   const macroStatement = activeStep?.replayKind === 'macro'
@@ -224,6 +224,10 @@ const ReplayPanel: React.FC<ReplayPanelProps> = ({
       className="babel-replay-panel absolute z-40 flex flex-col overflow-hidden rounded-2xl border border-[#17362d] bg-[#020806]/[0.96] p-3 sm:p-4 shadow-2xl"
       style={{ bottom, right }}
     >
+      {/* Read aloud when a reader steps or stops, not through every frame while it plays. */}
+      <p role="status" className="sr-only">
+        {!isAutoPlaying && !isScrubbing && [`Frame ${activeStepIndex + 1} of ${playbackSteps.length}`, activeDetails.activePanelContent.heading].filter(Boolean).join('. ')}
+      </p>
       <div className="babel-replay-controls flex items-center gap-1">
         <button type="button" onClick={handlePrevStep} disabled={!canStepBackward} title="Previous step" className={REPLAY_ICON_BUTTON}>
           <svg viewBox="0 0 24 24" className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -264,7 +268,7 @@ const ReplayPanel: React.FC<ReplayPanelProps> = ({
         {editControls}
         {keep && (
           <button type="button" aria-pressed={keep.kept} className={REPLAY_ICON_BUTTON}
-            title={keep.kept ? 'Starred: kept in your Tree Bank' : 'Star to keep in your Tree Bank'}
+            title={keep.kept ? 'Starred: kept in the Library' : 'Star to keep in the Library'}
             onClick={() => { setStarPressed(true); keep.onToggle(); }}>
             <svg viewBox="0 0 24 24" className={`w-5 h-5 ${starPressed && keep.kept ? 'replay-star-pop' : ''}`} strokeWidth="1.8" strokeLinejoin="round" aria-hidden="true"
               fill={keep.kept ? KEPT : 'none'} stroke={keep.kept ? KEPT : 'currentColor'}>
@@ -333,7 +337,8 @@ const ReplayPanel: React.FC<ReplayPanelProps> = ({
       </div>
       <div
         data-babel-replay-details="true"
-        className="sm:mt-1 min-h-0 flex-1 overflow-y-auto pr-1 space-y-1.5 sm:space-y-2.5"
+        tabIndex={0}
+        className="sm:mt-1 min-h-0 flex-1 overflow-y-auto rounded focus:outline-none focus-visible:ring-1 focus-visible:ring-emerald-300/60 pr-1 space-y-1.5 sm:space-y-2.5"
       >
         <ReplayStepDetails details={activeDetails} playbackSteps={playbackSteps} />
       </div>

@@ -62,7 +62,7 @@ async function assertReplayWithoutInput(page) {
   assert.ok(clearance <= 24, `the Replay panel takes the input bar's place: ${clearance}px below it`);
 }
 
-test('recovered optional word addresses render quietly and survive Tree Bank reload', { timeout: 120_000 }, async () => {
+test('recovered optional word addresses render quietly and survive Library reload', { timeout: 120_000 }, async () => {
   const sentence = 'Mia smiled.';
   const analysis = prefix => ({ derivationStages: [
     { statement: 'Select the words.', stageRecord: 'Mia and smiled enter the workspace.', relations: [], workspaceForest: [
@@ -101,7 +101,7 @@ test('recovered optional word addresses render quietly and survive Tree Bank rel
         const finalFrame = await showFinalFrame(page);
         assert.match(await page.locator('svg[data-babel-tree]').textContent(), /IP/);
         if (output) await page.screenshot({ path: path.join(output, `token-recovery-${name}-${width}.png`) });
-        await page.getByRole('button', { name: 'Save to Tree Bank', exact: true }).click();
+        await page.getByRole('button', { name: 'Save to Library', exact: true }).click();
         await page.getByRole('button', { name: 'Saved', exact: true }).waitFor();
         const stored = await readTreeBankSnapshot(page), work = stored.savedWorks[0];
         assert.deepEqual(work.analysisIds.map(id => stored.records.find(record => record.id === id).payload.provenance.tokenIndexCorrections),
@@ -109,7 +109,7 @@ test('recovered optional word addresses render quietly and survive Tree Bank rel
         const savedContext = stored.records.find(record => record.id === work.contextId).payload;
         assert.equal(Buffer.from(savedContext.rawModelOutput.data, 'base64').toString(), raw);
         await page.reload();
-        await page.getByTitle('Open Tree Bank', { exact: true }).click();
+        await page.getByTitle('Open the Library', { exact: true }).click();
         await replaySavedTitle(page);
         await waitForReplayPaint(page, finalFrame);
         assert.equal(await page.getByRole('alert').count(), 0);
@@ -299,12 +299,12 @@ test('failed submissions preserve the selected analysis and paused Replay, then 
             await homeButton(page).click();
             assert.equal(await sentenceInput(page).inputValue(), failedDraft, 'dismissal keeps the failed draft');
             assert.equal(await page.getByRole('alert').count(), 0);
-            // Leaving the Tree Bank returns to the analysis the app kept.
-            await page.getByTitle('Open Tree Bank', { exact: true }).click();
+            // Leaving the Library returns to the analysis the app kept.
+            await page.getByTitle('Open the Library', { exact: true }).click();
             await page.getByTitle('Return to Arboretum', { exact: true }).click();
             await waitForReplayPaint(page, 4);
             assert.equal(requests, 6, 'dismissal makes no request');
-            await page.getByRole('button', { name: 'Save to Tree Bank', exact: true }).click();
+            await page.getByRole('button', { name: 'Save to Library', exact: true }).click();
             await page.getByRole('button', { name: 'Saved', exact: true }).waitFor();
             const stored = await readTreeBankSnapshot(page);
             assert.equal(stored.savedWorks.length, 1);
@@ -316,7 +316,7 @@ test('failed submissions preserve the selected analysis and paused Replay, then 
             assert.deepEqual(work.analysisIds.map(id => stored.records.find(record => record.id === id).payload),
               JSON.parse(JSON.stringify(distinct.analyses)));
             await page.reload();
-            await page.getByTitle('Open Tree Bank', { exact: true }).click();
+            await page.getByTitle('Open the Library', { exact: true }).click();
             await replaySavedTitle(page);
             await waitForReplayPaint(page, 4);
             assert.equal(await page.getByRole('button', { name: 'Parse 2', exact: true }).getAttribute('aria-pressed'), 'true');
@@ -343,7 +343,7 @@ test('failed submissions preserve the selected analysis and paused Replay, then 
   }
 });
 
-test('app survives failed requests and aborted Tree Bank writes, and reopens the saved analysis faithfully', async (t) => {
+test('app survives failed requests and aborted Library writes, and reopens the saved analysis faithfully', async (t) => {
   const server = await startBrowserTestServer({ root });
   let browser;
   try {
@@ -432,13 +432,13 @@ test('app survives failed requests and aborted Tree Bank writes, and reopens the
         await page.waitForFunction(() => document.querySelector('svg[data-babel-rendered-step]')?.getAttribute('data-babel-rendered-step') === '1');
         await page.getByRole('button', { name: 'X-Bar Theory', exact: true }).click();
         await page.evaluate(() => { window.abortTreeBankOperation = { method: 'add', store: 'previews' }; });
-        await page.getByRole('button', { name: 'Save to Tree Bank', exact: true }).click();
+        await page.getByRole('button', { name: 'Save to Library', exact: true }).click();
         await page.getByRole('alert').filter({ hasText: 'Unable to save' }).waitFor();
         assert.equal(await page.getByRole('button', { name: 'Saved', exact: true }).count(), 0);
         assert.deepEqual(await page.evaluate(() => window.abortedTreeBankOperation), { method: 'add', store: 'previews' });
         assert.deepEqual(await snapshot(), emptyBank, 'an aborted save leaves no wrapper, content or preview');
         if (evidence) await page.screenshot({ path: path.join(evidence, `save-failed-${width}.png`) });
-        await page.getByRole('button', { name: 'Save to Tree Bank', exact: true }).click();
+        await page.getByRole('button', { name: 'Save to Library', exact: true }).click();
         await page.getByRole('button', { name: 'Saved', exact: true }).waitFor();
         const stored = await snapshot();
         assert.equal(stored.savedWorks.length, 1);
@@ -466,7 +466,7 @@ test('app survives failed requests and aborted Tree Bank writes, and reopens the
         assert.match(stored.previews[0].dataUrl, /^data:image\/svg\+xml/);
         assert.equal(await page.getByRole('alert').count(), 0);
         await page.reload();
-        await page.getByTitle('Open Tree Bank', { exact: true }).click();
+        await page.getByTitle('Open the Library', { exact: true }).click();
         await catalogueTitles(page);
         if (evidence) await page.screenshot({ path: path.join(evidence, `saved-${width}.png`) });
         await replaySavedTitle(page);
@@ -478,7 +478,7 @@ test('app survives failed requests and aborted Tree Bank writes, and reopens the
         // Replay is the only view: no Canopy or Notes tab and no bracketing to copy.
         assert.equal(await page.getByRole('button', { name: /^(Canopy|Notes|Derivation Replay)$/ }).count(), 0);
         assert.equal(await page.getByText(/Labeled Bracketing|Miles Shang|Copy Canopy/).count(), 0);
-        await page.getByTitle('Open Tree Bank', { exact: true }).click();
+        await page.getByTitle('Open the Library', { exact: true }).click();
         await catalogueTitles(page);
         await page.getByRole('button', { name: 'Select', exact: true }).click();
         await page.getByRole('button', { name: 'Select all', exact: true }).click();

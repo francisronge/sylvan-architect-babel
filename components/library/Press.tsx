@@ -81,7 +81,10 @@ function onPaper(image: SVGSVGElement) {
       if(!colour.startsWith('rgb'))continue;
       const [r,g,b,alpha=1]=colour.match(/[\d.]+/g)!.map(Number);
       const deep=Math.max(r,g,b)<80;
-      const ink=deep?'none':terminal?'#01533e':syntax?'#29190f':
+      // As in Replay, a silent copy or null is greyer than a spoken word, and
+      // a word out of order is warm.
+      const silent=terminal&&g>=r&&g-r<=25&&g-b>10;
+      const ink=deep?'none':silent?'#58634f':terminal?r>g?'#822e17':'#01533e':syntax?'#29190f':
         branch?'#714426':r>g?'#822e17':g-r>25?'#105c46':smallPrint?'#482910':'#603617';
       paint[kind]=ink;
       if(alpha!==1)paint.setProperty(kind+'-opacity',String(alpha));

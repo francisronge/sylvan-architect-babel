@@ -74,7 +74,7 @@ test('a view that fails to render shows a retryable notice and keeps the analysi
   assert.equal(view('replay'), null);
   assert(errors.some(message => message.includes('Babel view failed:')), 'the boundary reports the failure');
   assert(findElement(container, element => element.tagName === 'H1' && element.textContent === 'Sylvan Architect Babel'), 'the header stays');
-  const save = findButton(container, 'Save to Tree Bank');
+  const save = findButton(container, 'Save to Library');
   assert.equal(save?.hasAttribute('disabled'), false, 'the analysis is still held, so it can still be saved');
   assert(home(), 'the logo still leads back to the sentence box');
 
@@ -90,9 +90,9 @@ test('a view that fails to render shows a retryable notice and keeps the analysi
   assert.equal(alert(), null, 'leaving for the input screen clears the notice');
   assert(sentenceBox(), 'and shows the sentence bar');
   globalThis.__failReplay = false;
-  await act(() => invoke(findButton(container, 'Tree Bank ('), 'onClick'));
+  await act(() => invoke(findButton(container, 'Library ('), 'onClick'));
   await act(() => invoke(findButton(container, 'Back to Arboretum'), 'onClick'));
-  assert.equal(view('replay')?.textContent, 'Mia laughed', 'returning from the Tree Bank shows the analysis the app kept');
+  assert.equal(view('replay')?.textContent, 'Mia laughed', 'returning from the Library shows the analysis the app kept');
 
   await act(() => reactRoot.unmount());
 });
@@ -107,7 +107,7 @@ test('a failure above every view replaces the page with a restart notice instead
   const reactRoot = createRoot(container);
   await act(() => reactRoot.render(React.createElement(RootErrorBoundary, null, React.createElement(Workspace))));
   assert.equal(alert()?.textContent, 'Babel stopped displaying.');
-  assert.match(container.textContent, /Your Tree Bank is saved in this browser and is unchanged\./);
+  assert.match(container.textContent, /Your saved trees are unchanged in this browser\./);
   assert.match(container.textContent, /Simulated app failure/);
 
   fail = false;
@@ -155,7 +155,7 @@ test('the internal app opens every save in Replay: older Canopy and Notes saves 
     // Newest first: the Replay saves, then the Canopy save, then the Notes save.
     const expected = [['null', 'true'], ['3', 'false'], [String(Number.MAX_SAFE_INTEGER), 'false'], [String(Number.MAX_SAFE_INTEGER), 'false']];
     for (const [position, [initialStep, autoPlay]] of expected.entries()) {
-      await act(() => invoke(findButton(container, 'Tree Bank ('), 'onClick'));
+      await act(() => invoke(findButton(container, 'Library ('), 'onClick'));
       if (position) {
         await settle(() => findButton(container, 'Put back'));
         assert.equal(paper()?.textContent, 'Mia laughed.', 'the restored book requests its printed tree');

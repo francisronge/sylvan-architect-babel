@@ -194,6 +194,15 @@ test('word edits preserve unrelated Unicode, including a decomposed accent befor
   assert.deepEqual(c.annotation.tokens,['Zoë','saw','Ada']);
 });
 
+test('replacing a word of two tokens by one closes up every later span',()=>{
+  const tree={id:'root',label:'V',surfaceSpan:[0,2],children:[
+    {id:'city',label:'N',word:'New York',surfaceSpan:[0,1]},{id:'verb',label:'V',word:'sleeps',surfaceSpan:[2,2]}]};
+  const a=editableCopy({tree,derivationStages:[{...stage(tree),realizations:[{nodeIds:['city'],tokenIndices:[0,1]}]}]},'New York sleeps.',['New','York','sleeps']);
+  const b=renameNode(a,0,'city','word','Boston');
+  assert.deepEqual(b.annotation.tokens,['Boston','sleeps']);
+  assert.deepEqual(nodesOf(b.derivationStages[0]).map(node=>node.surfaceSpan),[[0,1],[0,0],[1,1]]);
+});
+
 test('a shared spelling cannot draw a replacement from the wrong repeated word',()=>{
   const tree={id:'root',label:'V',children:[{id:'aux',label:'V',word:'do'},{id:'neg',label:'Neg',word:'not'},{id:'main',label:'V',word:'do'}]};
   const a=editableCopy({tree,derivationStages:[{...stage(tree),realizations:[{nodeIds:['aux','neg'],tokenIndices:[0]}]}]},"Don't do.",["Don't",'do']);

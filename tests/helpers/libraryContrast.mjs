@@ -22,7 +22,7 @@ function ink(selector, property = 'color') {
 }
 const TEXT = 4.5, ICON = 3;
 function pair(where, selector, bg, min = TEXT, property = 'color') {
-  return { where: 'Tree Bank ' + where, file, snippet: selector, fg: ink(selector, property), bg: [bg], min };
+  return { where: 'Library ' + where, file, snippet: selector, fg: ink(selector, property), bg: [bg], min };
 }
 
 // Lightest loading stop, shadowed printing area inside the leaf
@@ -64,7 +64,7 @@ export const LIBRARY_CONTRAST_PAIRS = [
   pair('dialog errors', '.lib-dialog [role=alert]', DIALOG),
   pair('dialog actions', '.lib-dialog button', DIALOG),
   { ...pair('backup privacy link', '.lib-dialog a', DIALOG),
-    where: 'Public: Tree Bank privacy link', file: 'publicApp/PublicApp.tsx', snippet: '<a href={PRIVACY_URL}' },
+    where: 'Public: Library privacy link', file: 'publicApp/PublicApp.tsx', snippet: '<a href={PRIVACY_URL}' },
   pair('primary action', '.lib-dialog .lib-primary', GREEN),
   pair('destructive action', '.lib-dialog .lib-red', RED),
   pair('delete dialog text', '.library-confirm', DIALOG),

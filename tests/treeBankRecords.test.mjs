@@ -200,7 +200,7 @@ const capture = (nodes, serialized = [], body = element('body', {}, '')) => {
   }
 };
 
-test('Tree Bank preview captures syntax when Replay toolbar icons precede it', () => {
+test('Library preview captures syntax when Replay toolbar icons precede it', () => {
   const canvas = element('div', { class: 'tree-canvas-bg' }, '');
   const button = element('button', {}, '', canvas);
   const icon = element('svg', { class: 'lucide lucide-scan' }, 'Fit icon', button);
@@ -211,13 +211,13 @@ test('Tree Bank preview captures syntax when Replay toolbar icons precede it', (
   assert.deepEqual(tree.attrs, before, 'capturing must not mutate the live tree');
 });
 
-test('Tree Bank preview does not substitute an icon when no tree is mounted', () => {
+test('Library preview does not substitute an icon when no tree is mounted', () => {
   const canvas = element('div', { class: 'tree-canvas-bg' }, '');
   const icon = element('svg', { class: 'lucide lucide-scan' }, 'Fit icon', canvas);
   assert.equal(capture([icon]), undefined);
 });
 
-test('Tree Bank preview keeps stylesheet-only paint and hidden syntax without changing geometry', () => {
+test('Library preview keeps stylesheet-only paint and hidden syntax without changing geometry', () => {
   const tree = element('svg', treeAttributes, 'tree');
   const path = element('path', { d: 'M 0 0 L 20 20' }, '', tree,
     { fill: 'none', stroke: 'rgb(52, 211, 153)', 'stroke-width': '2px' });
@@ -238,7 +238,7 @@ test('Tree Bank preview keeps stylesheet-only paint and hidden syntax without ch
   assert.deepEqual(path.styles, {}, 'the live tree must remain untouched');
 });
 
-test('Tree Bank fits the visible plaque viewport without dropping its clipped rows', () => {
+test('Library fits the visible plaque viewport without dropping its clipped rows', () => {
   const tree = element('svg', treeAttributes, 'tree');
   const group = element('g', {}, '', tree);
   const viewport = element('svg', { 'data-babel-plaque-viewport': 'true', viewBox: '4 4 582 552' }, '', group);
@@ -258,11 +258,11 @@ test('Tree Bank fits the visible plaque viewport without dropping its clipped ro
   assert.equal(viewport.children.length, 1);
 });
 
-test('Tree Bank preview is unavailable outside a browser', () => {
+test('Library preview is unavailable outside a browser', () => {
   assert.equal(captureVisibleTreeSnapshot(), undefined);
 });
 
-test('Tree Bank preview keeps the current transform when SVG bounds are unavailable', () => {
+test('Library preview keeps the current transform when SVG bounds are unavailable', () => {
   const tree = element('svg', treeAttributes, 'tree');
   const group = element('g', { transform: 'translate(4,5) scale(0.8)' }, '', tree);
   group.getBBox = () => { throw new Error('SVG is detached'); };
@@ -272,7 +272,7 @@ test('Tree Bank preview keeps the current transform when SVG bounds are unavaila
   assert.equal(saved[0].querySelector('g').attrs.transform, group.attrs.transform);
 });
 
-test('Tree Bank removes its measurement copy even when plaque measurement fails', () => {
+test('Library removes its measurement copy even when plaque measurement fails', () => {
   const tree = element('svg', treeAttributes, 'tree');
   const group = element('g', { transform: 'translate(4,5)' }, '', tree);
   const viewport = element('svg', { 'data-babel-plaque-viewport': 'true', viewBox: '4 4 582 552' }, '', group);

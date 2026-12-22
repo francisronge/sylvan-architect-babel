@@ -42,14 +42,15 @@ const INTRO='babel.library.bindingGuide';
 function firstCatalogue(){
   try{return !localStorage.getItem(INTRO);}catch{return true;}
 }
-const date=new Intl.DateTimeFormat(undefined,{day:'numeric',month:'short'});
-const month=new Intl.DateTimeFormat(undefined,{month:'short',year:'numeric'});
+// Every date in the Library reads the same way, as in the printed books (credit.ts).
+const date=new Intl.DateTimeFormat('en-GB',{day:'numeric',month:'short'});
+const month=new Intl.DateTimeFormat('en-GB',{month:'short',year:'numeric'});
 function period(first:Book,last:Book) {
   const a=Date.parse(first.removedAt??first.updatedAt), b=Date.parse(last.removedAt??last.updatedAt);
   if(!Number.isFinite(a)||!Number.isFinite(b))return '';
   return month.formatRange(new Date(Math.min(a,b)),new Date(Math.max(a,b)));
 }
-const clock=new Intl.DateTimeFormat(undefined,{hour:'numeric',minute:'2-digit',second:'2-digit'});
+const clock=new Intl.DateTimeFormat('en-GB',{hour:'numeric',minute:'2-digit',second:'2-digit'});
 const stamp=(s:string)=>Number.isFinite(Date.parse(s))?date.format(new Date(s)):'';
 
 // In the single-page view the previous list belongs only to the impression
@@ -197,7 +198,7 @@ export function Catalogue({books,illustration,rooms,room,choose,create,read,prin
       setPage(next);
     }
   }
-  const feedback=opening?'Opening '+titleOf(opening):loading?'Loading Tree Bank':pending?'Searching…':active>=0?
+  const feedback=opening?'Opening '+titleOf(opening):loading?'Opening the Library':pending?'Searching…':active>=0?
     [titleOf(pool[active]),detail(pool[active]),(active+1)+' of '+pool.length].filter(Boolean).join(', '):pool.length+(pool.length===1?' tree':' trees');
   const entries=(start:number)=><ol key={spread+'-'+room} start={start+1} style={{gridTemplateRows:`repeat(${count}, 1fr)`}}>
           {pool.slice(start,start+count).map((book,i)=>{
@@ -248,7 +249,7 @@ export function Catalogue({books,illustration,rooms,room,choose,create,read,prin
         <Fleuron/>
       </div>}
     </Leaf>
-    <Leaf back={back} heading={dates||(back?'':'Tree Bank')} numero={last?numbers(right):1} show={!map}>
+    <Leaf back={back} heading={dates||(back?'':'Syntax Trees')} numero={last?numbers(right):1} show={!map}>
       <div className="lib-list-heading">
         {back}
         {choosing?<h2>Choose an original</h2>:<div className="lib-scope">
@@ -276,7 +277,7 @@ export function Catalogue({books,illustration,rooms,room,choose,create,read,prin
         <span>{selected.size} selected</span><button onClick={()=>select(null)}>Cancel</button>
       </div>}
       <div className="lib-contents" ref={sheet} aria-busy={pending||loading}>
-        {loading?<div className="lib-none">Loading Tree Bank…</div>:right<pool.length?entries(right):pool.length?<div className="lib-fin"><Fleuron/></div>:<div className="lib-none">
+        {loading?<div className="lib-none">Opening the Library…</div>:right<pool.length?entries(right):pool.length?<div className="lib-fin"><Fleuron/></div>:<div className="lib-none">
           <Feather size={24} strokeWidth={1.2}/>
           <p>{term?pending?'Searching…':'No matching trees':room===FALLEN?'Nothing has fallen here.':room?'This gallery is empty.':'Your first tree will appear here.'}</p>
           {!term&&room===ALL&&emptyHint&&<p>{emptyHint}</p>}

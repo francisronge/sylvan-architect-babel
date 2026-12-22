@@ -11,9 +11,15 @@ export function starterShelved(){
 }
 
 export async function shelveStarter(){
-  const response=await fetch(STARTER_FILE,{signal:AbortSignal.timeout(10_000)});
-  if(!response.ok)throw new Error(`The Crimson Hexagon did not load (${response.status}).`);
+  // AbortSignal.timeout is newer than the oldest browsers README promises.
+  const late=new AbortController(), timer=setTimeout(()=>late.abort(),10_000);
+  let books;
+  try{
+    const response=await fetch(STARTER_FILE,{signal:late.signal});
+    if(!response.ok)throw new Error(`The Crimson Hexagon did not load (${response.status}).`);
+    books=await response.text();
+  }finally{clearTimeout(timer);}
   const {restore}=await import('./treeBankStore.ts');
-  await restore(await response.text(),false);
+  await restore(books,false);
   try{localStorage.setItem(SHELVED,'1');}catch{ /* Existing books are skipped next time. */ }
 }

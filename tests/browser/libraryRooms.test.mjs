@@ -68,7 +68,7 @@ test('the opening view already shows the well while scene assets are still arriv
   const latch=new Promise(done=>{release=done;});
   await page.route('**/library/hand.glb',async route=>{await latch;await route.continue();});
   await page.reload();
-  await click('Tree Bank, 0 saved');
+  await click('Library, 0 saved');
   try{
     await button('Open catalogue').waitFor();
     assert.equal(await page.locator('.library-loading svg').count(),0,'no animated loading symbol');
@@ -108,7 +108,7 @@ test('the entrance never shows an empty case while the first local listing is pe
     };
   });
   await page.reload();
-  await click('Tree Bank, 0 saved');
+  await click('Library, 0 saved');
   try{
     // The renderer has its drawing buffer and can paint, even though
     // IndexedDB still hasn't said whether there are any books.
@@ -136,7 +136,7 @@ test('the saved spines come into view without a cut or a wait for the controls',
     if(url.pathname.startsWith('/library/arrival'))plates.add(url.pathname);
   });
   await page.reload();
-  await click('Tree Bank, 2 saved');
+  await click('Library, 2 saved');
   try{
     const opening=page.locator('.lib .lib-arrival');
     // Sample both exposures while the hand download is blocked.
@@ -192,7 +192,7 @@ test('the saved spines come into view without a cut or a wait for the controls',
             activeParseIndex:0,createdAt:date,updatedAt:date});
         },bundle);
         await page.reload();
-        await click('Tree Bank, 2 saved');
+        await click('Library, 2 saved');
         await opening.locator('img').evaluate(img=>img.decode());
         const next=await greenInk();
         assert.ok(Math.abs(next[0]-greens[0])<2&&next[1]>greens[1]+5,
@@ -272,7 +272,7 @@ test('leaving cancels the hand and textures, and a failed bitmap transfer still 
       }
     };
   });
-  const enter=()=>page.getByRole('button',{name:'Tree Bank, 0 saved'}).click();
+  const enter=()=>page.getByRole('button',{name:'Library, 0 saved'}).click();
   await enter();
   await page.waitForFunction(()=>window.decodes.sent>0&&window.decodes.hand==='waiting');
   await page.getByRole('button',{name:'Babel, parse a new sentence'}).click();
@@ -316,7 +316,7 @@ test('search stays live while the first room is drawing, even after leaving and 
   const click=name=>page.getByRole('button',{name,exact:true}).click();
   const search=page.getByRole('searchbox',{name:'Find a tree'});
   for(const visit of [1,2]){
-    await click('Tree Bank, 0 saved');
+    await click('Library, 0 saved');
     await page.waitForFunction(n=>window.firstRoom.waiting===n||document.querySelector('.lib[data-engine=scene]'),visit);
     assert.equal(await page.locator('.lib').getAttribute('data-engine'),'waiting','the room was revealed before the GPU finished');
     await page.keyboard.press('/');
@@ -366,7 +366,7 @@ test('large texture uploads finish before the opening shot so the catalogue can 
       };
     }
   });
-  await page.getByRole('button',{name:'Tree Bank, 0 saved'}).click();
+  await page.getByRole('button',{name:'Library, 0 saved'}).click();
   await page.locator('.lib[data-engine=scene]').waitFor();
   const height=coverHeight(page);
   await page.waitForFunction(()=>window.paints.draws>0);
@@ -777,7 +777,7 @@ test('the guide keeps every route visible in landscape, and its landmarks work b
   await button('About the spiral stair').tap();
   assert.equal(await copyNote.getAttribute('aria-expanded'),'false');
   assert.ok(await guide.getByText(/restore deleted/).isVisible());
-  for(const name of ['The well','Annotations','Mirror & backups','Spiral stair','Next gallery']){
+  for(const name of ['The well','Annotations','Mirror and backups','Spiral stair','Next gallery']){
     const covered=await button(name).evaluate(owner=>{
       return ['.lib-landmark','circle'].some(target=>{
         const r=owner.querySelector(target).getBoundingClientRect();

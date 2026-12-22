@@ -527,7 +527,7 @@ test('turning away from an open note or title cannot lose the draft', {timeout:5
 test('leaving the library through the header protects unfinished writing', {timeout:45_000},async t=>{
   const {page,button,click}=await library(t,1,{width:390,height:844});
   const home='Babel, parse a new sentence';
-  for (const [field,exit] of [['note',home],['title','Tree Bank, open']]) {
+  for (const [field,exit] of [['note',home],['title','Library, open']]) {
     await click('Open catalogue');
     await click('Read '+sentence);
     await click(field==='note'?'Add a note':'Edit title');
@@ -543,9 +543,19 @@ test('leaving the library through the header protects unfinished writing', {time
     await click('Keep writing');
     assert.equal(await editor.inputValue(),'My unfinished '+field);
     await click(exit);
+    // A share link opened in this tab asks too, through the browser.
+    await click('Keep writing');
+    const asked=page.waitForEvent('dialog');
+    await page.evaluate(()=>{location.hash='#tree=1.x';});
+    const leaving=await asked;
+    assert.equal(leaving.type(),'beforeunload');
+    await leaving.dismiss();
+    assert.equal(await editor.inputValue(),'My unfinished '+field);
+    await page.evaluate(()=>history.replaceState(history.state,'','/'));
+    await click(exit);
     await click('Discard changes');
     await page.getByRole('textbox',{name:'Sentence to analyse'}).waitFor();
-    await click('Tree Bank, 1 saved');
+    await click('Library, 1 saved');
   }
   await click('Open catalogue');
   await click('Read '+sentence);

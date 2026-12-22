@@ -9,7 +9,7 @@ import { shareTree, shareFragment, openFragment } from '../services/libraryShare
 import { attribution } from '../components/library/credit.ts';
 import { prepareReplay } from '../replay/prepareReplay.ts';
 import { normalizeParseBundle } from '../server/babelParser/parseNormalization.js';
-import { backupDue, changedLibrary, requestedFullBackup, sawBackups } from '../services/libraryStorage.ts';
+import { backupDue, changedLibrary, forgetfulBrowser, requestedFullBackup, sawBackups } from '../services/libraryStorage.ts';
 
 const sentence='What did Mia see?';
 const load=async file=>JSON.parse(await readFile(new URL('../fixtures/'+file+'.json',import.meta.url),'utf8'));
@@ -140,6 +140,24 @@ test('a first note or a third saved tree offers an early backup without storing 
   assert.equal(backupDue(books),false);
   t.mock.timers.tick(7*day);
   assert.equal(backupDue(books),true);
+});
+
+test('a browser that deletes unvisited sites offers a backup after the first saved tree',t=>{
+  const forgets={
+    'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15':true,
+    'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/140.0 Mobile/15E148 Safari/604.1':true,
+    'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0 Safari/537.36':false,
+    'Mozilla/5.0 (X11; Linux x86_64; rv:140.0) Gecko/20100101 Firefox/140.0':false,
+  };
+  for(const [agent,expected] of Object.entries(forgets))assert.equal(forgetfulBrowser(agent),expected,agent);
+  browser(t);
+  t.mock.getter(navigator,'userAgent',()=>Object.keys(forgets)[0]);
+  assert.equal(backupDue(books),false);
+  changedLibrary();
+  assert.equal(backupDue([]),false);
+  assert.equal(backupDue(books.slice(0,1)),true);
+  sawBackups();
+  assert.equal(backupDue(books),false);
 });
 
 test('a full backup from the mirror postpones the reminder and preserves a later change from another tab',t=>{

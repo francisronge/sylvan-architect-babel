@@ -8,10 +8,10 @@ export const TreeBankToggle: React.FC<{ open: boolean; count: number; progress?:
   <button
     onClick={onToggle}
     className={`${HEADER_BUTTON} ${open ? 'bg-emerald-500/20 border-emerald-500/60 text-emerald-300' : IDLE}`}
-    title={open ? 'Return to Arboretum' : 'Open Tree Bank'}
+    title={open ? 'Return to Arboretum' : 'Open the Library'}
   >
     <Archive size={12} />
-    {progress ? <span role="status">{progress}</span> : open ? 'Back to Arboretum' : `Tree Bank (${count})`}
+    {progress ? <span role="status">{progress}</span> : open ? 'Back to Arboretum' : `Library (${count})`}
   </button>
 );
 

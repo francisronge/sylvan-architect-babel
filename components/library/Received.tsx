@@ -48,7 +48,7 @@ function Replay({tree,leave}:{tree:SharedTree;leave:Leave}){
     <header>
       <button onClick={()=>leave(false)} aria-label="Open Babel"><BabelTitle note={parse.annotation&&'Edited copy'}/></button>
       <button onClick={()=>void save()} disabled={state==='saving'}>
-        {state==='saved'?<><BookOpen size={16}/>Open Tree Bank</>:<><BookPlus size={16}/>{state==='saving'?'Saving…':'Save to Tree Bank'}</>}
+        {state==='saved'?<><BookOpen size={16}/>Open the Library</>:<><BookPlus size={16}/>{state==='saving'?'Saving…':'Save to Library'}</>}
       </button>
     </header>
     {problem&&<p role="alert">{problem}</p>}

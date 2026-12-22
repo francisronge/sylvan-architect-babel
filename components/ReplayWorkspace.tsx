@@ -3,7 +3,7 @@ import type { ReplayWorkspace as Workspace } from '../replay/replayWorkspace.ts'
 import type { SyntaxNode } from '../types';
 
 // Light bark for the notation's brackets, braces and equals signs, as in the
-// Tree Bank's grove; the WS and LA names are Babel's emerald.
+// Library's grove; the WS and LA names are Babel's emerald.
 const BARK = '#c9a46a';
 // The node a step built or selected wears mint brackets and label.
 const MINT = '#a7f3d0';

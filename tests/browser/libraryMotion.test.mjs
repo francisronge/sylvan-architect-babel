@@ -431,7 +431,7 @@ test('the reader is already in the glass on the first frame and the idle gallery
   assert.equal(await idle(),await idle(),'the reduced-motion gallery redrew its shelves while idle');
   for(let visit=0;visit<2;visit++){
     await click('Explore library');
-    await click('Mirror & backups');
+    await click('Mirror and backups');
     await button('Save backup').waitFor();
     assert.ok(await reflected(canvas),'missing reader on visit '+(visit+1));
     await click('Step back');

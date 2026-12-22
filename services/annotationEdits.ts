@@ -154,7 +154,7 @@ function reflectWords(reading: Editable, stages: DerivationStage[]): Editable {
         const updated = structuredClone(stage);
         for (const node of nodesOf(updated)) {
           if (node.tokenIndex !== undefined) node.tokenIndex = shift(node.tokenIndex);
-          if (node.surfaceSpan) node.surfaceSpan = [shift(node.surfaceSpan[0]),shift(node.surfaceSpan[1]-1)+1];
+          if (node.surfaceSpan) node.surfaceSpan = [shift(node.surfaceSpan[0]),shift(node.surfaceSpan[1])];
         }
         updated.realizations?.forEach(group => {group.tokenIndices = [...new Set(group.tokenIndices.map(shift))];});
         return updated;

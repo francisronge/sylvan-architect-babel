@@ -63,6 +63,19 @@ function fitNote(root:SVGGElement,note:TreeNote) {
   return positionNote(root,note,{...start,width:(bounds.width-48)/scale,height:(panel.top-top-12)/scale});
 }
 
+/** Asks over everything else; the browser keeps Tab inside and gives the focus back. */
+function Leaving({stay,children}:{stay:()=>void;children:ReactNode}) {
+  const dialog=useRef<HTMLDialogElement>(null);
+  useLayoutEffect(()=>{
+    const element=dialog.current!;
+    element.showModal();
+    return ()=>element.close();
+  },[]);
+  return <dialog ref={dialog} className="ann-shade" role="alertdialog" aria-label="Unsaved changes" onCancel={event=>{event.preventDefault();stay();}}>
+    <section className="ann-card">{children}</section>
+  </dialog>;
+}
+
 export default function AnnotatedReplay({visit,index,step,paused,exitGuard,onStep,onChange,persist=saveAnnotation}:Props) {
   const [base,setBase]=useState(()=>scene(visit.saved.bundle.analyses[index] as Editable,step??Number.MAX_SAFE_INTEGER));
   const [preview,previewScene]=useState<Scene>();
@@ -341,7 +354,7 @@ export default function AnnotatedReplay({visit,index,step,paused,exitGuard,onSte
         <h3>Stage {stage+1}</h3>
         <div>
           <button onClick={browse}>Nodes and relations</button>
-          <button onClick={()=>show({kind:'record'})}>Edit Stage Record</button>
+          <button onClick={()=>show({kind:'record'})}>Edit Stage record</button>
         </div>
         <h3>{multiple?'Analysis '+(index+1):'Analysis'}</h3>
         <div>
@@ -436,9 +449,9 @@ export default function AnnotatedReplay({visit,index,step,paused,exitGuard,onSte
     }
     case 'notes':title='Notes';body=<NoteList reading={reading} change={changeNotes}/>;break;
     case 'record':
-      title='Stage Record';context='Stage '+(stage+1);back=more;
+      title='Stage record';context='Stage '+(stage+1);back=more;
       body=<TextField markDirty={markDirty} long label={context} limit={16000} caption={reading.derivationStages[stage].statement}
-      initial={reading.derivationStages[stage].stageRecord} apply={value=>attempt(()=>editRecord(reading,stage,value),'Edit Stage Record')}/>;break;
+      initial={reading.derivationStages[stage].stageRecord} apply={value=>attempt(()=>editRecord(reading,stage,value),'Edit Stage record')}/>;break;
     case 'name':
       title='Name analysis';context=multiple?'Analysis '+(index+1):'';back=more;
       body=<TextField markDirty={markDirty} label={context||'Analysis name'} initial={a.name??''} limit={80} allowEmpty caption={base.sentence}
@@ -511,11 +524,11 @@ export default function AnnotatedReplay({visit,index,step,paused,exitGuard,onSte
       </>}
       {!panelBody&&problem&&<div className="ann-problem" role="alert"><p>{problem}</p>
         <Tool name="Dismiss" action={()=>report('')} icon={<X size={16}/>}/></div>}
-      {exit&&<div className="ann-shade"><section className="ann-card" role="alertdialog" aria-label="Unsaved changes">
+      {exit&&<Leaving stay={()=>confirm(undefined)}>
         <h2>Discard unsaved changes?</h2>
         <footer><button autoFocus onClick={()=>confirm(undefined)}>Keep editing</button>
           <button className="ann-delete" onClick={()=>{confirm(undefined);show(null);exit();}}>Discard</button></footer>
-      </section></div>}
+      </Leaving>}
     </>}
   </div>;
 }

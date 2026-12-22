@@ -97,7 +97,7 @@
 .bough-counter[aria-expanded="true"] svg { transform: rotate(180deg); }
 .bough-counter span { gap: 5px; align-items: baseline; color: #b2cfc5; font: 500 12px "JetBrains Mono", monospace; }
 .bough-counter strong { color: #a7f3d0; font: 700 16px "JetBrains Mono", monospace; }
-.bough-counter em { font-style: normal; color: #628c7b; }
+.bough-counter em { font-style: normal; color: #78a693; }
 
 .bough-canopy {
   position: absolute;

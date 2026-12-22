@@ -7,9 +7,9 @@ import {
   retainArtifactPrefix,
   withFailureDetails
 } from './babelParser/validationErrors.js';
+import { MAX_SENTENCE_LENGTH } from './sentenceLength.js';
 
 const FRAMEWORKS = new Set(['xbar', 'minimalism']);
-const MAX_SENTENCE_LENGTH = 600;
 
 /** A 400 for a request body Babel cannot send to a provider, typed by the rule it breaks. */
 const invalidRequest = (message, ruleId, fieldPath, offendingValue) => new ParseApiError(
@@ -97,11 +97,11 @@ export const refundsFailedParse = (kind, error) => {
   return error instanceof ParseApiError && !CHECK_FAILURES_KEPT.has(error.code);
 };
 
-// The provider's own refusals of a start: a rejected key, an exhausted quota,
+// The provider's own refusals of a start, or Babel's for want of a key: a rejected key, an exhausted quota,
 // a missing model or a malformed request. None of them generates or charges,
 // and nor does an error status such as Anthropic's 529, "overloaded". A timeout
 // or a dropped connection may have started one, so it is not listed.
-const START_REFUSALS = new Set(['API_KEY_INVALID', 'PROVIDER_QUOTA', 'MODEL_UNAVAILABLE', 'INVALID_REQUEST']);
+const START_REFUSALS = new Set(['API_KEY_MISSING', 'API_KEY_INVALID', 'PROVIDER_QUOTA', 'MODEL_UNAVAILABLE', 'INVALID_REQUEST']);
 
 /** Whether a failed start cost nothing, so the site's count is given back too. */
 export const startWasRefused = (kind, error) =>

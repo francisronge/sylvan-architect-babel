@@ -28,18 +28,18 @@ time, and its last frame is the finished tree.
   parse counter and pick a leaf.
 - Press `F` for fullscreen.
 
-## The Tree Bank
+## The Library
 
 Public Babel saves every finished analysis in this browser. If a
 save fails, keep the tab open and choose **Retry save**. This uses the
 analysis already in the tab without requesting another one. In the research
-app, choose **Save to Tree Bank** to keep the current analysis and Replay
+app, choose **Save to Library** to keep the current analysis and Replay
 step. Older Canopy and Notes saves open paused on the finished tree.
 
 - Your first visit finds twelve finished trees by Claude Opus 5.6 in the
   **Crimson Hexagon** gallery: examples, not settled analyses. They are
   ordinary books: replay, edit, move or delete them.
-- Open **Tree Bank** and choose the crimson **Catalogue**. Press `/` to
+- Open the **Library** and choose the crimson **Catalogue**. Press `/` to
   search, even while the library loads. Search covers titles, sentences,
   book notes, visible tree notes, node labels and relations. Try
   `vP "head movement"` to find books matching both terms. Capitals distinguish node labels such as `vP` and
@@ -69,7 +69,7 @@ step. Older Canopy and Notes saves open paused on the finished tree.
   the left page or above the title on a phone. **Replay**, **Edit**,
   **Share** and **Export** start with the reading on the page. Switching
   readings leaves the saved book unchanged.
-- Choose **Replay** to watch the derivation and **Tree Bank** to return to
+- Choose **Replay** to watch the derivation and **Library** to return to
   the same reading. **Catalogue** returns you to your place in the list.
 - The Catalogue and your books also work without 3D graphics. If you enter
   while Babel is analysing a sentence, your book stays open when the result
@@ -119,7 +119,7 @@ printed pages, exports and shared links follow what the copy shows.
 
 Select a label and use **Zoom to selection** to see it up close.
 Open **More edits** to find a node or relation in a list or to edit the
-current Stage Record. The italic statement above the record identifies
+current Stage record. The italic statement above the record identifies
 the stage. Only the paragraph below it changes.
 
 Choose **Add note**, tap where the tip should point and write. Drag the note,
@@ -138,14 +138,14 @@ to open its source. While the JSON is incomplete, the last working preview
 stays visible. Node IDs and branch order stay fixed so Replay can still build
 the tree.
 
-**Done** hides the editing tools. To continue later, open the copy in the Tree
-Bank, choose **Replay** and tap **Edit copy**. Export from the book to include
+**Done** hides the editing tools. To continue later, open the copy in the
+Library, choose **Replay** and tap **Edit copy**. Export from the book to include
 the notes visible at each chosen frame.
 
 ## Backing up
 
 To move devices or protect your work, open **Backups** and choose **Save
-Tree Bank**. Keep the private `.babel` file and choose **Import a Babel
+the whole Library**. Keep the private `.babel` file and choose **Import a Babel
 file** in the other browser. A full backup includes notes and recently deleted
 books. You can also back up a gallery, a selection or one book. Import checks file integrity
 before writing and leaves existing books in place. Browser storage can be

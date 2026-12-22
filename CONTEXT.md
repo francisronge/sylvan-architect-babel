@@ -8,7 +8,7 @@ the product and evaluation work that still remains.
 
 **Babel product**:
 The not-yet-shipped public application: the syntax generator, Replay and the
-Personal Tree Bank, over one contract, engine, renderer and derivational record
+Library, over one contract, engine, renderer and derivational record
 system. Its roadmap is a minimum product boundary, not a frozen feature list.
 _Avoid_: Relation Orchard, research release, research workbench
 
@@ -50,7 +50,7 @@ _Avoid_: public generation policy, `/research` route
 
 **Babel product launch**:
 Public Babel at `/` working in production: qualified public generation,
-complete Replay, the Personal Tree Bank with its first, minimal workbench,
+complete Replay, the Library with its first, minimal workbench,
 bounded operations and the Generation Archive (every hosted parse kept for our
 own use, disclosed in the privacy note). The Reviewed Derivational Corpus and
 the benchmark come after launch, and the research workbench is not part of the
@@ -63,7 +63,7 @@ requires qualified review, methods authority, and independently reconstructable
 evidence.
 _Avoid_: contract qualification, product verification
 
-**Personal Tree Bank**:
+**Library**:
 The user's browser-local library of Babel work. Public Babel saves each
 finished parse as a book. The Catalogue searches books by sentence, title,
 note, node label and relation name. Galleries organise books. Readers can
@@ -87,7 +87,7 @@ _Avoid_: sandbox, fork, edited analysis
 The official hosted service's automatic backend record of generation attempts,
 including successful analyses and separately typed failed or malformed outputs.
 It is not an initial ordinary-user interface.
-_Avoid_: Personal Tree Bank, Reviewed Derivational Corpus
+_Avoid_: Library, Reviewed Derivational Corpus
 
 **Reviewed Derivational Corpus**:
 The human-selected collection of research- and training-grade complete
@@ -103,7 +103,7 @@ _Avoid_: illicit analysis, corrupt sentence
 
 ## Boundaries
 
-Babel's product, its benchmark and its derivational data (Personal Tree Bank,
+Babel's product, its benchmark and its derivational data (Library,
 Generation Archive and Reviewed Derivational Corpus) are separate systems. They
 share the derivation contract and durable record types but not product state.
 None quietly copies another's derivation bytes, and benchmark controls never

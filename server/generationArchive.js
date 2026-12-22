@@ -5,7 +5,7 @@ import { gzipSync } from 'node:zlib';
  * The Generation Archive: every parse that public Babel's
  * hosted function finishes, successful or failed, kept as one compressed JSON
  * record that is never changed. It is research infrastructure, not the
- * visitor's Tree Bank, and PRIVACY.md promises what it holds: the sentence and
+ * visitor's Library, and PRIVACY.md promises what it holds: the sentence and
  * what Babel and the model made of it, with no IP address, visitor hash, parse
  * ticket or anything else that could link a record to a person.
  *

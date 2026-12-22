@@ -249,7 +249,9 @@ const readSpelling = ({ chars, fold, ignored }, position, { literal, target, fol
   let offset = 0;
   while (offset < folded.length && position < chars.length) {
     if (ignored[position]) { position += 1; continue; }
-    if (!folded.startsWith(fold[position], offset)) break;
+    // Capital I is also the capital of dotless ı, as in Turkish Işık, ışık.
+    const dotless = chars[position] === 'I' && folded[offset] === 'ı';
+    if (!dotless && !folded.startsWith(fold[position], offset)) break;
     offset += fold[position].length; position += 1;
   }
   // A mark that folds to nothing belongs to the character the spelling ended on.

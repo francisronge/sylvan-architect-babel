@@ -21,7 +21,8 @@ Node 24.x, ESM. Tests import `.ts` modules through Node's type stripping.
 - **Canopy**: the last Replay frame's layout without relation marks.
 - **Tiers**: Tier 1 is an exact curated relation, Tier 2 structurally recovers a
   known visual primitive, Tier 3 is the neutral fallback.
-- **Personal Tree Bank**: the user's browser-local saved work.
+- **Library**: the user's browser-local saved work, shown as Borges's Library of
+  Babel. The code still calls it `TreeBank`.
 
 ## Working with Francis
 
@@ -55,7 +56,7 @@ Node 24.x, ESM. Tests import `.ts` modules through Node's type stripping.
 
 - `App.tsx` is the internal app, with model and effort menus; it owns the
   current analysis and view selection. `publicApp/PublicApp.tsx` is public
-  Babel on the same engine, renderer and Tree Bank: Minimalism only, Replay
+  Babel on the same engine, renderer and Library: Minimalism only, Replay
   only, and a fixed request in `publicApp/publicGeneration.ts`;
   `tests/publicApp.test.mjs` keeps the research controls out of its imports.
   Both apps draw their shared screen parts from `components/workspace/`.
@@ -138,8 +139,8 @@ Node 24.x, ESM. Tests import `.ts` modules through Node's type stripping.
 
 ## Product boundaries
 
-- The Personal Tree Bank is browser-local. Never add server-side parse storage
-  as a Tree Bank side effect.
+- The Library is browser-local. Never add server-side parse storage
+  as a Library side effect.
 - The Generation Archive (`server/generationArchive.js`) is Babel's only
   server-side parse storage: the hosted function's finished parses, production
   only, never anything that names a visitor (`PRIVACY.md`), and capped below

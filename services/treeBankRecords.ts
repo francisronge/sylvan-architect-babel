@@ -90,7 +90,7 @@ const digest = async (value: unknown): Promise<string> => {
 };
 export { digest as treeBankDigest };
 const withoutHash = (value: any) => { const { sha256, ...body } = value; return body; };
-const checkHash = async (value: any) => { requireSha256(value.sha256, 'sha256'); if (await digest(withoutHash(value)) !== value.sha256) fail('Tree Bank integrity mismatch.'); };
+const checkHash = async (value: any) => { requireSha256(value.sha256, 'sha256'); if (await digest(withoutHash(value)) !== value.sha256) fail('Library integrity mismatch.'); };
 const date = (value: unknown, label: string) => { requireNonemptyString(value, label); if (!Number.isFinite(Date.parse(value as string))) fail(`${label} must be a date.`); };
 const analysis = (value: any) => {
   requirePlainRecord(value, 'analysis');
@@ -120,12 +120,12 @@ const analysis = (value: any) => {
 export async function validateTreeBankRecord(value: unknown): Promise<TreeBankRecord> {
   const record = copySnapshot(value) as TreeBankRecord;
   requireExactFields(record, ['schemaVersion', 'id', 'kind', 'payload', 'sha256'], 'record');
-  if (record.schemaVersion !== 1 || !['analysis', 'context'].includes(record.kind)) fail('Unsupported Tree Bank record.');
+  if (record.schemaVersion !== 1 || !['analysis', 'context'].includes(record.kind)) fail('Unsupported Library record.');
   requirePlainRecord(record.payload, 'payload');
   if (record.kind === 'analysis') analysis(record.payload);
   else if ('analyses' in record.payload || typeof record.payload.ambiguityDetected !== 'boolean') fail('Invalid bundle context.');
   requireSha256(record.sha256, 'sha256');
-  if (await digest({ schemaVersion: record.schemaVersion, kind: record.kind, payload: record.payload }) !== record.sha256) fail('Tree Bank integrity mismatch.');
+  if (await digest({ schemaVersion: record.schemaVersion, kind: record.kind, payload: record.payload }) !== record.sha256) fail('Library integrity mismatch.');
   if (record.id !== `${record.kind}:${record.sha256}`) fail('Record address mismatch.');
   return freezeJsonData(record);
 }
@@ -139,7 +139,7 @@ export async function validateTreeBankWork(value: unknown): Promise<TreeBankWork
     ...('invalidAnalyses' in work ? ['invalidAnalyses'] : []),
     ...('kept' in work ? ['kept'] : [])
   ], 'work');
-  if (work.schemaVersion !== 2 || !['xbar', 'minimalism'].includes(work.framework)) fail('Unsupported Tree Bank work.');
+  if (work.schemaVersion !== 2 || !['xbar', 'minimalism'].includes(work.framework)) fail('Unsupported Library work.');
   requireNonemptyString(work.id, 'id'); requireNonemptyString(work.sentence, 'sentence');
   if (!Array.isArray(work.analysisIds) || !work.analysisIds.length || work.analysisIds.some(id => !/^analysis:[a-f0-9]{64}$/.test(id))) fail('Invalid analysis references.');
   if (!/^context:[a-f0-9]{64}$/.test(work.contextId)) fail('Invalid context reference.');

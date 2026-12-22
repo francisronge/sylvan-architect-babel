@@ -48,8 +48,8 @@ test('a shared link opens the actual Replay offline and writes only when its rea
   await reader.waitForFunction(last=>window.stepsSeen.at(-1)===last&&window.stepsSeen.includes(0),step,{timeout:35000});
   assert.deepEqual(await reader.evaluate(()=>window.stepsSeen),Array.from({length:step+1},(_,i)=>i));
   assert.deepEqual(await reader.evaluate(()=>indexedDB.databases()),[]);
-  await reader.getByRole('button',{name:'Save to Tree Bank',exact:true}).click();
-  await reader.getByRole('button',{name:'Open Tree Bank',exact:true}).waitFor();
+  await reader.getByRole('button',{name:'Save to Library',exact:true}).click();
+  await reader.getByRole('button',{name:'Open the Library',exact:true}).waitFor();
   const stored=await reader.evaluate(async()=>{
     const s=await import('/services/treeBankStore.ts');
     const {entries}=await s.library();
@@ -59,13 +59,13 @@ test('a shared link opens the actual Replay offline and writes only when its rea
   assert.deepEqual([stored.entries[0].title,stored.entries[0].note,stored.entries[0].gallery],['','',null]);
   assert.equal(stored.bundle.modelUsed,'Claude Opus 5.6');
   assert.deepEqual(stored.bundle.analyses[0].derivationStages,bundle.analyses[0].derivationStages);
-  await reader.getByRole('button',{name:'Open Tree Bank',exact:true}).click();
+  await reader.getByRole('button',{name:'Open the Library',exact:true}).click();
   await reader.getByRole('button',{name:'Open catalogue',exact:true}).waitFor();
   assert.equal(new URL(reader.url()).hash,'');
   await reader.goto(url.slice(0,-8));
   await reader.getByRole('alert').filter({hasText:'link'}).waitFor();
   await reader.getByRole('button',{name:'Open Babel'}).click();
-  await reader.getByRole('button',{name:'Tree Bank, 1 saved'}).waitFor();
+  await reader.getByRole('button',{name:'Library, 1 saved'}).waitFor();
   assert.deepEqual(attempts,[]);
   assert.deepEqual(errors,[]);
 });
@@ -98,7 +98,7 @@ test('whole-library backup, scoped backup and import work without WebGL, includi
     localStorage.setItem('babel.library.firstChange',String(Date.now()-8*86400000));
   });
   await page.reload();
-  await click('Tree Bank, 2 saved');
+  await click('Library, 2 saved');
   await click('Browse the catalogue');
   await button('Back up trees').click();
   const panel=page.getByRole('dialog',{name:'Backups'});
@@ -111,7 +111,7 @@ test('whole-library backup, scoped backup and import work without WebGL, includi
     assert.match(download.suggestedFilename(),/\.babel$/);
     return readFile(await download.path(),'utf8');
   }
-  const text=await save('Save Tree Bank');
+  const text=await save('Save the whole Library');
   const all=JSON.parse(text).contents;
   assert.equal(all.works.length,2);
   assert.equal(all.details.find(b=>b.id==='book-0').note,'My working note');
@@ -132,7 +132,7 @@ test('whole-library backup, scoped backup and import work without WebGL, includi
   const fresh=await context.newPage();
   await fresh.goto(page.url());
   const press=async name=>fresh.getByRole('button',{name,exact:true}).first().click();
-  await press('Tree Bank, 0 saved');
+  await press('Library, 0 saved');
   await press('Open catalogue');
   await press('Backups');
   await fresh.getByLabel('Babel file',{exact:true}).setInputFiles({name:'Transfer.babel',mimeType:'application/json',buffer:Buffer.from(text)});

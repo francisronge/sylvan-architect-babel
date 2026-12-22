@@ -64,8 +64,8 @@ export async function finishParseWhileWriting(page, url, bundle, autoSave) {
   await page.getByRole('textbox', { name: 'Sentence to analyse' }).fill(bundle.sentence);
   await button('Analyse sentence').click();
   await page.locator('[data-babel-replay-panel]').waitFor();
-  if (!autoSave) await button('Save to Tree Bank').click();
-  const bank = button(autoSave ? 'Tree Bank, 1 saved' : 'Tree Bank (1)');
+  if (!autoSave) await button('Save to Library').click();
+  const bank = button(autoSave ? 'Library, 1 saved' : 'Library (1)');
   await bank.waitFor();
   await button('Babel, parse a new sentence').click();
   await button('Analyse sentence').click();
