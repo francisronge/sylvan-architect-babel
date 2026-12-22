@@ -60,7 +60,9 @@ describe('public launch screens', () => {
             return existsSync(file) ? route.fulfill({ path: file }) : route.fulfill({ status: 404 });
           });
           const submit = async (text = sentence) => {
-            await page.getByRole('textbox', { name: 'Sentence to analyze' }).fill(text);
+            const box = page.getByRole('textbox', { name: 'Sentence to analyze' });
+            await box.fill(text);
+            assert.equal(await box.inputValue(), text, 'the box shows the typed sentence');
             await page.getByRole('button', { name: 'Analyze sentence', exact: true }).click();
           };
           await run(page, state, submit);

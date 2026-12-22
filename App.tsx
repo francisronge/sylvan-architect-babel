@@ -161,9 +161,9 @@ const App: React.FC<AppProps> = ({ modelIds, startInLibrary }) => {
   // The tree view is a separate chunk; fetch it once the first screen is up.
   useEffect(() => { preloadTreeVisualizer().catch(() => {}); }, []);
 
-  const handleParse = async () => {
+  const handleParse = async (sentence: string) => {
     if (loading) return;
-    const request = submittedGenerationRequest(input, {
+    const request = submittedGenerationRequest(sentence, {
       framework,
       modelId: modelRoute,
       settings: models.requestSettings
@@ -385,7 +385,7 @@ const App: React.FC<AppProps> = ({ modelIds, startInLibrary }) => {
                 inputRef={sentenceInputRef}
                 value={input}
                 onChange={setInput}
-                onSubmit={() => void handleParse()}
+                onSubmit={sentence => void handleParse(sentence)}
                 loading={loading}
                 error={error}
                 onDismiss={dismissShownFailure}

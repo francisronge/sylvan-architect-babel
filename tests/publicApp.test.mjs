@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadTsx } from './helpers/loadTsx.mjs';
@@ -37,6 +38,13 @@ test('the public first screen is the sentence box and Analyze, without the inter
   }
 });
 
+test('the sentence in the empty box has a finished tree', async t => {
+  const { loadFarmerTree } = await import('../publicApp/farmerTree.ts');
+  t.mock.method(globalThis, 'fetch', async url => new Response(await readFile(path.join(root, 'public', url))));
+  const { analyses: [analysis] } = await loadFarmerTree();
+  assert.equal(analysis.sentenceCheck, undefined, 'its words are in order');
+});
+
 test('the Tree Bank announces the saved count and open state', async () => {
   const TreeBankBranch = await loadComponent('components/workspace/TreeBankBranch.tsx');
   const render = (count, open = false) => renderToStaticMarkup(React.createElement(TreeBankBranch, { count, open, onToggle() {} }));
@@ -70,7 +78,6 @@ test('the waiting screen escapes the sentence and announces where to find the re
 });
 
 test('Vercel builds public Babel, never the internal app with its research controls', async () => {
-  const { readFile } = await import('node:fs/promises');
   const vercel = JSON.parse(await readFile(path.join(root, 'vercel.json'), 'utf8'));
   assert.equal(vercel.buildCommand, 'npm run build:public');
 });
