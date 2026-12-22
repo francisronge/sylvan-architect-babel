@@ -2,7 +2,7 @@ import {
   BufferAttribute, BufferGeometry, CustomBlending, DynamicDrawUsage, Group, Matrix4, Mesh,
   ShaderMaterial, Vector3, Vector4,
 } from 'three';
-import { CRIMSON_FORMAT, BOARDS, DEPTH, HEIGHT, clamp, smooth } from './architecture.ts';
+import { CRIMSON_FORMAT, BOARDS, DEPTH, HEIGHT, clamp } from './architecture.ts';
 import { Joinery, Surface, type Finish, type XYZ } from './joinery.ts';
 import { surfaceNormals } from './surfaceNormals.ts';
 import type { Materials } from './light.ts';
@@ -89,8 +89,7 @@ function sheets() {
     }
     return first;
   }
-  function bake(leading:number,trailing:number) {
-    const loose=patches.filter(patch=>patch.first>=leading&&patch.first<=trailing);
+  function bake() {
     const p=new Float32Array(ink.length/4*3);
     const geometry=new BufferGeometry();
     const position=new BufferAttribute(p,3).setUsage(DynamicDrawUsage);
@@ -102,8 +101,8 @@ function sheets() {
     const normals=surfaceNormals(geometry);
     return {
       geometry,
-      update(turnOnly:boolean){
-        for (const {first,w,h,at} of turnOnly?loose:patches) {
+      update(){
+        for (const {first,w,h,at} of patches) {
           let i=first*3;
           for (let y=0;y<=h;y++) for (let x=0;x<=w;x++,i+=3) at(x/w,y/h,p,i);
         }
@@ -136,7 +135,7 @@ export function volume(materials: Materials, catalogue: boolean) {
   back.scale.z=rear.scale.z=-1;
   back.add(rear);
   const {patch,bake}=sheets();
-  let t=-1, turning=1, a=0, c=1, s=0, offset=0, ox=0, oz=0;
+  let t=-1, a=0, c=1, s=0, offset=0, ox=0, oz=0;
   const write=(out: Float32Array,i: number,x: number,y: number,z: number)=>{
     out[i]=ox+c*x-s*z;
     out[i+1]=y;
@@ -165,32 +164,8 @@ export function volume(materials: Materials, catalogue: boolean) {
     patch(24,1,dye,Surface.leather,(u,v,out,i)=>binding(u,end,out,i,v));
   }
 
-  // A held book opens a few leaves short of the marked spread. Bend
-  // each row along a circular arc, led by the thumb at the lower corner.
-  // The gutter keeps its steep arch while the outer paper straightens.
-  // Straightening it at the fold would cut through the leaf underneath.
-  function turnRow(u:number,v:number,j:number,layer:number,out:Float32Array,i:number){
-    const x=out[i]-ox,z=out[i+2]-oz;
-    const distance=z*c-x*s, rise=x*c+z*s;
-    const lag=Math.sin(Math.PI*turning)*((.3-v)*.139+(2-j)*.009);
-    const angle=Math.PI*smooth(clamp(turning+lag));
-    const bend=Math.sin(angle*2)*.973;
-    const arc=.5*bend*u;
-    const chord=distance*(arc?Math.sin(arc)/arc:1);
-    const direction=angle+arc-.5*bend;
-    const root=(1-layer)*sewingHeight(s);
-    const height=rise+(root-rise)*Math.sin(angle)**2*smooth(clamp(u/.5));
-    // The packet rests on the right board. Separate the mirrored sheets
-    // along its normal (+Z). The moving bisector would reverse their order
-    // while the front cover is upright.
-    const thickness=(.00034+2*layer*LEAVES)*(1-turning);
-    write(out,i,height+chord*Math.sin(direction),out[i+1],-chord*Math.cos(direction));
-    out[i+2]+=thickness;
-  }
-
   const sheet=.00034/LEAVES;
   const segments=44, rows=8;
-  let verso=0, recto=0, leading=0, trailing=0;
   let leafPoint: (u:number,v:number,depth:number,out:Float32Array,i:number)=>void;
   // The compressed edge of each signature stays stitched at the gutter.
   // Further out it can arch, slip and flare as the heavy boards separate.
@@ -225,19 +200,14 @@ export function volume(materials: Materials, catalogue: boolean) {
     const stack=side===1?0xff0000:0x00ff00;
     // Adjacent layers must bend at the same stations. Mismatched
     // subdivisions cut through one another at the steep inner fold.
-    const base=patch(segments,rows,stack,Surface.vellum,(u,v,p,i)=>leaf(u,v,sheet*3,p,i));
-    if(side>0)verso=base;
+    patch(segments,rows,stack,Surface.vellum,(u,v,p,i)=>leaf(u,v,sheet*3,p,i));
     for (let j=0;j<3;j++) {
       const depth=(2-j)*sheet;
-      const lag=side>0 ? .222+.244*j : .082+.118*j;
+      const lag=side>0 ? .16+.19*j : .082+.118*j;
       const hinge=new Float32Array(3);
-      const face=patch(segments,rows,j===2?page:stack+85*(j+1),Surface.vellum,(u,v,p,i)=>{
+      patch(segments,rows,j===2?page:stack+85*(j+1),Surface.vellum,(u,v,p,i)=>{
         if(!u&&!v)leaf(0,0,depth,hinge,0);
         leaf(u,v,depth,p,i);
-        if(!catalogue&&!paint.uniforms.falling.value){
-          if(u&&side>0&&turning<1)turnRow(u,v,j,depth,p,i);
-          return;
-        }
         const curl=paint.uniforms.fan.value*lag;
         if(!curl)return;
         const angle=-side*curl*(.45+.49*u+.083*v+.079*Math.sin((u+.23*v)*Math.PI));
@@ -247,76 +217,33 @@ export function volume(materials: Materials, catalogue: boolean) {
         p[i+2]+=dx*sin+dz*(cos-1);
         p[i+1]+=.0028*curl*u*u*(v-.55);
       });
-      if(side>0&&j===0)leading=face;
-      if(side>0&&j===2)trailing=face;
-      if(side<0&&j===2)recto=face;
     }
     const cut=Array.from({length:15},(_,i)=>.5+side*i/28);
     patch(20,14,0xd8ba89,Surface.paper,(u,v,p,i)=>leaf(1,u,v,p,i),cut);
     for (const edge of [0,1]) patch(36,14,0xe0c391,Surface.paper,(u,v,p,i)=>leaf(u,edge,v,p,i),cut);
   }
-  const leaves=bake(leading,trailing);
+  const leaves=bake();
   const paper=new Mesh(leaves.geometry,paint);
   group.add(front,back,paper);
   if(catalogue) front.scale.y=back.scale.y=paper.scale.y=CRIMSON_FORMAT;
 
-  // At each row the outer cuts of the turning packet block part of the
-  // light above the two resting sheets. Project in the plane of the open
-  // book. A high edge casts a broad penumbra, a low edge a narrow one.
   const light=leaves.geometry.getAttribute('illumination');
-  const lifted=(f:number)=>f>0&&f<1;
-  function shadow(page:number,edge:number,side:number) {
-    if(!lifted(turning)){
-      // A skipped turn can land directly on either end pose.
-      const end=page+(rows+1)*(segments+1);
-      for(let i=page;i<end;i++)light.setZ(i,0);
-      return;
-    }
-    const p=leaves.geometry.getAttribute('position');
-    for(let j=0;j<=rows;j++){
-      const start=page+j*(segments+1),tip=edge+j*(segments+1)+segments;
-      const tipX=p.getX(tip),tipZ=p.getZ(tip);
-      const lift=c*(tipX-p.getX(start+segments))+s*(tipZ-p.getZ(start+segments));
-      const weight=smooth(clamp(lift/.024));
-      const margin=PAPER-Math.abs(p.getY(start));
-      for(let i=start;i<=start+segments;i++){
-        const dx=tipX-p.getX(i),dz=tipZ-p.getZ(i);
-        const h=Math.max(.002,c*dx+s*dz);
-        const distance=side*(c*dz-s*dx-.32*h);
-        const blocked=.5+.5*distance/Math.sqrt(distance*distance+h*h*.59);
-        const spill=.35*h/(h+margin+.005);
-        light.setZ(i,weight*(1-spill)*blocked);
-      }
-    }
-  }
 
-  function open(fraction: number,leaf=1,falling=false) {
+  function open(fraction: number,falling=false) {
     const next=clamp(fraction);
-    const changed=falling!==paint.uniforms.falling.value;
-    if (next===t&&leaf===turning&&!changed) return;
+    if (next===t&&falling===paint.uniforms.falling.value) return;
     paint.uniforms.falling.value=falling;
-    // The binding and both stacks are at rest while the fingers move
-    // just the loose leaves. In free air both stacks can fan out.
-    const turnOnly=!catalogue&&!changed&&next===t;
     t=next;
-    const shade=!catalogue&&(lifted(leaf)||lifted(turning));
-    turning=leaf;
     a=ANGLE*t;
     c=Math.cos(a); s=Math.sin(a);
-    paint.uniforms.fan.value=falling?.88*Math.sin(t*Math.PI)
-      :turning<1?smooth(clamp(t*4))*(1-smooth(clamp((turning-.9)*10))):t===1?0:Math.sin(t*Math.PI)**2;
+    paint.uniforms.fan.value=falling?.88*Math.sin(t*Math.PI):t===1?0:Math.sin(t*Math.PI)**2;
     offset=LEAVES*c+CLEARANCE*s;
     ox=SHOULDER*c;
     oz=-LEAVES*s;
     front.position.set(ox-s*offset,0,oz+c*offset);
     back.position.set(ox+s*offset,0,oz-c*offset);
     front.rotation.y=-2*a;
-    leaves.update(turnOnly);
-    if(shade){
-      shadow(verso,leading,1);
-      shadow(recto,trailing,-1);
-      light.needsUpdate=true;
-    }
+    leaves.update();
   }
   // Project the fully laid paper once per layout. That fixes the ink
   // in the fibres as they bend and registers it with the live type at rest.
