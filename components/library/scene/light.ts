@@ -2,7 +2,7 @@ import {
   DoubleSide, LinearFilter, Matrix4, RepeatWrapping, ShaderMaterial, Texture, TextureLoader, Vector2, Vector3, Vector4,
 } from 'three';
 import {
-  BASE, CEILING, DEPTH, LAMP_X, LAMP_Y, LEVEL, PITCH, ROOM, SIDE, TAN, WELL, STAIR_STEPS, STAIR_R, STAIR_INNER,
+  BASE, CEILING, DEPTH, LAMP_X, LAMP_Y, LEVEL, PITCH, ROOM, SIDE, TAN, WELL, STAIR_STEPS, STAIR_R, STAIR_X, STAIR_INNER, MIRROR_X,
   STAIR_THICKNESS, STAIR_POST_ANGLE, INNER_RAIL, OUTER_RAIL, TAU,
 } from './architecture';
 import { COLS, LINES, coverDie, pageEdges, signatures, spineAtlas, spineDie } from './gilding';
@@ -575,6 +575,23 @@ void main(){
       base=mix(base,vec3(.86,.56,.24)*(.72+.5*grain.r),gilt);
       metal=.72*gilt;
       gloss=mix(gloss,.62,gilt);
+    }
+    if(surface==WOOD&&z>2.87&&norm.y*(gl_FrontFacing?1.:-1.)<-.9&&q.y>${CEILING-.02}){
+      // The same plan runs on over the hall, around the mouth of the stair.
+      vec2 cell;
+      // Set so that the border halves the outer cells and misses their centres.
+      float wall=honeycomb((local.xz+vec2(.052,0.))/.262,cell)*.262;
+      float edge=min(min(local.x-(${MIRROR_X}),2.12-local.x),1.879-abs(local.z));
+      float mouth=length(local.xz-vec2(${STAIR_X},0.))-${STAIR_R};
+      float field=smoothstep(.088,.092,min(edge,mouth));
+      float gilt=max(field*max(strip(wall,.0026),strip(length(cell)*.262,.0075)),
+        max(strip(edge-.09,.0042)*step(.09,mouth),strip(mouth-.09,.0042)*step(.09,edge)));
+      base*=1.-.34*field*exp(-wall*95.);
+      base=mix(base,vec3(.86,.56,.24)*(.72+.5*grain.r),gilt);
+      metal=.72*gilt;
+      gloss=mix(gloss,.62,gilt);
+      // Both doorways throw the light of their galleries up off the parquet.
+      glow=.62*exp(-1.35*(1.96-abs(local.z)))*(1.-.45*smoothstep(.6,1.7,abs(local.x)))+.16;
     }
     if(surface==GLASS){
       metal=.54;

@@ -8,7 +8,7 @@ import { Joinery, Surface, type XYZ } from './joinery.ts';
 export { MIRROR_X, MIRROR_W, CLOSET_Z };
 export const EAST = 1.098;
 export { STAIR_INNER };
-const green=0x184b40, deep=0x0c2924, walnut=0x633923, gilt=0xad7538;
+const green=0x184b40, deep=0x0c2924, ceiling=0x174339, walnut=0x633923, gilt=0xad7538;
 const { brass, floor }=Surface;
 const step = LEVEL / STAIR_STEPS;
 const delta = TAU / STAIR_STEPS;
@@ -112,12 +112,12 @@ export function passage(detail: boolean) {
     for (let i=0; i<48; i++) {
       const a=i*TAU/48, b=(i+1)*TAU/48;
       const edge=(t: number) => (STAIR_R+.06)/Math.max(Math.abs(Math.cos(t)), Math.abs(Math.sin(t)));
-      g.quad(tread(a,r,y),tread(b,r,y),tread(b,edge(b),y),tread(a,edge(a),y),y?deep:0x876448,y?Surface.wood:floor);
+      g.quad(tread(a,r,y),tread(b,r,y),tread(b,edge(b),y),tread(a,edge(a),y),y?ceiling:0x876448,y?Surface.wood:floor);
       if (!y) g.quad(tread(a,r,.002),tread(b,r,.002),tread(b,r+.018,.002),tread(a,r+.018,.002),gilt,brass);
       if (!y) g.quad(tread(a,r,0),tread(b,r,0),tread(b,r,CEILING-LEVEL),tread(a,r,CEILING-LEVEL),green);
     }
     const x=seam;
-    const mat=y?Surface.wood:floor, col=y?deep:0x876448;
+    const mat=y?Surface.wood:floor, col=y?ceiling:0x876448;
     g.quad([left,y,boundary],[x,y,boundary],[x,y,-boundary],[left,y,-boundary],col,mat);
     for (const s of [-1,1]) {
       const z=(STAIR_R+.06)*s;
@@ -138,7 +138,7 @@ export function passage(detail: boolean) {
       g.box(right+.018,1.08,s*(half-.057),.04,2.16,.034,gilt,brass);
     }
   }
-  g.box(MIRROR_X-.054,CEILING/2,(south-half)/2,.108,CEILING,half+south,green);
+  g.box(MIRROR_X-.054,CEILING/2,(south-half)/2,.108,CEILING,half+south,green,Surface.panelling);
   g.box((EAST+outer)/2,CEILING/2,south-.043,outer-EAST+.052,CEILING,.086,green,Surface.panelling);
   g.box(EAST+.055,CEILING/2,south-.035,.11,CEILING,.118,green);
   for (const s of [-1,1]) {
@@ -170,39 +170,55 @@ export function passage(detail: boolean) {
   }
   return g.bake(detail?details=>{
     stairPanels(details,outer-.045,-half+.0445,south-.086);
+    mirrorPanels(details,half-.0415,south-.086);
     writingDesk(details);
   }:undefined);
 }
 
 // Shallow mouldings leave the turning clearance at the back of the
 // spiral. The return walls meet the same uprights at the two corners.
-function stairPanels(g:Joinery,back:number,left:number,right:number) {
-  function run(start:number,end:number,count:number) {
-    const width=(end-start)/count;
-    for(let i=0;i<count;i++){
-      const centre=start+width*(i+.5);
-      for(const [low,high] of [[.295,.875],[.928,2.249]]){
-        const ring=(inset:number,z:number):XYZ[]=>{
-          const half=width/2-.035-inset, b=low+inset, t=high-inset;
-          return [[centre-half,b,z],[centre+half,b,z],[centre+half,t,z],[centre-half,t,z]];
-        };
-        const outside=ring(0,.0003), raised=ring(.012,.009), edge=ring(.017,.009), inside=ring(.031,.0003);
-        for(let j=0;j<4;j++){
-          const k=(j+1)%4;
-          g.quad(outside[j],outside[k],raised[k],raised[j],0x154137);
-          g.quad(raised[j],raised[k],edge[k],edge[j],0x655230,brass);
-          g.quad(edge[j],edge[k],inside[k],inside[j],0x0c2e27);
-        }
+function panels(g:Joinery,start:number,end:number,count:number) {
+  const width=(end-start)/count;
+  for(let i=0;i<count;i++){
+    const centre=start+width*(i+.5);
+    for(const [low,high] of [[.295,.875],[.928,2.249]]){
+      const ring=(inset:number,z:number):XYZ[]=>{
+        const half=width/2-.035-inset, b=low+inset, t=high-inset;
+        return [[centre-half,b,z],[centre+half,b,z],[centre+half,t,z],[centre-half,t,z]];
+      };
+      const outside=ring(0,.0003), raised=ring(.012,.009), edge=ring(.017,.009), inside=ring(.031,.0003);
+      for(let j=0;j<4;j++){
+        const k=(j+1)%4;
+        g.quad(outside[j],outside[k],raised[k],raised[j],0x154137);
+        g.quad(raised[j],raised[k],edge[k],edge[j],0x655230,brass);
+        g.quad(edge[j],edge[k],inside[k],inside[j],0x0c2e27);
       }
     }
-    const mid=(start+end)/2;
-    g.box(mid,.901,.005,end-start,.024,.010,0x1a4136);
-    g.box(mid,2.331,.006,end-start,.09,.012,walnut);
-    g.box(mid,2.28,.006,end-start,.011,.011,0x957040,brass);
   }
-  g.place(back,0,0,-Math.PI/2); run(left+.019,right-.019,5);
-  g.place(0,0,left); run(1.13,back-.014,2);
-  g.place(0,0,right,Math.PI); run(-back+.014,-1.211,2);
+  const mid=(start+end)/2;
+  g.box(mid,.901,.005,end-start,.024,.010,0x1a4136);
+  g.box(mid,2.331,.006,end-start,.09,.012,walnut);
+  g.box(mid,2.28,.006,end-start,.011,.011,0x957040,brass);
+}
+
+// The wall of the mirror answers the one behind the stair.
+function mirrorPanels(g:Joinery,far:number,near:number) {
+  const frame=MIRROR_W/2+.081;
+  g.place(MIRROR_X,0,0,Math.PI/2);
+  panels(g,frame,far,3);
+  panels(g,-near,-frame,1);
+  for(const [start,end] of [[frame,far],[-near,-frame]]){
+    const mid=(start+end)/2;
+    g.box(mid,.122,.007,end-start,.24,.018,walnut);
+    g.box(mid,.246,.005,end-start,.014,.018,gilt,brass);
+  }
+  g.place();
+}
+
+function stairPanels(g:Joinery,back:number,left:number,right:number) {
+  g.place(back,0,0,-Math.PI/2); panels(g,left+.019,right-.019,5);
+  g.place(0,0,left); panels(g,1.13,back-.014,2);
+  g.place(0,0,right,Math.PI); panels(g,-back+.014,-1.211,2);
 }
 
 // A standing desk fits entirely behind the west jamb. The eastern
