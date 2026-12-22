@@ -5,6 +5,7 @@ import {
 import { LEVEL, ROOM, LAMP_X, LAMP_Y, SIDE, COLUMNS, fieldOfView, renderDensity, type Slot, type View } from './architecture';
 import { prepareGlass } from './glass';
 import { optics } from './optics';
+import { polish } from './polish';
 import { sightLines } from './sight';
 import { mapSurfaces } from './irradiance';
 import { gallery, shelfDepth } from './gallery';
@@ -197,12 +198,12 @@ export async function makeWorld(canvas: HTMLCanvasElement, signal?:AbortSignal) 
   // The reflected eye sees different openings from the reader. The
   // still exposure also renders the room as a scene of its own.
   scene.onBeforeRender=room.onBeforeRender=(_renderer,_scene,eye)=>{
-    if(room.visible)sight.prepare(eye,eye!==camera);
+    if(room.visible)sight.prepare(eye.userData.sight??eye,eye!==camera);
   };
   const glints=volumes.glints!;
   scene.add(glints);
-  const {freezeSpines,stillRoom,overStill}=materials.uniforms;
-  const lens = optics(renderer);
+  const {freezeSpines,stillRoom,overStill,screenSize}=materials.uniforms;
+  const lens = optics(renderer), wax = polish(renderer,materials);
   const stage=new PerspectiveCamera(62,1,.008,44), actors=new Scene();
   const shelves=new Mesh(shelfDepth(),new MeshBasicMaterial({colorWrite:false}));
   // Reading uses its own depth buffer. Keep the neighbouring spines
@@ -229,6 +230,8 @@ export async function makeWorld(canvas: HTMLCanvasElement, signal?:AbortSignal) 
     camera.updateProjectionMatrix();
     renderer.setDrawingBufferSize(width,height,ratio);
     lens.resize(canvas.width,canvas.height);
+    wax.resize(canvas.width,canvas.height);
+    screenSize.value.set(canvas.width,canvas.height);
     return true;
   }
   return {
@@ -280,6 +283,7 @@ export async function makeWorld(canvas: HTMLCanvasElement, signal?:AbortSignal) 
       }
       const backdrop=scene.background;
       try {
+        if(!still||!lens.exposed(camera))wax.reflect(room,camera);
         if(still){
           freezeSpines.value=true;
           stillRoom.value=scene.background=lens.still(room,camera);
@@ -290,6 +294,7 @@ export async function makeWorld(canvas: HTMLCanvasElement, signal?:AbortSignal) 
         }else lens.release();
         lens.expose(scene,camera,focus);
       }finally{
+        wax.release();
         freezeSpines.value=false;
         stillRoom.value=null;
         glints.visible=overStill.value=false;
@@ -303,7 +308,9 @@ export async function makeWorld(canvas: HTMLCanvasElement, signal?:AbortSignal) 
       if (actors.children.length>1) {
         renderer.autoClear=false;
         renderer.clearDepth();
+        materials.uniforms.headroom.value=false;
         renderer.render(actors,stage);
+        materials.uniforms.headroom.value=true;
         renderer.autoClear=true;
       }
     },
@@ -312,6 +319,7 @@ export async function makeWorld(canvas: HTMLCanvasElement, signal?:AbortSignal) 
       shelves.material.dispose();
       releaseGeometry(scene);
       lens.dispose();
+      wax.dispose();
       mirror.dispose();
       materials.dispose();
       light.dispose();

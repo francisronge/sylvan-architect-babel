@@ -4,7 +4,7 @@ import path from 'node:path';
 // These public assets load by URL. A missing model or texture cannot
 // break a bundle import, even if it leaves the gallery unusable.
 export const libraryFiles = [
-  'arrival.webp', 'arrival-portrait.webp', 'binding.webp', 'calf.webp', 'floor.webp', 'hand.glb',
+  'arrival.webp', 'arrival-portrait.webp', 'binding.webp', 'bounce.webp', 'calf.webp', 'floor.webp', 'hand.glb',
   'itinerary.webp', 'light.webp', 'pen.webp', 'skin.webp', 'timber.webp', 'twill.webp',
 ];
 

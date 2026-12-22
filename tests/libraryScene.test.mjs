@@ -831,3 +831,24 @@ test('no two ordinary spines in a gallery carry the same lettering, and neighbou
     }
   }
 });
+
+test('the polished floor shows a point as far below the boards as it stands above them, and nothing under them', async () => {
+  const { PerspectiveCamera, Vector3 } = await import('three');
+  const { floorCamera } = await import('../components/library/scene/polish.ts');
+  const eye = new PerspectiveCamera(70, 1.5, .013, 44), below = new PerspectiveCamera();
+  for (const [floor, yaw, pitch] of [[0, .4, -.3], [2.61, -1.9, .1], [-2.61, 3, -.7]]) {
+    eye.position.set(.6, floor + 1.53, 1.8);
+    eye.rotation.set(pitch, yaw, 0, 'YXZ');
+    eye.updateMatrixWorld();
+    floorCamera(eye, below, floor);
+    const ahead = new Vector3(-Math.sin(yaw), 0, -Math.cos(yaw));
+    for (const height of [.02, .5, 1.88]) {
+      const point = eye.position.clone().addScaledVector(ahead, 2.4).setY(floor + height);
+      const seen = point.clone().project(below);
+      const mirrored = point.clone().setY(floor - height).project(eye);
+      assert.ok(Math.abs(seen.x - mirrored.x) < 1e-6 && Math.abs(seen.y + mirrored.y) < 1e-6, 'the picture is out of register');
+      assert.ok(seen.z > -1, 'a point above the boards was cut away');
+      assert.ok(point.setY(floor - height).project(below).z < -1, 'a point under the boards showed through');
+    }
+  }
+});

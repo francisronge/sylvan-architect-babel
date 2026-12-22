@@ -538,8 +538,8 @@ test('one crimson catalogue rises from the next well after the reader passes the
       gl.readPixels(0,0,width,height,gl.RGBA,gl.UNSIGNED_BYTE,pixels);
       let crimson=0;
       for(let i=0;i<pixels.length;i+=4){
-        // The red leather on the shelves stays below 2.8 to 1.
-        if(pixels[i]>55&&pixels[i]>2.9*pixels[i+1]&&pixels[i]>2.2*pixels[i+2])crimson++;
+        // The red leather on the shelves can be as pure, but never as bright.
+        if(pixels[i]>135&&pixels[i]>2.9*pixels[i+1]&&pixels[i]>2.2*pixels[i+2])crimson++;
       }
       window.crimson=crimson;
     }));
@@ -622,7 +622,9 @@ test('the printed spread catches the shade of a finger and loses it as the finge
     const book=volume(materials,false);
     const gl=renderer.getContext();
     try{
-      // Hold the eye and both boards still.
+      // Hold the eye and both boards still. The book in the hands is drawn
+      // straight to the screen.
+      materials.uniforms.headroom.value=false;
       world.resize(480,360,1);
       stage.aspect=480/360;
       stage.fov=26;
