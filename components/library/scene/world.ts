@@ -2,14 +2,14 @@ import {
   AdditiveBlending, BufferGeometry, Color, Group, InstancedMesh, Mesh, Object3D, PerspectiveCamera,
   BackSide, MeshBasicMaterial, PlaneGeometry, Scene, SphereGeometry, ShaderMaterial, Vector3, Vector4, WebGLRenderer,
 } from 'three';
-import { LEVEL, ROOM, LAMP_X, LAMP_Y, SIDE, WELL, COLUMNS, fieldOfView, renderDensity, type Slot, type View } from './architecture';
+import { LEVEL, ROOM, LAMP_X, LAMP_Y, SIDE, TAN, WALL, WELL, COLUMNS, fieldOfView, renderDensity, type Slot, type View } from './architecture';
 import { prepareGlass } from './glass';
 import { optics } from './optics';
 import { polish } from './polish';
 import { motes } from './motes';
 import { sightLines } from './sight';
 import { mapSurfaces } from './irradiance';
-import { gallery, shelfDepth } from './gallery';
+import { DOOR, gallery, shelfDepth } from './gallery';
 import { stair, passage } from './passage';
 import { shelve } from './bindings';
 import { lampHalo, loadMaterials, wellLight, type Materials } from './light';
@@ -60,10 +60,50 @@ function architecture(scene: Object3D, materials: Materials) {
     fragmentShader: `
       varying vec3 direction;
       ${wellLight}
+      // Gallery after gallery goes on past the last doorway that is built.
+      // Step from one to the next until the sight line meets a wall or a floor.
+      vec3 galleries(vec3 ray){
+        float ahead=max(abs(ray.z),.02);
+        vec3 eye=vec3(cameraPosition.x,mod(cameraPosition.y+.105,${LEVEL})-.105,
+          (mod(cameraPosition.z+${ROOM/2},${ROOM})-${ROOM/2})*sign(ray.z));
+        vec3 seen=vec3(0.);
+        float left=1.,reach=0.;
+        for(int i=3;i<19;i++){
+          float middle=float(i)*${ROOM}-eye.z;
+          for(int side=-1;side<=1;side+=2){
+            float rail=(middle+float(side)*${WELL})/ahead,wall=(middle+float(side)*${WALL})/ahead;
+            vec2 q=eye.xy+ray.xy*rail;
+            float soft=rail*.0016;
+            float metal=(1.-smoothstep(.022,.022+soft,abs(q.y-.52)))*step(abs(q.x),${WELL*TAN});
+            vec2 w=eye.xy+ray.xy*wall;
+            // How far the sight line passes outside the doorway.
+            float past=max(abs(w.x)-${DOOR},w.y-2.18);
+            float shut=smoothstep(-.5*soft,.5*soft,past);
+            float gilt=1.-smoothstep(.011,.011+.55*soft,abs(past-.018));
+            float boards=1.-smoothstep(-soft,soft,w.y);
+            reach=wall;
+            vec3 surface=mix(vec3(.040,.075,.056),vec3(.62,.41,.17),gilt);
+            // Lamplit books stand on either side of the farther doorway.
+            if(side>0)surface=mix(surface,vec3(.34,.17,.065),smoothstep(1.55,1.75,abs(w.x)));
+            surface=mix(surface,vec3(.17,.105,.055),boards);
+            float veil=1.-exp(-.0125*reach);
+            float hit=max(shut,boards);
+            seen+=left*metal*mix(vec3(.62,.41,.17),hallLight(rail),veil);
+            left*=1.-metal;
+            seen+=left*hit*mix(surface,hallLight(wall),veil);
+            left*=1.-hit;
+          }
+          float lamps=middle/ahead;
+          vec2 q=eye.xy+ray.xy*lamps;
+          float globe=length(vec2(abs(q.x)-${LAMP_X},q.y-${LAMP_Y}));
+          seen+=left*vec3(1.4,.98,.50)*(1.-smoothstep(.10,.12+lamps*.0016,globe));
+          if(left<.01)break;
+        }
+        return seen+left*hallLight(200.);
+      }
       void main(){
         vec3 ray=normalize(direction);
-        // Lamplit galleries go on beyond the last doorway.
-        vec3 farEnd=vec3(.205,.150,.074);
+        vec3 farEnd=galleries(ray);
         float steep=smoothstep(.56,.95,abs(ray.y));
         // The shaft goes on past the last storey that is built. Follow the ray
         // to the side it meets, and find the railing or the open floor there.

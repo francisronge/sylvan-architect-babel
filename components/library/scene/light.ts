@@ -140,6 +140,10 @@ export const wellLight = /* glsl */ `
 vec3 wellLight(float height){
   return mix(vec3(.310,.218,.102),vec3(1.05,.82,.45),smoothstep(14.,130.,height));
 }
+// Through the doorways the lamps of every gallery beyond add up the same way.
+vec3 hallLight(float distance){
+  return mix(vec3(.082,.112,.078),vec3(.80,.60,.30),smoothstep(20.,170.,distance));
+}
 `;
 
 // Analytic light field repeated with the architecture. Each point sees the
@@ -1036,14 +1040,14 @@ void main(){
       vertical=smoothstep(.56,.95,height/max(d,.001));
     }
   #endif
-  float fog=exp(-dist*(.026+mix(.0024,.0007,vertical)*dist));
+  float fog=exp(-dist*(mix(.020,.026,vertical)+mix(.0013,.0007,vertical)*dist));
   // At a steep angle the globes themselves disappear behind each
   // floor. Their reflection on the brass still locates each storey.
   if(surface==BRASS && abs(rad-${WELL})<.09){
     float glint=exp(-sq(7.*q.z))+.29*exp(-sq(19.*q.z));
     light+=vec3(.67,.423,.171)*glint*smoothstep(3.,7.,height);
   }
-  vec3 air=mix(vec3(.082,.118,.086),wellLight(height),vertical);
+  vec3 air=mix(hallLight(d),wellLight(height),vertical);
   light*=1.-(.34-.24*vertical)*smoothstep(2.,9.,height);
   light=mix(air,light,fog);
   light+=vec3(.012,.034,.030)*min(.9,dist*.204)*fog;

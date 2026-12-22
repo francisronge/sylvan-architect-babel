@@ -16,8 +16,13 @@ export const silhouette=/* glsl */ `
     float lit=.24+.76*occlusion;
     float grazing=coat*(.052+.079*max(n.y,0.))+edge*edge*(.29+.085*coat);
     vec3 rim=vec3(.282,.205,.117)*light+vec3(.097,.225,.184)*bounce;
-    vec3 shade=vec3(.037,.063,.056)+vec3(.009,.013,.012)*lit;
+    vec3 shade=vec3(.022,.036,.031)+vec3(.012,.016,.014)*lit;
     shade+=rim*lit*grazing;
+    // The lamps in the galleries at both ends draw a thin gilded line down
+    // the hair, shoulders and sleeves.
+    float line=edge*edge*edge*lit;
+    shade+=line*(vec3(1.05,.66,.28)*light+vec3(.52,.43,.22)*bounce);
+    shade+=coat*lit*(vec3(.085,.055,.026)*max(dot(n,north),0.)+vec3(.030,.040,.026)*max(dot(n,south),0.));
     gl_FragColor=vec4(shade,0.);
   }
 `;
