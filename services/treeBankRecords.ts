@@ -169,6 +169,12 @@ export async function setTreeBankWorkKept(value: unknown, kept: boolean): Promis
   const next = kept ? { ...body, kept: true as const } : body;
   return validateTreeBankWork({ ...next, sha256: await digest(next) });
 }
+/** The same saved work under another address, with its hash bound to it. */
+export async function moveTreeBankWork(value: unknown, id: string): Promise<TreeBankWork> {
+  const { sha256: _sha256, ...body } = await validateTreeBankWork(value);
+  const next = { ...body, id };
+  return validateTreeBankWork({ ...next, sha256: await digest(next) });
+}
 // SVG previews are image data URLs for img elements, never inline SVG markup.
 export async function validateTreeBankPreview(value: unknown): Promise<TreeBankPreview> {
   const preview = copySnapshot(value) as TreeBankPreview;
