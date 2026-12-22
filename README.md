@@ -109,7 +109,7 @@ Switching theory changes the analysis behavior, tree style, replay, and explanat
 Babel's local model menu selects an exact model:
 
 - GPT-6 Astra and GPT-6 Sol (OpenAI)
-- Claude Opus 5 and Claude Fable 5.1 (Anthropic)
+- Claude Opus 5.6, Claude Opus 5 and Claude Fable 5.1 (Anthropic)
 - Kimi K3 (Moonshot)
 - Grok 4.6 (xAI)
 
@@ -118,8 +118,8 @@ at `high`. Meta and GLM are on hold; Gemini is not offered in the menu.
 
 Babel uses the selected model and settings without silently switching models.
 These menus are the local runtime's. A deployed server (`NODE_ENV=production` or
-the hosted function) sends public Babel's request, Minimalism with GPT-6.1 Sol at
-high effort, whatever the browser names; `BABEL_PUBLIC_REQUEST_ONLY=0` turns that
+the hosted function) sends public Babel's request, Minimalism with Claude Opus
+5.6 at medium effort, whatever the browser names; `BABEL_PUBLIC_REQUEST_ONLY=0` turns that
 off for a deployment only you can reach.
 Generation records retain model information, timing, token usage and the provider
 response. Tree Bank saves that evidence alongside the analysis. Failed requests

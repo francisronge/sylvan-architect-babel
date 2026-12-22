@@ -3,7 +3,7 @@ import { fork } from 'node:child_process';
 import { once } from 'node:events';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { readParseTicket, signParseTicket } from '../server/babelParser/parseTicket.js';
+import { readParseTicket, readTicketKey, signParseTicket } from '../server/babelParser/parseTicket.js';
 import { restateAsSpellout } from './helpers/spelloutPayload.mjs';
 
 const fixture = JSON.parse(readFileSync(new URL('../fixtures/raw/what-did-mia-see.xbar.json', import.meta.url), 'utf8'));
@@ -46,7 +46,7 @@ test('public HTTP parse tickets start, check and finish as one request would, an
       stdio: ['ignore', 'pipe', 'pipe', 'ipc'],
       env: {
         ...process.env, NODE_ENV: 'production', PORT: '0', OPENAI_API_KEY: 'test-only-provider-key',
-        BABEL_SAVE_PROVIDER_RAW: '0', OPENAI_BACKGROUND_POLL_INTERVAL_MS: '1000', BABEL_REQUIRE_ORIGIN: '0', BABEL_ALLOW_NO_ORIGIN: '1', BABEL_PARSE_API_TOKEN: '',
+        BABEL_SAVE_PROVIDER_RAW: '0', OPENAI_BACKGROUND_POLL_INTERVAL_MS: '1000', BABEL_PUBLIC_REQUEST_ONLY: '0', ANTHROPIC_API_KEY: '', BABEL_REQUIRE_ORIGIN: '0', BABEL_ALLOW_NO_ORIGIN: '1', BABEL_PARSE_API_TOKEN: '',
         BABEL_TRUST_PROXY: '0', BABEL_MAX_IN_FLIGHT_PARSES: '1', BABEL_PARSE_DAILY_LIMIT_PER_IP: '5',
         BABEL_TEST_SERVERLESS_ENTRY: serverless ? '1' : '0', BABEL_ALLOWED_ORIGINS: ''
       }
@@ -175,9 +175,9 @@ test('a tree finished while the reader was away is still theirs, and only an unf
       generateOpenAI: async () => assert.fail('a ticket never makes a long request')
     });
     const { ticket } = await routes.startParseTicket(fixture.sentence, fixture.framework, request.modelId, { settings: request.settings });
-    const fields = readParseTicket('unit-test-key', ticket);
+    const fields = readParseTicket(readTicketKey(process.env), ticket);
 
-    const hoursAgo = hours => signParseTicket('unit-test-key', { ...fields, startedAt: Date.now() - hours * 3_600_000 });
+    const hoursAgo = hours => signParseTicket(readTicketKey(process.env), { ...fields, startedAt: Date.now() - hours * 3_600_000 });
     state = { pending: false, generation: { text: rawOutput, status: 'completed', candidates: [{ finishReason: 'COMPLETED' }] } };
     const collected = await routes.checkParseTicket(hoursAgo(9));
     assert.equal(collected.sentence, fixture.sentence, 'a phone that slept all night still collects its tree');
@@ -187,7 +187,7 @@ test('a tree finished while the reader was away is still theirs, and only an unf
     state = { pending: true };
     await assert.rejects(routes.checkParseTicket(hoursAgo(.35)), error => error.code === 'PROVIDER_TIMEOUT'
       && error.details?.generationRecord?.outcome?.runId === fields.runId);
-    const outdated = signParseTicket('unit-test-key', { ...fields, sentRequestSha256: 'b'.repeat(64) });
+    const outdated = signParseTicket(readTicketKey(process.env), { ...fields, sentRequestSha256: 'b'.repeat(64) });
     await assert.rejects(routes.checkParseTicket(outdated), { code: 'BABEL_UPDATED', status: 409 });
     assert.deepEqual(cancelled, ['resp_unit', 'resp_unit']);
     read.length = 0;

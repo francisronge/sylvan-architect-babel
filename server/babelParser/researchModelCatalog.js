@@ -159,7 +159,6 @@ export const RESEARCH_MODEL_CATALOG = deepFreeze([
     }
   },
   {
-    // Qualification runner only; not offered on Babel's generation routes.
     id: 'anthropic:claude-opus-5-6',
     label: 'Claude Opus 5.6',
     provider: 'anthropic',
@@ -431,6 +430,7 @@ export const GENERATION_MODEL_IDS = Object.freeze([
   'openai:gpt-6-astra',
   'openai:gpt-6-sol',
   'openai:gpt-6.1-sol',
+  'anthropic:claude-opus-5-6',
   'anthropic:claude-opus-5',
   'anthropic:claude-fable-5-1',
   'moonshot:kimi-k3',
@@ -442,9 +442,9 @@ export const GENERATION_MODEL_IDS = Object.freeze([
  * provider, API, controls and request policy. Every generation record carries it.
  * Change it with any change to those routes; tests/researchModelCatalog.test.mjs pins
  * each version's fingerprint. Records without it predate versioning (the six routes
- * of `model-routes-v1`); v2 adds GPT-6.1 Sol through the OpenAI API key.
+ * of `model-routes-v1`); v2 adds GPT-6.1 Sol through the OpenAI API key; v3 adds Claude Opus 5.6.
  */
-export const MODEL_ROUTE_CONFIG_VERSION = 'model-routes-v2';
+export const MODEL_ROUTE_CONFIG_VERSION = 'model-routes-v3';
 
 // An entry's `generationRoute`, when present, replaces its transport fields on the
 // generation routes; qualification runners keep reading the entry itself.

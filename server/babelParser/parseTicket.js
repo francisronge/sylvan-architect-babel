@@ -9,16 +9,22 @@ import { createHmac, timingSafeEqual } from 'node:crypto';
  * provider. The server signs it, so a browser can read its own ticket but not
  * change one or make one; there is no server-side state between requests.
  *
- * The signing key is derived from the provider key that started the response,
- * so a ticket is valid only where that key is configured and rotating the key
- * retires every outstanding ticket.
+ * The signing key is derived from the server's provider key, so a ticket is
+ * valid only where that key is configured and rotating the key retires every
+ * outstanding ticket.
  */
 export const PARSE_TICKET_VERSION = 1;
 // A response still being written after this long is cancelled as timed out.
 export const PARSE_GENERATION_DEADLINE_MS = 20 * 60 * 1000;
+// An answer this server reads itself ends with the hosted function, at five
+// minutes; an instance that stopped without a word is given up on after six.
+export const HELD_GENERATION_DEADLINE_MS = 6 * 60 * 1000;
 // A finished response can be collected for a day: the reader was told to go
 // and do something else, and a sleeping phone may not ask until morning.
 export const PARSE_TICKET_LIFETIME_MS = 24 * 60 * 60 * 1000;
+
+/** The provider key a server's tickets and allowance cookies are signed from: its public model's, else OpenAI's. */
+export const readTicketKey = (env) => String(env.ANTHROPIC_API_KEY || env.OPENAI_API_KEY || '').trim();
 
 const signingKey = (providerKey) => createHmac('sha256', String(providerKey)).update('babel-parse-ticket-v1').digest();
 const signature = (providerKey, body) => createHmac('sha256', signingKey(providerKey)).update(body).digest('base64url');

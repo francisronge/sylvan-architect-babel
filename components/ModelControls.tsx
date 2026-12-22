@@ -6,6 +6,7 @@ const MODEL_ACCENT_COLORS: Record<string, string> = {
   'openai:gpt-6.1-sol': '#f6bf69',
   'openai:gpt-6-astra': '#eef59a',
   'openai:gpt-6-sol': '#f6bf69',
+  'anthropic:claude-opus-5-6': '#d8ac86',
   'anthropic:claude-opus-5': '#d8ac86',
   'anthropic:claude-fable-5-1': '#93baf3',
   'moonshot:kimi-k3': '#8ebfba',

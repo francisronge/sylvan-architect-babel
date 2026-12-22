@@ -15,22 +15,24 @@ limitations; they never justify a language-specific syntactic rule.
 Launch means public Babel at `/`: the sentence box, Replay, and the Library of
 Babel as the Tree Bank. All of it is built. What remains:
 
-1. **Choose the public model** (Francis). The route still sends GPT-6.1 Sol at
-   high effort, chosen in November. Moving to an Anthropic model also needs a
-   background parse for it: today's tickets rely on OpenAI's background mode.
-   Update `PRIVACY.md`, the spend limit and the waiting screen's timing with it.
+1. **Give Vercel the Anthropic key** (Francis): set `ANTHROPIC_API_KEY` in the
+   project's production environment. Public Babel sends Claude Opus 5.6 at medium
+   effort (Francis, 21 Dec 2026).
 2. **Try it on a real phone**: a parse, Replay, and taking a book from the shelf.
 3. **Go live** (Francis): unpause the Vercel production deployment.
 4. **Smoke-test the live site**: one parse, one saved book, one shared link, one
-   refused parse past the daily limit, and one archived record.
+   refused parse past the daily limit, and one archived record. The parse proves
+   that Vercel keeps the function reading after it has answered; local runs
+   cannot.
 
 ### What launch runs on
 
 - Vercel builds public Babel. Production is paused on purpose.
-- Each visitor gets 5 parses a day and the whole site 100. A failed parse is
+- Each visitor gets 5 parses a day and the whole site 20, near $80 in a full
+  month. `BABEL_PARSE_DAILY_LIMIT_TOTAL` raises it. A failed parse is
   given back to the visitor. Counts live in Upstash Redis (`babel-parse-limits`);
   without it, no parse starts.
-- The OpenAI project stops at $100 a month.
+- Anthropic's Console stops the key at its monthly spend limit.
 - Every hosted parse is archived in Cloudflare R2, without anything that names
   the visitor, and archiving stops at 9 GB.
 - A bad release is rolled back by promoting the previous Vercel deployment, or by

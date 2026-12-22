@@ -1,5 +1,5 @@
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
-import { readParseTicket } from './babelParser/parseTicket.js';
+import { readParseTicket, readTicketKey } from './babelParser/parseTicket.js';
 import { visitorKey } from './parseAllowance.js';
 
 const COOKIE = '__Secure-babel-allowance';
@@ -23,7 +23,7 @@ function browserCounter(key, day, cookies) {
 // A valid ticket gets its own polling budget and always refunds its original
 // counter. Unknown or invalid tickets continue to share the network throttle.
 export function parseVisitor(req, address, publicOnly, now = Date.now()) {
-  const key = String(process.env.OPENAI_API_KEY || '').trim();
+  const key = readTicketKey(process.env);
   if (req.body?.ticket !== undefined) {
     const ticket = readParseTicket(key, req.body.ticket);
     if (ticket) return { rateKey: 'check-' + ticket.runId, browser: ticket.browser, startedAt: ticket.startedAt };

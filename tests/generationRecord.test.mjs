@@ -178,7 +178,7 @@ test('generation records name the spell-out version and the runtime Unicode data
 test('generation records name the version of the generation routes that sent them', () => {
   const record = buildGenerationRecord({ provider: 'gpt', framework: 'xbar', promptRoute: 'gpt', sentRequest: { model: 'm', input: [] },
     requestStartedAt: Date.parse('2026-11-03T00:00:00Z'), durationMs: 1 });
-  assert.equal(record.routeConfigVersion, 'model-routes-v2');
+  assert.equal(record.routeConfigVersion, 'model-routes-v3');
 });
 
 const directory = t => {

@@ -1,12 +1,15 @@
 import { createHash } from 'node:crypto';
 
 import { PARSE_TICKET_LIFETIME_MS } from './babelParser/parseTicket.js';
+import { RedisUnavailableError, createRedisRest, readRedisAccess } from './redisRest.js';
 
 /**
  * Parse allowances: how many parses one visitor, and the whole site, may start
  * each UTC day, and how many requests of any kind one visitor may make each
- * minute. Public Babel starts at 5 parses per visitor and 100 in total a day
- * (Francis, 5 Nov 2026: "You can build it with 5 per visitor and 100 a day").
+ * minute. Public Babel allows 5 parses per visitor (Francis, 5 Nov 2026) and
+ * 20 in total a day: Opus 5.6 at medium effort cost $0.13 a parse over 150
+ * sentences (21 Dec 2026), so a full month stays near $80, under the $100
+ * spend limit. BABEL_PARSE_DAILY_LIMIT_TOTAL raises it without a code change.
  *
  * The counts live in a counter store. One Express process can count in its
  * own memory. The hosted function runs as many short-lived instances that share
@@ -30,14 +33,7 @@ const MINUTE_KEY_SECONDS = 120;
 const REFUND_MARKER_SECONDS = 2 * Math.ceil(PARSE_TICKET_LIFETIME_MS / 1000);
 
 export const PUBLIC_PARSES_PER_VISITOR_PER_DAY = 5;
-export const PUBLIC_PARSES_PER_DAY = 100;
-// A classroom may put many browsers behind one university address. Keep the
-// network ceiling equal to the site's spend ceiling, so the per-browser cap
-// remains the abuse control without imposing a second, smaller classroom cap.
-// The site-wide counter still bounds the total number of provider calls.
-export const PUBLIC_PARSES_PER_NETWORK_PER_DAY = PUBLIC_PARSES_PER_DAY;
-
-export class AllowanceUnavailableError extends Error {}
+export const PUBLIC_PARSES_PER_DAY = 20;
 
 /**
  * Counts in this process's memory. Keys expire on their own; at most `maxKeys`
@@ -129,61 +125,34 @@ redis.call('DECR', KEYS[1])
 return 1`;
 
 /**
- * Counts in Upstash Redis through its REST API. Each change is one atomic
- * operation, so concurrent instances never lose a count and a failure leaves
- * every count as it was.
+ * Counts in Upstash Redis. Each change is one atomic operation, so concurrent
+ * instances never lose a count and a failure leaves every count as it was.
  */
-export const createRedisRestCounterStore = ({ url, token, fetchImpl = globalThis.fetch, timeoutMs = 3000 }) => {
-  const send = async (path, command) => {
-    let response;
-    try {
-      response = await fetchImpl(`${String(url).replace(/\/+$/, '')}${path}`, {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify(command),
-        signal: AbortSignal.timeout(timeoutMs)
-      });
-    } catch (error) {
-      throw new AllowanceUnavailableError(`The counter store did not answer: ${error?.name || 'error'}.`);
-    }
-    if (!response.ok) throw new AllowanceUnavailableError(`The counter store answered HTTP ${response.status}.`);
-    try {
-      return await response.json();
-    } catch {
-      throw new AllowanceUnavailableError('The counter store answered without JSON.');
-    }
-  };
+export const createRedisRestCounterStore = (options) => {
+  const send = createRedisRest(options);
   const integer = value => {
-    if (!Number.isSafeInteger(value)) throw new AllowanceUnavailableError('The counter store answered without a count.');
+    if (!Number.isSafeInteger(value)) throw new RedisUnavailableError('The counter store answered without a count.');
     return value;
   };
   return {
     shared: true,
     async add(key, amount, ttlSeconds) {
-      const answer = await send('', ['EVAL', ADD, '1', key, String(amount), String(ttlSeconds)]);
-      return integer(answer?.result);
+      return integer(await send(['EVAL', ADD, '1', key, String(amount), String(ttlSeconds)]));
     },
     async takeWithin(keys, limits, ttlSeconds) {
-      const answer = await send('', ['EVAL', TAKE_WITHIN, String(keys.length), ...keys, ...limits.map(String), String(ttlSeconds)]);
-      return integer(answer?.result);
+      return integer(await send(['EVAL', TAKE_WITHIN, String(keys.length), ...keys, ...limits.map(String), String(ttlSeconds)]));
     },
     async giveBack(key, onceKey, onceTtlSeconds) {
       const keys = onceKey ? [key, onceKey] : [key];
-      const answer = await send('', ['EVAL', GIVE_BACK, String(keys.length), ...keys, String(onceTtlSeconds ?? 0)]);
-      return integer(answer?.result);
+      return integer(await send(['EVAL', GIVE_BACK, String(keys.length), ...keys, String(onceTtlSeconds ?? 0)]));
     }
   };
 };
 
-/**
- * The shared store named in the environment, or null. The Vercel marketplace's
- * Upstash integration and Upstash itself name the REST endpoint differently;
- * either pair works.
- */
+/** The shared counter store named in the environment, or null. */
 export const readCounterStore = (env, options = {}) => {
-  const url = String(env.UPSTASH_REDIS_REST_URL || env.KV_REST_API_URL || '').trim();
-  const token = String(env.UPSTASH_REDIS_REST_TOKEN || env.KV_REST_API_TOKEN || '').trim();
-  return url && token ? createRedisRestCounterStore({ url, token, ...options }) : null;
+  const access = readRedisAccess(env);
+  return access && createRedisRestCounterStore({ ...access, ...options });
 };
 
 /**
@@ -227,7 +196,7 @@ export const createParseAllowance = ({
         const count = await store.add(`babel:minute:${Math.floor(now() / MINUTE_MS)}:${visitorKey(address)}`, 1, MINUTE_KEY_SECONDS);
         if (count > limit) return refusal(429, 'RATE_LIMITED', 'Too many parse requests. Please retry shortly.');
       } catch (error) {
-        if (!(error instanceof AllowanceUnavailableError)) throw error;
+        if (!(error instanceof RedisUnavailableError)) throw error;
       }
       return { ok: true };
     },
@@ -250,7 +219,7 @@ export const createParseAllowance = ({
       try {
         full = await store.takeWithin(keys, limits, DAY_KEY_SECONDS);
       } catch (error) {
-        if (!(error instanceof AllowanceUnavailableError)) throw error;
+        if (!(error instanceof RedisUnavailableError)) throw error;
         return unavailable();
       }
       if (full === 1) return refusal(429, 'RATE_LIMITED_DAILY', `You have used today's ${perVisitorPerDay} parses. Your Tree Bank keeps them; please come back tomorrow.`);
@@ -299,9 +268,15 @@ const toLimit = (value, fallback) => {
  * Babel's; a local runtime, which serves Francis's internal app, keeps the
  * earlier loose per-visitor count and no site-wide one.
  */
-export const readParseAllowanceLimits = (env, { deployed }) => ({
-  perVisitorPerDay: toLimit(env.BABEL_PARSE_DAILY_LIMIT_PER_IP, deployed ? PUBLIC_PARSES_PER_VISITOR_PER_DAY : 1200),
-  perNetworkPerDay: toLimit(env.BABEL_PARSE_DAILY_LIMIT_PER_NETWORK, deployed ? PUBLIC_PARSES_PER_NETWORK_PER_DAY : Infinity),
-  totalPerDay: toLimit(env.BABEL_PARSE_DAILY_LIMIT_TOTAL, deployed ? PUBLIC_PARSES_PER_DAY : Infinity),
-  perVisitorPerMinute: toLimit(env.BABEL_PARSE_RATE_LIMIT_PER_MINUTE, 30)
-});
+export const readParseAllowanceLimits = (env, { deployed }) => {
+  const totalPerDay = toLimit(env.BABEL_PARSE_DAILY_LIMIT_TOTAL, deployed ? PUBLIC_PARSES_PER_DAY : Infinity);
+  return {
+    perVisitorPerDay: toLimit(env.BABEL_PARSE_DAILY_LIMIT_PER_IP, deployed ? PUBLIC_PARSES_PER_VISITOR_PER_DAY : 1200),
+    // A classroom may put many browsers behind one university address, so by
+    // default a network may use the whole site's day: the per-browser cap is the
+    // abuse control, and the site-wide count still bounds spend.
+    perNetworkPerDay: toLimit(env.BABEL_PARSE_DAILY_LIMIT_PER_NETWORK, totalPerDay),
+    totalPerDay,
+    perVisitorPerMinute: toLimit(env.BABEL_PARSE_RATE_LIMIT_PER_MINUTE, 30)
+  };
+};

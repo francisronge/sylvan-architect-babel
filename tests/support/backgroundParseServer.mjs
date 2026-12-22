@@ -4,6 +4,7 @@ import { Server } from 'node:http';
 let replies = [];
 let server;
 const heldCalls = [];
+const openStreams = new Map();
 const listen = Server.prototype.listen;
 // Keep the real public HTTP middleware and handler; expose only the ephemeral
 // test port and shutdown receipt. Every outgoing request is intercepted below.
@@ -63,6 +64,15 @@ globalThis.fetch = async (url, options) => {
       }
     }));
   }
+  // An Anthropic answer stays open until the test writes its events and ends it.
+  if (reply.stream) {
+    return new Response(new ReadableStream({
+      start(controller) {
+        openStreams.set(reply.stream, controller);
+        options.signal?.addEventListener('abort', () => controller.error(options.signal.reason), { once: true });
+      }
+    }));
+  }
   return new Response(JSON.stringify(reply.body), { status: reply.status ?? 200 });
 };
 process.on('message', message => {
@@ -70,6 +80,11 @@ process.on('message', message => {
     assert.equal(replies.length, 0, 'The previous public request must consume its whole script');
     replies = message.replies;
     process.send({ type: 'configured' });
+  } else if (message.type === 'answer') {
+    const stream = openStreams.get(message.stream);
+    for (const event of message.events) stream.enqueue(new TextEncoder().encode(`event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`));
+    stream.close();
+    process.send({ type: 'answered' });
   } else if (message.type === 'settle') {
     heldCalls.splice(0).forEach(resolve => resolve());
     process.send({ type: 'settled' });

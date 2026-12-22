@@ -7,6 +7,7 @@ import { gunzipSync } from 'node:zlib';
 import { readArchiveStore, signRequest } from '../server/archiveStore.js';
 import { ARCHIVE_BYTES_KEY, createGenerationArchive } from '../server/generationArchive.js';
 import { createMemoryCounterStore } from '../server/parseAllowance.js';
+import { anthropicEvents } from './helpers/anthropicStream.mjs';
 
 // The Generation Archive keeps every parse public
 // Babel's hosted function finishes, without anything that names the visitor
@@ -39,7 +40,7 @@ test('only a deployment that names every archive setting archives, and a record 
   await assert.rejects(refusing.put('k', 'x'), /HTTP 412/);
 });
 
-const request = { sentence: 'Mia laughed.', framework: 'minimalism', modelId: 'openai:gpt-6.1-sol', settings: { 'reasoning.effort': 'high' } };
+const request = { sentence: 'Mia laughed.', framework: 'minimalism', modelId: 'anthropic:claude-opus-5-6', settings: { 'output_config.effort': 'medium' } };
 const memoryBucket = () => {
   const objects = new Map();
   return { objects, async put(key, body) {
@@ -90,23 +91,20 @@ test('the archive never breaks a parse: a failing bucket or a missing counter on
   assert.deepEqual([...bucket.objects.keys()], ['parses/2026-11-05/resp_9.json.gz']);
 });
 
-const endpoint = 'https://api.openai.com/v1/responses';
+const endpoint = 'https://api.anthropic.com/v1/messages';
 const ARCHIVE = 'https://account.r2.example';
 const leaf = (id, word) => ({ id, label: word, word, children: [] });
 const analysis = (...words) => ({ derivationStages: [{
   statement: 'The clause is complete.', stageRecord: 'Every word is in place.', relations: [],
   workspaceForest: [{ id: 's', label: 'S', children: words.map((word, i) => leaf(`w${i}`, word)) }]
 }] });
-const completed = (id, payload) => ({ id, status: 'completed', model: 'gpt-6.1-sol',
-  output: [{ type: 'message', content: [{ type: 'output_text', text: JSON.stringify(payload) }] }],
-  usage: { input_tokens: 11, output_tokens: 22, total_tokens: 33 } });
 
 test('the hosted function archives each finished parse, success or failure, with nothing that names the visitor', { timeout: 30000 }, async t => {
   const VISITOR = '198.51.100.23';
   const child = fork(new URL('./support/backgroundParseServer.mjs', import.meta.url), [], {
     stdio: ['ignore', 'pipe', 'pipe', 'ipc'],
     env: {
-      ...process.env, NODE_ENV: 'production', PORT: '0', OPENAI_API_KEY: 'test-only-provider-key',
+      ...process.env, NODE_ENV: 'production', PORT: '0', ANTHROPIC_API_KEY: 'test-only-provider-key', BABEL_PARSE_RATE_LIMIT_PER_MINUTE: '1000',
       BABEL_SAVE_PROVIDER_RAW: '0', BABEL_REQUIRE_ORIGIN: '0', BABEL_ALLOW_NO_ORIGIN: '1', BABEL_PARSE_API_TOKEN: '',
       BABEL_TRUST_PROXY: '0', BABEL_ALLOWED_ORIGINS: '', BABEL_PUBLIC_REQUEST_ONLY: '',
       BABEL_PARSE_DAILY_LIMIT_PER_IP: '3', BABEL_TEST_SERVERLESS_ENTRY: '1',
@@ -143,20 +141,28 @@ test('the hosted function archives each finished parse, success or failure, with
     }
     return { status: response.status, body: await response.json() };
   };
+  /** Finishes one open answer, then checks its ticket until the server has it. */
+  const answer = async (stream, payload, ticket) => {
+    const answered = message('answered');
+    child.send({ type: 'answer', stream, events: anthropicEvents(JSON.stringify(payload)) });
+    await answered;
+    for (;;) {
+      const checked = await post({ ticket });
+      if (checked.body.status !== 'pending') return checked;
+    }
+  };
   const record = put => JSON.parse(gunzipSync(Buffer.from(put.body, 'base64')).toString('utf8'));
 
   // A successful parse: started, checked while pending (nothing archived), then finished.
-  await script([{ url: endpoint, method: 'POST', body: { id: 'resp_ok', status: 'queued' } }]);
+  await script([{ url: endpoint, method: 'POST', stream: 'ok' }]);
   const started = await post({ sentence: 'Mia laughed.', start: true });
   assert.equal(started.status, 200, output);
-  await script([{ url: `${endpoint}/resp_ok`, method: 'GET', body: { id: 'resp_ok', status: 'in_progress' } }]);
   assert.equal((await post({ ticket: started.body.ticket })).body.status, 'pending');
   assert.equal(puts.length, 0, 'a start or a pending check archives nothing');
-  await script([{ url: `${endpoint}/resp_ok`, method: 'GET', body: completed('resp_ok', analysis('Mia', 'laughed.')) }]);
-  const finished = await post({ ticket: started.body.ticket });
+  const finished = await answer('ok', analysis('Mia', 'laughed.'), started.body.ticket);
   assert.equal(finished.status, 200, output);
   assert.equal(puts.length, 1, output);
-  assert.match(puts[0].key, /^\/babel-generation-archive\/parses\/\d{4}-\d{2}-\d{2}\/resp_ok\.json\.gz$/);
+  assert.match(puts[0].key, /^\/babel-generation-archive\/parses\/\d{4}-\d{2}-\d{2}\/held_[0-9a-f-]{36}\.json\.gz$/);
   assert.equal(puts[0].headers['if-none-match'], '*');
   const parsed = record(puts[0]);
   assert.equal(parsed.outcome, 'parsed');
@@ -165,16 +171,14 @@ test('the hosted function archives each finished parse, success or failure, with
   assert.equal(parsed.babel.commit, 'abc123');
 
   // The same finished ticket checked again keeps one record, and the student still gets their tree.
-  await script([{ url: `${endpoint}/resp_ok`, method: 'GET', body: completed('resp_ok', analysis('Mia', 'laughed.')) }]);
   assert.equal((await post({ ticket: started.body.ticket })).status, 200);
   assert.equal(puts.length, 2);
   assert.equal(puts[1].refused, true);
 
   // A failed parse is archived with its typed failure and the model's whole output.
-  await script([{ url: endpoint, method: 'POST', body: { id: 'resp_bad', status: 'queued' } }]);
+  await script([{ url: endpoint, method: 'POST', stream: 'bad' }]);
   const second = await post({ sentence: 'Mia laughed.', start: true });
-  await script([{ url: `${endpoint}/resp_bad`, method: 'GET', body: completed('resp_bad', analysis('laughed.', 'Mia')) }]);
-  const failed = await post({ ticket: second.body.ticket });
+  const failed = await answer('bad', analysis('laughed.', 'Mia'), second.body.ticket);
   assert.equal(failed.status, 502, output);
   const failure = record(puts[2]);
   assert.equal(failure.outcome, 'failed');

@@ -10,8 +10,9 @@ import {
   formatApiError
 } from '../server/parseApi.js';
 import { normalizeParseBundle } from '../server/babelParser/parseNormalization.js';
+import { anthropicError, anthropicEvents } from './helpers/anthropicStream.mjs';
 
-const endpoint = 'https://api.openai.com/v1/responses';
+const endpoint = 'https://api.anthropic.com/v1/messages';
 // What a visitor's script might send to spend more: another framework, a
 // costlier model, the highest effort and the retired route fields.
 const costlier = {
@@ -39,7 +40,7 @@ test('a server that sends only the public request keeps nothing of the browser\'
   await parseFromBodyWithProviders({ ...costlier, start: true }, providers, pinned);
   await parseFromBodyWithProviders(costlier, providers, pinned);
   await parseFromBodyWithProviders({ ticket: 'T' }, providers, pinned);
-  const publicRequest = { framework: 'minimalism', modelId: 'openai:gpt-6.1-sol', settings: { 'reasoning.effort': 'high' } };
+  const publicRequest = { framework: 'minimalism', modelId: 'anthropic:claude-opus-5-6', settings: { 'output_config.effort': 'medium' } };
   assert.deepEqual(sent, [
     { kind: 'start', sentence: 'Mia laughed.', ...publicRequest },
     { kind: 'parse', sentence: 'Mia laughed.', ...publicRequest },
@@ -78,7 +79,7 @@ const tree = (...ids) => ({ derivationStages: [{
 const sentence = 'Mary persuaded John to leave.';
 const inOrder = tree('mary', 'persuaded', 'john', 'to', 'leave');
 const reordered = tree('mary', 'john', 'persuaded', 'to', 'leave');
-const request = { sentence, framework: 'minimalism', modelId: 'openai:gpt-6.1-sol', settings: { 'reasoning.effort': 'high' } };
+const request = { sentence, framework: 'minimalism', modelId: 'anthropic:claude-opus-5-6', settings: { 'output_config.effort': 'medium' } };
 const evidence = { generationRecord: { sentRequestSha256: 'a'.repeat(64) }, rawModelOutput: { mediaType: 'text/plain', encoding: 'base64', data: 'e30=' } };
 
 // A finished bundle as a route returns it: the response normalized with the spelling check, plus its evidence.
@@ -185,6 +186,7 @@ async function publicServer(t, entry, limits) {
     child.send({ type: 'replies', replies });
     await configured;
   };
+  const opened = stream => ({ url: endpoint, method: 'POST', stream });
   const post = async (visitor, body, headers = {}) => {
     const response = await fetch(`http://127.0.0.1:${port}/api/parse`, {
       method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Forwarded-For': visitor, ...headers }, body: JSON.stringify(body)
@@ -192,15 +194,25 @@ async function publicServer(t, entry, limits) {
     return { status: response.status, body: response.status === 204 ? null : await response.json(), headers: response.headers };
   };
   const start = async (visitor, n) => {
-    await script([{ url: endpoint, method: 'POST', body: { id: `resp_${n}`, status: 'queued' } }]);
+    await script([opened(`answer_${n}`)]);
     return post(visitor, { sentence: 'Mia laughed.', start: true });
   };
-  return { script, post, start, calls, output: () => log };
+  /** Ends one open answer, then checks its ticket until the server has it. */
+  const answer = async (stream, events, visitor, ticket, headers) => {
+    const answered = message('answered');
+    child.send({ type: 'answer', stream, events });
+    await answered;
+    for (;;) {
+      const checked = await post(visitor, { ticket }, headers);
+      if (checked.body.status !== 'pending') return checked;
+    }
+  };
+  return { script, opened, post, start, answer, calls, output: () => log };
 }
 
 for (const entry of ['server/index.js', 'api/parse.js']) {
   test(`${entry} gives classmates separate allowances and keeps failed tickets with the original browser`, async t => {
-    const { script, post, calls } = await publicServer(t, entry, {
+    const { script, opened, post, answer, calls } = await publicServer(t, entry, {
       BABEL_PARSE_DAILY_LIMIT_PER_NETWORK: '8', BABEL_PARSE_DAILY_LIMIT_TOTAL: '9'
     });
     const address = '203.0.113.1';
@@ -217,8 +229,7 @@ for (const entry of ['server/index.js', 'api/parse.js']) {
     assert.notEqual(a.cookie, b.cookie);
     assert.equal(calls.length, 0);
     const start = async (headers, ip = address) => {
-      const id = 'resp_' + calls.length;
-      await script([{ url: endpoint, method: 'POST', body: { id, status: 'queued' } }]);
+      await script([opened('answer_' + calls.length)]);
       const response = await post(ip, body, headers);
       assert.equal(response.status, 200);
       return response.body.ticket;
@@ -229,11 +240,8 @@ for (const entry of ['server/index.js', 'api/parse.js']) {
     assert.equal((await post('203.0.113.9', body, a)).body.error.code, 'RATE_LIMITED_DAILY', 'switching Wi-Fi keeps the allowance');
     const second = await start(b);
     assert.ok(second);
-    const failed = { id: 'resp_0', status: 'failed', model: 'gpt-6.1-sol', output: [], error: { message: 'Failure' } };
-    for (const headers of [b, a]) {
-      await script([{ url: endpoint + '/resp_0', method: 'GET', body: failed }]);
-      assert.ok((await post(address, { ticket }, headers)).status >= 400);
-    }
+    assert.equal((await answer('answer_0', anthropicError, address, ticket, b)).body.error.code, 'PROVIDER_UNAVAILABLE');
+    assert.ok((await post(address, { ticket }, a)).status >= 400);
     await start(a);
     assert.equal((await post(address, body, a)).body.error.code, 'RATE_LIMITED_DAILY');
     await start(b);
@@ -245,38 +253,35 @@ for (const entry of ['server/index.js', 'api/parse.js']) {
   });
 
   test(`${entry} polling one student's ticket cannot throttle another student on the same network`, async t => {
-    const { start, post, script } = await publicServer(t, entry, { BABEL_PARSE_RATE_LIMIT_PER_MINUTE: '2' });
+    const { start, post } = await publicServer(t, entry, { BABEL_PARSE_RATE_LIMIT_PER_MINUTE: '2' });
     const ip = '198.51.100.1';
     const a = (await start(ip, 1)).body.ticket, b = (await start(ip, 2)).body.ticket;
-    for (const [ticket, id] of [[a, 'resp_1'], [b, 'resp_2']]) {
-      await script([{ url: endpoint + '/' + id, method: 'GET', body: { id, status: 'in_progress' } }]);
+    for (const ticket of [a, b]) {
       assert.equal((await post(ip, { ticket })).body.status, 'pending');
     }
   });
 
   test(`${entry} pins the public model and refunds a reordered analysis on ticket check`, { timeout: 30000 }, async t => {
-    const { script, post, calls, output } = await publicServer(t, entry, {
+    const { script, opened, post, answer, calls, output } = await publicServer(t, entry, {
       BABEL_TRUST_PROXY: '0', BABEL_PARSE_DAILY_LIMIT_PER_IP: '1'
     });
     const visitor = '203.0.113.1';
     const rawOutput = JSON.stringify(reordered);
 
-    await script([{ url: endpoint, method: 'POST', body: { id: 'resp_a', status: 'queued' } }]);
+    await script([opened('a')]);
     const started = await post(visitor, { ...costlier, sentence, start: true });
     assert.equal(started.status, 200, output());
-    assert.equal(calls.length, 1, 'one call, to OpenAI');
+    assert.equal(calls.length, 1, 'one call, to Anthropic');
     assert.equal(calls[0].url, endpoint);
-    assert.equal(calls[0].request.model, 'gpt-6.1-sol');
-    assert.equal(calls[0].request.reasoning.effort, 'high');
+    assert.equal(calls[0].request.model, 'claude-opus-5-6');
+    assert.deepEqual(calls[0].request.output_config, { effort: 'medium' });
+    assert.equal(calls[0].request.stream, true);
     const ticket = JSON.parse(Buffer.from(started.body.ticket.split('.')[0], 'base64url').toString('utf8'));
     assert.equal(ticket.framework, 'minimalism');
-    assert.equal(ticket.modelId, 'openai:gpt-6.1-sol');
-    assert.deepEqual(ticket.settings, { 'reasoning.effort': 'high' });
+    assert.equal(ticket.modelId, 'anthropic:claude-opus-5-6');
+    assert.deepEqual(ticket.settings, { 'output_config.effort': 'medium' });
 
-    await script([{ url: `${endpoint}/resp_a`, method: 'GET', body: { id: 'resp_a', status: 'completed', model: 'gpt-6.1-sol',
-      output: [{ type: 'message', content: [{ type: 'output_text', text: rawOutput }] }],
-      usage: { input_tokens: 11, output_tokens: 22, total_tokens: 33 } } }]);
-    const failed = await post(visitor, { ticket: started.body.ticket });
+    const failed = await answer('a', anthropicEvents(rawOutput), visitor, started.body.ticket);
     assert.equal(failed.status, 502, output());
     assert.equal(failed.body.analyses, undefined);
     assert.equal(failed.body.error.code, 'BAD_MODEL_RESPONSE');
@@ -289,7 +294,7 @@ for (const entry of ['server/index.js', 'api/parse.js']) {
     assert.doesNotMatch(JSON.stringify(failed.body), /test-only-provider-key/);
 
     // The failure gave the student's parse back: the next start is admitted, and only then is the day's one parse used.
-    await script([{ url: endpoint, method: 'POST', body: { id: 'resp_b', status: 'queued' } }]);
+    await script([opened('b')]);
     assert.equal((await post(visitor, { sentence, start: true })).status, 200, output());
     const refused = await post(visitor, { sentence, start: true });
     assert.equal(refused.status, 429);
@@ -297,7 +302,7 @@ for (const entry of ['server/index.js', 'api/parse.js']) {
   });
 
   test(`${entry} gives each visitor five parses within the site total and still answers checks`, { timeout: 30000 }, async t => {
-    const { script, post, calls, start, output } = await publicServer(t, entry, { BABEL_PARSE_DAILY_LIMIT_TOTAL: '7' });
+    const { post, calls, start, output } = await publicServer(t, entry, { BABEL_PARSE_DAILY_LIMIT_TOTAL: '7' });
     // Requests Babel refuses use none of the visitor's parses.
     for (const sentence of ['a'.repeat(601), ' ', 'b'.repeat(601), 'c'.repeat(601), 'd'.repeat(601), 'e'.repeat(601)]) {
       const refused = await post('203.0.113.1', { sentence, start: true });
@@ -317,7 +322,6 @@ for (const entry of ['server/index.js', 'api/parse.js']) {
     assert.equal(calls.length, 5, 'a refused parse calls no provider');
 
     // Checks start nothing, so a visitor who has used today's parses still finishes them.
-    await script([{ url: `${endpoint}/resp_5`, method: 'GET', body: { id: 'resp_5', status: 'in_progress' } }]);
     const check = await post('203.0.113.1', { ticket });
     assert.deepEqual(check.body, { status: 'pending', ticket });
 
@@ -331,7 +335,7 @@ for (const entry of ['server/index.js', 'api/parse.js']) {
   });
 
   test(`${entry} refunds a failed parse once per ticket while the site total counts all but refused starts`, { timeout: 30000 }, async t => {
-    const { script, post, calls, start, output } = await publicServer(t, entry, { BABEL_PARSE_DAILY_LIMIT_TOTAL: '8' });
+    const { script, post, calls, start, answer, output } = await publicServer(t, entry, { BABEL_PARSE_DAILY_LIMIT_TOTAL: '8' });
     const refusedCreation = { status: 400, body: { error: { type: 'invalid_request_error', message: 'Scripted refusal' } } };
     const startRefused = async visitor => {
       const refused = await post(visitor, { sentence: 'Mia laughed.', start: true });
@@ -356,20 +360,13 @@ for (const entry of ['server/index.js', 'api/parse.js']) {
     await startRefused(visitor);
 
     // A started parse that fails at its check gives its parse back once, however often it is checked.
-    const failedResponse = { id: 'resp_5', status: 'failed', model: 'gpt-6.1-sol', output: [], error: { message: 'Scripted failure' } };
-    for (let check = 0; check < 2; check++) {
-      await script([{ url: `${endpoint}/resp_5`, method: 'GET', body: failedResponse }]);
-      const failed = await post(visitor, { ticket: tickets[4] });
-      assert.ok(failed.status >= 400 && failed.status !== 503, JSON.stringify(failed.body));
-    }
+    const failed = await answer('answer_5', anthropicError, visitor, tickets[4]);
+    assert.equal(failed.body.error.code, 'PROVIDER_UNAVAILABLE', JSON.stringify(failed.body));
+    assert.deepEqual((await post(visitor, { ticket: tickets[4] })).body.error.code, failed.body.error.code);
     assert.equal((await start(visitor, 6)).status, 200, 'the failed check gave one parse back');
     await startRefused(visitor);
 
-    // A check Babel could not make, and a forged ticket, give nothing back.
-    await script([{ url: `${endpoint}/resp_4`, method: 'GET', status: 500, body: { error: { message: 'Scripted outage' } } }]);
-    const unavailable = await post(visitor, { ticket: tickets[3] });
-    assert.equal(unavailable.status, 503);
-    assert.equal(unavailable.body.error.code, 'CHECK_UNAVAILABLE');
+    // A forged ticket gives nothing back.
     assert.equal((await post(visitor, { ticket: 'nonsense' })).body.error.code, 'INVALID_TICKET');
     await startRefused(visitor);
 

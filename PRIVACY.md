@@ -7,8 +7,9 @@ are kept permanently for research and may be published. They are stored without
 your IP address or any other identifier, so they can't be traced back to you, or
 found and deleted for you. Don't type personal information.
 
-**Who handles your sentence.** It is sent to OpenAI to generate the tree, under
-[OpenAI's API data policy](https://developers.openai.com/api/docs/guides/your-data).
+**Who handles your sentence.** It is sent to Anthropic, whose model Claude
+generates the tree. Anthropic keeps it for up to 30 days, or longer if it breaks
+[Anthropic's rules](https://privacy.claude.com/en/articles/7996866-how-long-do-you-store-my-organization-s-data).
 The site runs on Vercel.
 
 **Limits.** When you submit a sentence, Babel uses a temporary first-party
@@ -16,8 +17,9 @@ cookie to give browsers on the same network separate allowances. It contains
 a random identifier, expires at midnight UTC and is sent only to Babel’s
 parse endpoint. If cookies are blocked, browsers on the same network share
 one allowance. The counter store keeps counts under hashes of the identifier
-and network address for up to two days. The research archive receives none
-of these identifiers.
+and network address for up to two days. The same store holds a finished tree
+under a random name for a day, so that your browser can collect it. The
+research archive receives none of these identifiers.
 
 **Your Tree Bank** stays in this browser. Babel keeps your saved analyses,
 titles, notes, galleries and recently deleted trees here. A full backup
