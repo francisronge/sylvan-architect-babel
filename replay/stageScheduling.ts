@@ -100,7 +100,7 @@ export const finalizeStageReplay = (
   let structuralSteps = steps.map(stripSemanticPayloadFromMicrostep);
   if (plannedStage) {
     const placements = planStageRelations(compilation, stage);
-    const { relationPlacements, getMovementCreatedLandingHostNodeIds, getMovementCreatedLandingHostPaths, getMovementPiedPipedNodeIds, transitionHostNodeIds } = placements;
+    const { relationPlacements, getMovementCreatedLandingHostNodeIds, getMovementCreatedLandingHostPaths, getMovementPiedPipedNodeIds, transitionHostNodeIds, joiningPath, standingSourcesByIndex } = placements;
     const transitionNodeIds = new Set([...nonMovementTransitionNodeIds.values()].flatMap(ids => [...ids]));
     // A construction step for a claim's new parent can also complete ordinary
     // attachments: material that parent, or a surviving parent it regroups,
@@ -335,7 +335,9 @@ export const finalizeStageReplay = (
         placement.authoredTargetNodeIds.map(nodeId => findParentNodeIdInForest(workspaceRoots, nodeId))
           .filter(parentId => parentId && structuralProducers.has(parentId) && !landingHostIds.has(parentId))
           .forEach(parentId => attachmentPrerequisites.push(parentId));
-      return [...placement.relationAnchorNodeIds, ...attachmentPrerequisites].filter(nodeId => relationProducers.get(nodeId) !== placement.relationIndex);
+      const standing = standingSourcesByIndex.get(placement.relationIndex);
+      const anchors = placement.relationAnchorNodeIds.map(nodeId => standing?.get(nodeId) ?? nodeId);
+      return [...anchors, ...attachmentPrerequisites].filter(nodeId => relationProducers.get(nodeId) !== placement.relationIndex);
     };
     // A movement's other current anchors are context: its moment neither
     // waits for them nor builds them early.
@@ -394,6 +396,14 @@ export const finalizeStageReplay = (
           && placement.sourceNodeIds.some(sourceId => subtreeIds(parentId).includes(sourceId)))
         .forEach(parentId => landingCompletions.set(parentId, [...new Set([...(landingCompletions.get(parentId) ?? []), placement.relationIndex])]));
     });
+    // A claim about parts of one tree, such as Agree between a head and its
+    // goal, holds only once they share that tree: it waits for the merge that
+    // joins its anchors, unless that merge needs a moment that plays later.
+    const joiningMerge = (placement: RelationPlacement): string[] => {
+      const joinId = joiningPath(placement).at(-1);
+      return joinId && structuralProducers.has(joinId)
+        && producingRelations(joinId).every(owner => owner === placement.relationIndex || playsAfter(placement.relationIndex, owner)) ? [joinId] : [];
+    };
     const completingMovements = (step: PlaybackStep): { relationIndex: number; phraseId: string }[] => {
       const targetNodeId = stepOwnerId(step);
       return (step.sourceNodeIds || []).filter(nodeId => nodeId !== step.targetNodeId)
@@ -620,7 +630,7 @@ export const finalizeStageReplay = (
       while (relationDue(through)) {
         const placement = orderedPlacements[nextRelation++];
         latestAuthored = Math.max(latestAuthored, placement.relationIndex);
-        const requiredIds = requiredNodeIds(placement, availableNodeIds);
+        const requiredIds = [...requiredNodeIds(placement, availableNodeIds), ...joiningMerge(placement)];
         const missing = Array.from(new Set(requiredIds.flatMap(nodeId => ensureNodeAvailable(nodeId, placement.relationIndex))));
         if (missing.length) {
           const message = `${timingConflictSubject(placement)} requires ${describeUnavailable(missing)}. No Replay order provides it first, so authored relation order is kept; unavailable structure is not introduced early.`;

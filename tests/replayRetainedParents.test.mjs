@@ -421,7 +421,8 @@ describe('Landings that keep their original IDs', () => {
     assert(first < agree && agree < movement, 'T is selected before Agree, which plays before the movement');
     const moved = frameStructure(stage[movement].step), before = frameStructure(stage[movement - 1].step);
     assert.equal(before.parent.get('vHead'), 'vInner', 'before the movement v stays in vP');
-    assert(!before.displayed.has('finiteHead') && !before.displayed.has('tInner'));
+    assert(!before.displayed.has('finiteHead'), 'the complex head belongs to the movement');
+    assert(frameStructure(stage[agree].step).displayed.has('tInner'), 'T has merged with vP before it agrees into it');
     assert.equal(moved.parent.get('vHead'), 'finiteHead', 'the movement moment lands v in the complex head');
     assert(moved.displayed.has('vHeadLower') && moved.displayed.has('tInner'));
     assert.deepEqual(checkNoEarlyReveal(replay, record), []);

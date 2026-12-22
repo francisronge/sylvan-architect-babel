@@ -1,5 +1,6 @@
 /** Resolve the exact node visibility and attachment owned by each relation moment. */
 import { type ResolvedRelationLink } from '../relationLinks.ts';
+import { type SyntaxNode } from '../types.ts';
 import type { ReplayCompilation } from './compilationContext.ts';
 import { buildAuthoredRelationLinksForFrames, isRenderableReplayRelation } from './frameRelations.ts';
 import { isHeadLikeResolvedRelation, isResolvedMovementLink, normalizeTrajectoryKind } from './movementLinks.ts';
@@ -131,6 +132,67 @@ export const planStageRelations = (compilation: ReplayCompilation, stage: Replay
     .map((relation, relationIndex) => resolveRelationPlacement(relation, relationIndex))
     .filter((placement): placement is RelationPlacement => Boolean(placement))
     .sort((left, right) => left.relationIndex - right.relationIndex);
+  // A claim authored before a movement may name the lower copy that only the
+  // movement introduces: "T agrees with the subject in its base position" beside
+  // "the subject raises". Until the movement plays, the moving phrase still
+  // stands in that position, so the claim holds of it there and keeps its
+  // authored place. A claim that also names the landing needs the movement.
+  // Each entry maps the copy's nodes to the standing phrase's, part by part.
+  const standingSourcesByIndex = new Map<number, Map<string, string>>();
+  const pairParts = (copy: SyntaxNode, standing: SyntaxNode): [string, string][] | null => {
+    const parts = copy.children || [], standingParts = standing.children || [];
+    if (parts.length !== standingParts.length)
+      return null;
+    const inner = parts.map((part, slot) => pairParts(part, standingParts[slot]));
+    return inner.some(pairs => !pairs) ? null : [[copy.id, standing.id], ...inner.flatMap(pairs => pairs!)];
+  };
+  relationPlacements.filter(ownsTrajectoryPlacement).forEach(({ relation, relationIndex }) => {
+    (relation.recoveredMovements ?? [relation.recoveredMovement]).forEach(movement => {
+      if (!movement?.transition || movement.sourceNodeId === movement.priorSourceNodeId)
+        return;
+      const copy = findNodeByIdInForest(workspaceRoots, movement.sourceNodeId);
+      const standing = findNodeByIdInForest(previousFrameWorkspaceRoots, movement.priorSourceNodeId);
+      const pairs = copy && standing && pairParts(copy, standing);
+      if (!pairs)
+        return;
+      const copyIds = new Set(pairs.map(([copyId]) => copyId));
+      const landing = new Set(collectSyntaxSubtreeNodeIds(findNodeByIdInForest(workspaceRoots, movement.targetNodeId)));
+      relationPlacements.filter(claim => claim.relationIndex < relationIndex && !ownsTrajectoryPlacement(claim)
+        && claim.relationAnchorNodeIds.some(id => copyIds.has(id))
+        && !claim.relationAnchorNodeIds.some(id => landing.has(id))).forEach(claim =>
+        standingSourcesByIndex.set(claim.relationIndex, new Map([...standingSourcesByIndex.get(claim.relationIndex) ?? [], ...pairs])));
+    });
+  });
+  const ancestorIds = (nodeId: string): string[] => {
+    const parentId = findParentNodeIdInForest(workspaceRoots, nodeId);
+    return parentId ? [parentId, ...ancestorIds(parentId)] : [];
+  };
+  // Where a claim's anchors stand when it plays. A phrase that keeps its ID when
+  // it moves still stands in its lower position for a claim authored before.
+  const standingAnchorIds = (claim: RelationPlacement): string[] => {
+    const lower = new Map(relationPlacements.filter(placement => placement.relationIndex > claim.relationIndex && ownsTrajectoryPlacement(placement))
+      .flatMap(({ relation }) => relation.recoveredMovements ?? [relation.recoveredMovement]).flatMap(movement => {
+        if (!movement?.transition || movement.targetNodeId !== movement.priorSourceNodeId)
+          return [];
+        const landing = findNodeByIdInForest(workspaceRoots, movement.targetNodeId), copy = findNodeByIdInForest(workspaceRoots, movement.sourceNodeId);
+        return landing && copy && pairParts(landing, copy) || [];
+      }));
+    return claim.relationAnchorNodeIds.map(id => lower.get(id) ?? id);
+  };
+  // Every node above an anchor of a claim about parts of one tree, ending with
+  // the one that joins them all. A join inside a tree the earlier stage already
+  // built, such as a relative clause adjoined to a noun deep in the clause,
+  // extends no root: it keeps its own place in construction and joins nothing here.
+  const joiningPath = (claim: RelationPlacement): string[] => {
+    const anchorIds = ownsTrajectoryPlacement(claim) ? [] : standingAnchorIds(claim);
+    if (anchorIds.length < 2)
+      return [];
+    const paths = anchorIds.map(id => [id, ...ancestorIds(id)]);
+    const joinId = paths[0].find(id => paths.every(path => path.includes(id)));
+    if (!joinId || ancestorIds(joinId).some(id => findNodeByIdInForest(previousFrameWorkspaceRoots, id)))
+      return [];
+    return [...new Set(paths.flatMap(path => path.slice(1, path.indexOf(joinId))).filter(id => id !== joinId)), joinId];
+  };
   const landingHostPaths = new Map<string, string[]>();
   const landingHostPath = (placement: RelationPlacement, authoredTargetNodeId: string): string[] => {
     const key = `${placement.relationIndex}\u0000${authoredTargetNodeId}`;
@@ -164,6 +226,17 @@ export const planStageRelations = (compilation: ReplayCompilation, stage: Replay
         const prerequisites = [...candidate.relationAnchorNodeIds, ...landingContext];
         return prerequisites.some(id => collectSyntaxSubtreeNodeIds(findNodeByIdInForest(workspaceRoots, id)).includes(contextId));
       });
+    // A claim about parts of one tree, such as Agree between a head and its
+    // goal, needs every merge up to the one that joins its anchors. When it is
+    // authored before this movement those merges are ordinary construction; a
+    // claim naming the landing, a part of it or its complex needs the movement.
+    const earlierClaimNeedsMerge = (contextId: string): boolean => {
+      const complexIds = [authoredTargetNodeId, ...ancestorIds(authoredTargetNodeId)];
+      const landedIds = new Set([...collectSyntaxSubtreeNodeIds(findNodeByIdInForest(workspaceRoots, authoredTargetNodeId)),
+        ...complexIds.slice(0, Math.max(0, complexIds.indexOf(contextId)))]);
+      return relationPlacements.some(candidate => candidate.relationIndex < placement.relationIndex
+        && !standingAnchorIds(candidate).some(id => landedIds.has(id)) && joiningPath(candidate).includes(contextId));
+    };
     // Include only the new ancestor path needed to join the landing to
     // the source workspace. An old, separately selected head in the
     // landing complex does not yet attach it to that workspace.
@@ -189,7 +262,7 @@ export const planStageRelations = (compilation: ReplayCompilation, stage: Replay
         && !(structuralParent!.children || []).some(child => child.id === branchNodeId)
         && (structuralParent!.children || []).length > 1
         && !(trajectoryDisplayKind === 'phrasal' && piedPipedPhrase(workspaceRoots, previousFrameWorkspaceRoots, authoredTargetNodeId, priorSourceIds).hostIds.includes(parentNodeId))
-        && earlierRelationNeedsContext(parentNodeId);
+        && (earlierRelationNeedsContext(parentNodeId) || earlierClaimNeedsMerge(parentNodeId));
     });
   }
   const getMovementCreatedLandingHostPaths = (placement: RelationPlacement) => placement.authoredTargetNodeIds.map(id => landingHostPath(placement, id)).filter(path => path.length);
@@ -289,7 +362,9 @@ export const planStageRelations = (compilation: ReplayCompilation, stage: Replay
     frameHasTreeTransition,
     getMovementCreatedLandingHostPaths,
     getMovementPiedPipedNodeIds,
-    transitionHostNodeIds
+    transitionHostNodeIds,
+    joiningPath,
+    standingSourcesByIndex
   };
 };
 
