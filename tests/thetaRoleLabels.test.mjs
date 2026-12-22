@@ -137,6 +137,22 @@ describe('Pairing labels and participants', () => {
       values: { argument: ['Theme'] } }), undefined);
   });
 
+  test('a stated role is the only role: helper anchors get none and field names never become roles', () => {
+    const relation = 'Theta-role assignment';
+    assert.deepEqual(rows(grid({ relation, anchors: { predicate: 'v', mediator: 'pp', argument: 'object' }, values: { role: 'thing awaited' } })),
+      [['object', 'thing awaited']]);
+    assert.deepEqual(rows(grid({ relation, anchors: { predicate: 'v', roleBearer: 'object' }, values: { role: 'goal' } })), [['object', 'goal']]);
+    // Of a phrase and the argument inside it, the argument bears the role.
+    const nested = [{ id: 'vp', label: 'V', children: [leaf('v', 'V'), { id: 'to-john', label: 'P', children: [leaf('to', 'P'), leaf('john', 'D')] }] }];
+    const claim = { relation, anchors: { predicate: 'v', argumentPhrase: 'to-john', roleBearer: 'john' }, values: { role: 'goal' } };
+    const items = compileRelationRenderPlan([{ statement: 'state', stageRecord: 'record', relations: [claim], workspaceForest: nested }]).frames[0].items;
+    assert.deepEqual(rows(items.find(item => item.plaqueStyle === 'theta-grid')), [['john', 'goal']]);
+    // One role and two separate candidates stay neutral; without a stated role the field names are the roles.
+    assert.equal(grid({ relation: 'theta assignment', anchors: { predicate: 'v', one: 'subject', other: 'object' }, values: { role: 'goal' } }), undefined);
+    assert.deepEqual(rows(grid({ relation: 'theta assignment', anchors: { predicate: 'v', speaker: 'subject', content: 'object' } })),
+      [['subject', 'Speaker'], ['object', 'Content']]);
+  });
+
   test('a role-label list that names each argument field pairs each label with its field', () => {
     // The literals name the fields, so the pairing is by name rather than by position.
     for (const relation of ['UnregisteredAnalysis', 'theta assignment']) {

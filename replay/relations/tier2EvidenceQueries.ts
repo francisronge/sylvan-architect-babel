@@ -358,7 +358,24 @@ export const literalThetaRoles = (evidence: Tier2FacetEvidence): Array<{ nodeId:
 // Capitalises the first UTF-16 code unit, not the first code point as caseSurfaceInitial does.
 const anchorNameRoleLabel = (key: string): string => key.charAt(0).toUpperCase() + key.slice(1);
 
-/** The exact ThetaAssignment contract also permits its open anchor names as role labels. */
+/** Drops every node that contains another listed one: of "to John" and "John", John. */
+const innermost = <T extends { nodeId: string }>(forest: readonly SyntaxNode[], candidates: T[]): T[] => {
+  const containing = new Set<string>();
+  const visit = (node: SyntaxNode, ancestors: string[]) => {
+    const id = String(node.id ?? '');
+    if (candidates.some(({ nodeId }) => nodeId === id)) ancestors.filter(ancestor => ancestor !== id).forEach(ancestor => containing.add(ancestor));
+    node.children?.forEach(child => visit(child, [...ancestors, id]));
+  };
+  forest.forEach(root => visit(root, []));
+  return candidates.filter(({ nodeId }) => !containing.has(nodeId));
+};
+
+/**
+ * The exact ThetaAssignment contract also permits its open anchor names as role
+ * labels, when the claim states no role among its values. A stated role is the
+ * role: an anchor that only helps the assignment (a mediating head, say) gets
+ * none, and the relation's details still list it.
+ */
 export function nativeThetaRoles(evidence: Tier2FacetEvidence): { roles: Array<{ nodeId: string; label: string }>; error?: never } | { roles?: never; error: string } {
   const explicitArguments = evidence.currentAnchors['theta.arguments'];
   const explicitRoles = explicitArguments?.length ? literalThetaRoles(evidence)?.map(role => {
@@ -368,7 +385,9 @@ export function nativeThetaRoles(evidence: Tier2FacetEvidence): { roles: Array<{
     return entry ? { ...role, label: anchorNameRoleLabel(entry.key) } : role;
   }) : undefined;
   if (explicitArguments?.length && !explicitRoles) return { error: 'Theta arguments require exactly one authored role label per argument' };
+  const statedRoles = (evidence.authoredValues ?? []).filter(entry => entry.concepts.includes('role.label')).flatMap(entry => [...entry.items]);
   const roles = [...(explicitRoles ?? [])];
+  const unnamed: Array<{ nodeId: string }> = [];
   for (const entry of evidence.authoredCurrentAnchors ?? []) {
     if (entry.key.toLowerCase() === 'predicate' || entry.concepts.some(concept =>
       ['predicate', 'predicate.context', 'theta.arguments'].includes(concept))) continue;
@@ -376,10 +395,21 @@ export function nativeThetaRoles(evidence: Tier2FacetEvidence): { roles: Array<{
     if (matches.length > 1 || (matches.length === 1 && (matches[0].items.length !== entry.items.length || matches[0].items.some(label => !label.trim())))) {
       return { error: 'Theta role literals require one unambiguous same-name value per argument' };
     }
+    if (!matches.length && statedRoles.length) {
+      unnamed.push(...entry.items.map(nodeId => ({ nodeId })));
+      continue;
+    }
     entry.items.forEach((nodeId, index) => roles.push({
       nodeId,
       label: matches[0]?.items[index] ?? anchorNameRoleLabel(entry.key)
     }));
+  }
+  if (!roles.length && unnamed.length) {
+    const bearers = innermost(evidence.currentForest, unnamed);
+    if (bearers.length !== 1 || statedRoles.length !== 1 || !statedRoles[0].trim()) {
+      return { error: 'A stated theta role requires one argument that can bear it' };
+    }
+    return { roles: [{ nodeId: bearers[0].nodeId, label: statedRoles[0] }] };
   }
   return roles.length ? { roles } : { error: 'A theta grid requires at least one authored role association' };
 }
