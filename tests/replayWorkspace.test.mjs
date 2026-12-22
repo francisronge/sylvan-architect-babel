@@ -114,6 +114,24 @@ test('text matching compares words as the parser does, ignoring edge punctuation
   assert.deepEqual(buildReplayWorkspace(step(['n'], { replayCanvasData: punctuated }), ['the', 'cat']).lexicalArray, ['the']);
 });
 
+test('a word is no longer to come once the item that will spell it is in the tree', () => {
+  const farmer = JSON.parse(readFileSync(new URL('../public/farmer-tree.json', import.meta.url), 'utf8'));
+  const bundle = farmer.bundle ?? farmer, { derivationStages } = bundle.analyses[0];
+  const steps = buildPlaybackStepsFromDerivationFrames({ frames: adaptDerivationStagesForReplay(derivationStages), replayPlan: buildDerivationReplayPlan({ derivationStages }) });
+  const holdsEat = object => object.word === 'eat' || (object.children ?? []).some(holdsEat);
+  const workspaces = steps.map(current => buildReplayWorkspace(current, bundle.inputTokens, derivationStages.at(-1))).filter(Boolean);
+  assert(workspaces.some(({ objects }) => objects.some(holdsEat)));
+  for (const { objects, lexicalArray } of workspaces) assert.equal(lexicalArray.includes('ate'), !objects.some(holdsEat));
+});
+
+test('a repeated item without a lineage does not claim one of two later spellings', () => {
+  const spelled = { statement: '', stageRecord: '', relations: [], realizations: [{ nodeIds: ['a'], tokenIndices: [0] }, { nodeIds: ['b'], tokenIndices: [2] }],
+    workspaceForest: [{ id: 'r', label: 'X', children: [leaf('a', 'V', 'go'), leaf('b', 'V', 'go')] }] };
+  const early = { id: 'r', label: 'X', children: [leaf('other', 'V', 'go'), leaf('b', 'V', 'go')] };
+  assert.deepEqual(buildReplayWorkspace(step(['other'], { replayCanvasData: early }), ['went', 'and', 'goes'], spelled).lexicalArray, ['went', 'and', 'goes']);
+  assert.deepEqual(buildReplayWorkspace(step(['b'], { replayCanvasData: early }), ['went', 'and', 'goes'], spelled).lexicalArray, ['went', 'and']);
+});
+
 test('a symbol word stays in the lexical array until selected; punctuation never appears', () => {
   const symbolCanvas = { id: 'r', label: 'X', children: [{ id: 'v', label: 'V', word: 'go' }] };
   assert.deepEqual(buildReplayWorkspace(step(['v'], { replayCanvasData: symbolCanvas }), ['go', '🙂', '!']).lexicalArray, ['🙂']);

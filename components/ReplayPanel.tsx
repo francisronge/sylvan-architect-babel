@@ -95,7 +95,7 @@ const buildStepDetails = (
   // A construction step's one unlabelled line (D + N → DP) restates what its
   // workspace bracketing shows, where the new object's brackets are marked.
   const constructionLine = activeStep?.replayKind === 'micro' && activeReplaySupportLines.length === 1 && !activeReplaySupportLines[0].label;
-  const workspace = buildReplayWorkspace(activeStep, inputTokens);
+  const workspace = buildReplayWorkspace(activeStep, inputTokens, derivationStages?.at(-1));
   // A stage's own step shows its statement as every smaller step does, as the
   // stage's line above its Stage Record, not as a labelled detail.
   const macroStatement = activeStep?.replayKind === 'macro'
