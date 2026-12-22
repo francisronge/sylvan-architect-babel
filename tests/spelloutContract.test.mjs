@@ -551,3 +551,15 @@ test('a spell-out attempt keeps authored relation role order through its saved p
     assert.deepEqual(steps(bundle), steps(app));
   } finally { fs.rmSync(outputPath, { recursive: true, force: true }); }
 });
+
+test('punctuation alone is analyzed as a silent head or as a word, and Replay can play either', () => {
+  for (const [head, tokens] of [[{ id: 'c', label: 'C[Q]', silent: true, children: [] }, []], [leaf('mark', '?'), ['?']]]) {
+    const converted = convertOne(oneStage([head]), '?');
+    assert.ok(converted.ok, JSON.stringify(converted.diagnostics));
+    assert.deepEqual(converted.inputTokens, tokens);
+    const parsed = normalize(converted.analysis, '?', converted.inputTokens);
+    assert.ok(buildReplaySnapshotProjection({ ...parsed, sentence: '?' }));
+  }
+  assert.throws(() => normalize(oneStage([{ id: 'c', label: 'C', silent: true, children: [] }]), 'Mia laughed.', ['Mia', 'laughed']),
+    error => error.failure?.ruleId === 'SURFACE_ORDER_EXACT', 'a silent tree never stands for a sentence with words');
+});

@@ -100,12 +100,10 @@ test('a request that names no framework is analyzed under Minimalism', () => {
   assert.equal(validateParseBody({ ...body, framework: 'xbar' }).framework, 'xbar');
 });
 
-test('a sentence without a single word is refused before a model or an allowance sees it', () => {
-  const request = sentence => () => validateParseBody({ sentence, modelId: 'openai:gpt-6-astra' });
-  for (const wordless of ['...', '?', ' — ', '❤️']) {
-    assert.throws(request(wordless), error => error.code === 'INVALID_REQUEST' && error.failure.ruleId === 'REQUEST_SENTENCE_WORDS', wordless);
+test('any input that is not blank goes to the model, whatever it is written in', () => {
+  for (const sentence of ['ok', '猫', 'राम', '123', '🐷🍽️', '❤️', '...', '?', ' — ']) {
+    assert.equal(validateParseBody({ sentence, modelId: 'openai:gpt-6-astra' }).sentence, sentence);
   }
-  for (const words of ['ok', '猫', '123', 'เธอ ❤️', 'राम']) assert.doesNotThrow(request(words), words);
 });
 
 test('a ticket check that fails after the spell-out check keeps the derived word list, as a long request does', async () => {
