@@ -47,6 +47,9 @@ export default function Export({saved,backup}:Props){
   const [pressStep,request]=useState(FINISHED);
   const [progress,count]=useState<number|null>(null);
   const [error,fail]=useState('');
+  // A failed drawing stays failed, so another try needs a new press.
+  const [press,renew]=useState(0);
+  const [undrawn,spoil]=useState(false);
   const [downloaded,done]=useState(false);
   const pending=useRef<Request>(null);
   const controller=useRef<AbortController>(null);
@@ -69,7 +72,12 @@ export default function Export({saved,backup}:Props){
     if(pending.current){
       pending.current.reject(new Error(message));
       pending.current=null;
-    }else fail(message);
+      renew(n=>n+1);
+    }else{spoil(true);fail(message);}
+  }
+  function retry(){
+    spoil(false);fail('');
+    renew(n=>n+1);
   }
   function cancel(){
     controller.current?.abort();
@@ -81,6 +89,7 @@ export default function Export({saved,backup}:Props){
 
   function choose(index:number){
     done(false);fail('');
+    if(undrawn)retry();
     seek(index);
     request(index);
   }
@@ -133,13 +142,13 @@ export default function Export({saved,backup}:Props){
     {kind}<span>{sizes[kind]}</span>
   </label>;
   return <div className="lib-export">
-    <Press saved={saved} step={pressStep} ready={receive} failed={failed}/>
+    <Press key={press} saved={saved} step={pressStep} ready={receive} failed={failed}/>
     <div className="lib-format">
       <fieldset><legend>{total>1?'This step':'Image'}</legend>{option('PNG')}{option('SVG')}</fieldset>
       {total>1&&<fieldset><legend>Whole Replay</legend>{option('MP4')}{option('GIF')}{option('ZIP')}</fieldset>}
     </div>
     <div className="lib-sample">
-      {preview?<Preview image={preview.svg}/>:<div className="lib-proof" role="status">Drawing the tree…</div>}
+      {preview?<Preview image={preview.svg}/>:<div className="lib-proof" role="status">{!undrawn&&'Drawing the tree…'}</div>}
       {total>1&&<div className="lib-proof-turn">
         <button aria-label="Previous step" disabled={busy||!selected} onClick={()=>choose(selected-1)}><ChevronLeft size={18}/></button>
         <input type="range" value={selected} aria-label="Replay step" min={0} max={total-1} disabled={busy}
@@ -154,7 +163,7 @@ export default function Export({saved,backup}:Props){
         </details>
       </div>
     </div>
-    {error&&<p role="alert">{error}</p>}
+    {error&&<p role="alert">{error}{undrawn&&<> <button onClick={retry}>Try again</button></>}</p>}
     <footer>
       {busy?<>
         <span role="status">{single(format)?'Preparing '+format+'…':'Preparing frame '+Math.min(total,progress+1)+' of '+total}</span>
