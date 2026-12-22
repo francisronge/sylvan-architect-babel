@@ -696,9 +696,20 @@ test('a phrase folds into a triangle, one that must stay open says why beside it
   assert.equal(await triangles.count(),0);
   await press(label(/^DP/).first());
   await answer.waitFor({state:'detached'});
+  await page.evaluate(()=>{
+    window.covers=[];
+    const stage=document.querySelector('svg[data-babel-tree]').parentElement;
+    new MutationObserver(()=>{
+      const cover=stage.querySelector('[role=status][aria-label=Loading]')?.parentElement;
+      if(cover)window.covers.push(getComputedStyle(cover).backgroundColor);
+    }).observe(stage,{childList:true});
+  });
   await button('Triangle').tap();
   // The subject folds where it lands and where it started.
   await page.waitForFunction(()=>document.querySelectorAll('.babel-folded-phrase').length===2);
+  const covers=await page.evaluate(()=>window.covers);
+  assert.ok(covers.length,'the fold should wait for its new layout');
+  assert.deepEqual([...new Set(covers)],['rgba(0, 0, 0, 0)'],'the tree must stay in view while its fold is laid out');
   assert.ok(await marks.count()>0);
   // Its arrow ends under the words, not at the label through the triangle.
   const gap=await graphic.evaluate(svg=>{
