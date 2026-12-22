@@ -124,6 +124,30 @@ test('a word is no longer to come once the item that will spell it is in the tre
   for (const { objects, lexicalArray } of workspaces) assert.equal(lexicalArray.includes('ate'), !objects.some(holdsEat));
 });
 
+test('a T that ends up spelled "did" is no longer to come once T is in the tree', () => {
+  const sentence = ['What', 'did', 'you', 'buy'];
+  const finished = (high, realizations) => ({ statement: '', stageRecord: '', relations: [], ...(realizations ? { realizations } : {}), workspaceForest: [{ id: 'cp', label: 'C', children: [
+    { id: 'c', label: 'C', children: [{ id: 't-high', label: 'T', lineageId: 'past', ...high }, leaf('c0', 'C', '', { silent: true })] },
+    { id: 'tp', label: 'T', children: [leaf('t-low', 'T', '', { silent: true, lineageId: 'past' }), leaf('v', 'V', 'buy')] }] }] });
+  const early = low => ({ id: 'tp', label: 'T', children: [{ id: 't-low', label: 'T', lineageId: 'past', ...low }, leaf('v', 'V', 'buy')] });
+  const spellings = { word: finished({ word: 'did' }), group: finished({}, [{ nodeIds: ['t-high'], tokenIndices: [1] }]) };
+  for (const [spelling, end] of Object.entries(spellings)) for (const low of [{}, { silent: true }]) {
+    const array = visible => buildReplayWorkspace(step(visible, { replayCanvasData: early(low) }), sentence, end).lexicalArray;
+    assert.deepEqual(array(['v']), ['What', 'did', 'you'], `${spelling}: T is still to come`);
+    assert.deepEqual(array(['v', 't-low']), ['What', 'you'], `${spelling}: T is selected`);
+  }
+  // In the last stage T is on screen a few steps before the word drawn under it.
+  const spelledLast = { id: 't-high', label: 'T', silent: true, children: [
+    { id: 't-high::__leaf', label: 'did', word: 'did', replayOrigin: { kind: 'word', ownerId: 't-high' } }] };
+  assert.deepEqual(buildReplayWorkspace(step(['t-high'], { replayCanvasData: spelledLast }), sentence, spellings.word).lexicalArray, ['What', 'you', 'buy']);
+});
+
+test('a wordless affix does not claim the word its verb spells', () => {
+  const end = { statement: '', stageRecord: '', relations: [], realizations: [{ nodeIds: ['v', 't'], tokenIndices: [1] }],
+    workspaceForest: [{ id: 'r', label: 'T', children: [leaf('v', 'V', 'eat'), leaf('t', 'T')] }] };
+  assert.deepEqual(buildReplayWorkspace(step(['t'], { replayCanvasData: end.workspaceForest[0] }), ['They', 'ate'], end).lexicalArray, ['They', 'ate']);
+});
+
 test('a repeated item without a lineage does not claim one of two later spellings', () => {
   const spelled = { statement: '', stageRecord: '', relations: [], realizations: [{ nodeIds: ['a'], tokenIndices: [0] }, { nodeIds: ['b'], tokenIndices: [2] }],
     workspaceForest: [{ id: 'r', label: 'X', children: [leaf('a', 'V', 'go'), leaf('b', 'V', 'go')] }] };
