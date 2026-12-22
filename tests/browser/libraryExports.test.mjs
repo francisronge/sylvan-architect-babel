@@ -138,7 +138,13 @@ test('whole-library backup, scoped backup and import work without WebGL, includi
   await confirmation.getByText('Transfer.babel',{exact:true}).waitFor();
   await confirmation.getByRole('button',{name:'Import',exact:true}).click();
   await press('Read '+sentence);
-  assert.equal(await fresh.getByRole('button',{name:'Edit note'}).innerText(),'My working note');
+  // CI has twice stopped here with no sign of why. Say what the reader saw.
+  const note=fresh.getByRole('button',{name:'Edit note'});
+  await note.waitFor().catch(async cause=>{
+    const seen=await fresh.locator('.lib').evaluate(el=>JSON.stringify({...el.dataset})+' '+el.innerText);
+    throw new Error('The imported book did not open. On screen: '+seen,{cause});
+  });
+  assert.equal(await note.innerText(),'My working note');
   await press('Put back');
   await press('Open catalogue');
   await fresh.getByRole('button',{name:'Read Question 1'}).waitFor();
