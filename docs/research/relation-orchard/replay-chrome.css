@@ -2203,16 +2203,26 @@ Constrain images and videos to the parent width and preserve their intrinsic asp
 @media (prefers-reduced-motion: reduce) {
   :where(.babel-render-mount) .privacy-peek { animation: none; }
 }
+@media (max-width: 900px) {
+  :where(.babel-render-mount) .privacy-peek { bottom: calc(1rem + 9rem + env(safe-area-inset-bottom, 0px)); }
+}
 @media (max-width: 640px) {
   :where(.babel-render-mount) .privacy-peek {
     right: max(1rem, env(safe-area-inset-right, 0px));
-    bottom: calc(1rem + 5.75rem + env(safe-area-inset-bottom, 0px));
+    bottom: calc(1rem + 7.25rem + env(safe-area-inset-bottom, 0px));
   }
 }
 
 :where(.babel-render-mount) #root {
   height: 100vh;
   height: 100dvh;
+}
+
+/* In a short window the welcome moves up, so its words keep clear of the
+   sentence box. A window too short for both keeps the words. */
+:where(.babel-render-mount) .empty-workspace { padding-bottom: clamp(0px, 780px - 100vh, 9rem); }
+@media (max-height: 560px) {
+  :where(.babel-render-mount) .empty-workspace-emblem { display: none; }
 }
 
 /* Public Babel's "Press F for fullscreen" hint: in, hold, out over the
