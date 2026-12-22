@@ -28,8 +28,9 @@ Babel as the Tree Bank. All of it is built. What remains:
 ### What launch runs on
 
 - Vercel builds public Babel. Production is paused on purpose.
-- Each visitor gets 5 parses a day and the whole site 20, near $80 in a full
-  month. `BABEL_PARSE_DAILY_LIMIT_TOTAL` raises it. A failed parse is
+- Each visitor gets 5 parses a day and the whole site 100, with at most 1,400 a
+  month, near $185. `BABEL_PARSE_DAILY_LIMIT_TOTAL` and
+  `BABEL_PARSE_MONTHLY_LIMIT_TOTAL` change them. A failed parse is
   given back to the visitor. Counts live in Upstash Redis (`babel-parse-limits`);
   without it, no parse starts.
 - Anthropic's Console stops the key at its monthly spend limit.

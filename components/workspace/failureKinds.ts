@@ -11,8 +11,8 @@ import type { GenerationError } from '../../services/generationState';
  * - noAnswer: no answer came back (timeout, busy, dropped connection). It
  *   offers another try too.
  * - visitorLimit / siteLimit: today's parses are used up, for this visitor or
- *   for everyone. Trying again cannot work until tomorrow, so it offers the
- *   Tree Bank instead.
+ *   for everyone, or the month's are. Trying again cannot work until the limit
+ *   resets, so it offers the Tree Bank instead.
  * - sentence: Babel would not send the sentence. It offers editing it.
  *
  * It reads only Babel's own error code and failure class, which production
@@ -37,7 +37,7 @@ const MODEL_OUTPUT_CLASSES = new Set([
 // missing or out of order, output cut off or malformed, pieces that do not fit):
 // a student needs to know it was the model's slip and that retrying helps, not
 // which rule caught it (Francis, 5 Nov 2026).
-const BROKEN_EXPLANATION = "Something in the model's analysis didn't hold together, so Babel can't draw it. It happens now and then; the same sentence usually works on another try.";
+const BROKEN_EXPLANATION = "The model's analysis didn't hold together, so Babel can't draw it. The same sentence usually works on another try.";
 
 const sentenceExplanation = (error: GenerationError) => {
   const ruleId = error.failure?.ruleId;
@@ -62,6 +62,10 @@ export const describeFailure = (error: GenerationError): FailureCopy => {
     return { kind: 'siteLimit', headline: 'Babel has grown all its trees for today.',
       explanation: 'It makes a set number each day. Come back tomorrow; your Tree Bank is still here.', actions: ['treeBank'] };
   }
+  if (code === 'MONTHLY_CAPACITY_REACHED') {
+    return { kind: 'siteLimit', headline: 'Babel has grown all its trees this month.',
+      explanation: 'It makes a set number each month. Come back on the first; your Tree Bank is still here.', actions: ['treeBank'] };
+  }
   // Babel's own check of the request names a REQUEST_ rule; a provider refusing
   // Babel's request is not the visitor's sentence, so it reads as no answer.
   if (code === 'INVALID_REQUEST' && error.failure?.ruleId?.startsWith('REQUEST_')) {
@@ -72,7 +76,7 @@ export const describeFailure = (error: GenerationError): FailureCopy => {
   }
   if (code === 'PROVIDER_TIMEOUT' || code === 'PROVIDER_DEADLINE_EXCEEDED') {
     return { kind: 'noAnswer', headline: 'No answer came back.',
-      explanation: 'The model took too long this time. Try again; most sentences finish in a few minutes.', actions: ['retry', 'edit'] };
+      explanation: 'The model took too long this time. Try again; most sentences take about a minute.', actions: ['retry', 'edit'] };
   }
   return { kind: 'noAnswer', headline: 'No answer came back.',
     explanation: 'The model may be busy, or the connection dropped. Wait a minute and try again.', actions: ['retry', 'edit'] };

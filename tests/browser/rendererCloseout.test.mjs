@@ -39,8 +39,8 @@ test('the app preserves multiple roots, revised plaques and malformed relation e
         let calls = 0;
         await page.route('**/api/parse', route => { calls++; return route.fulfill({ json: bundle }); });
         await page.goto(server.url);
-        await page.getByRole('textbox', { name: 'Sentence to analyze' }).fill(closeoutSentence);
-        await page.getByRole('button', { name: 'Analyze sentence', exact: true }).click();
+        await page.getByRole('textbox', { name: 'Sentence to analyse' }).fill(closeoutSentence);
+        await page.getByRole('button', { name: 'Analyse sentence', exact: true }).click();
         // A new analysis opens in Replay, Babel's only view; its last frame is the finished tree.
         await page.getByRole('slider', { name: 'Replay frame' }).waitFor();
         if (await page.getByRole('button', { name: 'Pause', exact: true }).count()) await page.getByRole('button', { name: 'Pause', exact: true }).click();

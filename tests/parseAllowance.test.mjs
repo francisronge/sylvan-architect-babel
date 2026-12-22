@@ -31,6 +31,27 @@ test('a visitor gets their daily parses, the site its daily total, and a new day
   for (let parse = 0; parse < 5; parse++) assert.equal((await allowance.admitParse('203.0.113.4')).ok, true, `parse ${parse + 1} tomorrow`);
 });
 
+test('the site stops at its monthly total whatever the day has left, and a new month starts again', async () => {
+  let clock = Date.UTC(2026, 11, 1, 12);
+  const now = () => clock;
+  const allowance = createParseAllowance({ store: createMemoryCounterStore({ now }), perVisitorPerDay: 5, totalPerDay: 2, totalPerMonth: 3, now });
+  const visit = visitor => allowance.admitParse(`203.0.113.${visitor}`);
+  assert.equal((await visit(1)).ok, true);
+  assert.equal((await visit(2)).ok, true);
+  assert.equal((await visit(3)).body.error.code, 'DAILY_CAPACITY_REACHED');
+  // Days later: a day's count has expired, the month's must not have.
+  clock = Date.UTC(2026, 11, 30, 12);
+  assert.equal((await visit(1)).ok, true, 'the refused parse spent nothing of the month');
+  const full = await visit(2);
+  assert.equal(full.status, 429);
+  assert.equal(full.body.error.code, 'MONTHLY_CAPACITY_REACHED');
+  // A failed parse was paid for, so it stays in the month.
+  await allowance.refundParse('203.0.113.1');
+  assert.equal((await visit(1)).body.error.code, 'MONTHLY_CAPACITY_REACHED');
+  clock = Date.UTC(2027, 0, 1);
+  assert.equal((await visit(2)).ok, true);
+});
+
 test('a refused parse gives back what it took, so the site total is never used up by refusals', async () => {
   const store = createMemoryCounterStore();
   const allowance = createParseAllowance({ store, perVisitorPerDay: 1, totalPerDay: 1 });
@@ -109,13 +130,13 @@ test('the shared store is read from either pair of names, and deployed servers d
   assert.equal(readCounterStore({ UPSTASH_REDIS_REST_URL: 'https://r', UPSTASH_REDIS_REST_TOKEN: 't' }).shared, true);
   assert.equal(readCounterStore({ KV_REST_API_URL: 'https://r', KV_REST_API_TOKEN: 't' }).shared, true);
   assert.equal(readCounterStore({ KV_REST_API_URL: 'https://r' }), null, 'a URL without its token is no store');
-  assert.deepEqual(readParseAllowanceLimits({}, { deployed: true }), { perVisitorPerDay: 5, perNetworkPerDay: 20, totalPerDay: 20, perVisitorPerMinute: 30 });
-  assert.deepEqual(readParseAllowanceLimits({}, { deployed: false }), { perVisitorPerDay: 1200, perNetworkPerDay: Infinity, totalPerDay: Infinity, perVisitorPerMinute: 30 });
-  assert.deepEqual(readParseAllowanceLimits({ BABEL_PARSE_DAILY_LIMIT_PER_IP: '3', BABEL_PARSE_DAILY_LIMIT_PER_NETWORK: '25', BABEL_PARSE_DAILY_LIMIT_TOTAL: '50' }, { deployed: true }),
-    { perVisitorPerDay: 3, perNetworkPerDay: 25, totalPerDay: 50, perVisitorPerMinute: 30 });
+  assert.deepEqual(readParseAllowanceLimits({}, { deployed: true }), { perVisitorPerDay: 5, perNetworkPerDay: 100, totalPerDay: 100, totalPerMonth: 1400, perVisitorPerMinute: 30 });
+  assert.deepEqual(readParseAllowanceLimits({}, { deployed: false }), { perVisitorPerDay: 1200, perNetworkPerDay: Infinity, totalPerDay: Infinity, totalPerMonth: Infinity, perVisitorPerMinute: 30 });
+  assert.deepEqual(readParseAllowanceLimits({ BABEL_PARSE_DAILY_LIMIT_PER_IP: '3', BABEL_PARSE_DAILY_LIMIT_PER_NETWORK: '25', BABEL_PARSE_DAILY_LIMIT_TOTAL: '50', BABEL_PARSE_MONTHLY_LIMIT_TOTAL: '600' }, { deployed: true }),
+    { perVisitorPerDay: 3, perNetworkPerDay: 25, totalPerDay: 50, totalPerMonth: 600, perVisitorPerMinute: 30 });
   // 0 closes the site; a blank setting changes nothing.
   assert.equal(readParseAllowanceLimits({ BABEL_PARSE_DAILY_LIMIT_TOTAL: '0' }, { deployed: true }).totalPerDay, 0);
-  assert.equal(readParseAllowanceLimits({ BABEL_PARSE_DAILY_LIMIT_TOTAL: ' ' }, { deployed: true }).totalPerDay, 20);
+  assert.equal(readParseAllowanceLimits({ BABEL_PARSE_DAILY_LIMIT_TOTAL: ' ' }, { deployed: true }).totalPerDay, 100);
 });
 
 test('one class can start examples behind one campus address until the site cap', async t => {
@@ -164,12 +185,12 @@ test('the Redis store admits a parse in one script that checks every limit befor
     sent.push({ url, body: JSON.parse(options.body) });
     return new Response(JSON.stringify({ result: 2 }), { status: 200 });
   } });
-  assert.equal(await store.takeWithin(['v', 'all'], [5, 100], 172800), 2);
+  assert.equal(await store.takeWithin(['v', 'all'], [5, 100], [172800, 2851200]), 2);
   const [{ url, body: [command, script, keyCount, ...rest] }] = sent;
   assert.equal(url, 'https://redis.example');
   assert.equal(command, 'EVAL');
   assert.match(script, /GET[\s\S]*return i[\s\S]*INCR[\s\S]*EXPIRE/, 'checks every key before changing any');
-  assert.deepEqual([keyCount, ...rest], ['2', 'v', 'all', '5', '100', '172800']);
+  assert.deepEqual([keyCount, ...rest], ['2', 'v', 'all', '5', '100', '172800', '2851200']);
 });
 
 test('a failed parse gives the visitor their parse back but still counts toward the site total', async () => {
@@ -185,7 +206,7 @@ test('a failed parse gives the visitor their parse back but still counts toward 
 });
 
 test('a start the provider refused gives back every count, so an outage never spends the day', async () => {
-  const allowance = createParseAllowance({ store: createMemoryCounterStore(), perVisitorPerDay: 1, totalPerDay: 1, perNetworkPerDay: 1 });
+  const allowance = createParseAllowance({ store: createMemoryCounterStore(), perVisitorPerDay: 1, totalPerDay: 1, totalPerMonth: 1, perNetworkPerDay: 1 });
   for (let attempt = 0; attempt < 5; attempt++) {
     assert.equal((await allowance.admitParse('203.0.113.1', 'a'.repeat(32))).ok, true);
     assert.equal(await allowance.refundParse('203.0.113.1', { browser: 'a'.repeat(32), unpaid: true }), 'refunded');

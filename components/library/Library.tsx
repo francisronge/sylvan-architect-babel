@@ -2,7 +2,7 @@ import {
   lazy, Suspense, useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, type DragEvent,
 } from 'react';
 import {
-  BookOpen, CheckCheck, Compass, Copy, Download, FolderInput, Map as MapIcon,
+  BookOpen, CheckCheck, Compass, Copy, Download, FolderInput, Map as MapIcon, PenLine,
   Play, RotateCcw, Share2, Trash2, Undo2, X,
 } from 'lucide-react';
 import type { TreeBankViewProps } from '../TreeBankView';
@@ -42,13 +42,13 @@ const NO_ROOMS:Gallery[]=[];
 const GALLERY:Focus={mode:'gallery'};
 const RED:VolumeRef={kind:'catalogue'};
 const names:Record<Panel['kind'],string>={
-  gallery:'New gallery',move:'Move to gallery',copy:'Make a copy',
+  gallery:'New gallery',move:'Move to gallery',copy:'Edit a copy',
   places:'The Library',backup:'Backups',import:'Import a Babel file',export:'Export',share:'Share tree',
 };
 const heading=(panel:Panel)=>panel.kind==='gallery'&&panel.gallery?'Edit gallery':names[panel.kind];
 const shortcuts=['gallery','well','mirror','stair','copy'];
 const nameOf:Partial<Record<Destination['kind'],string>>={mirror:'Mirror',
-  copy:'Copying closet',passage:'Next gallery',well:'The well'};
+  copy:'Annotations',passage:'Next gallery',well:'The well'};
 
 type Message={text:string;undo?:string[];arrival?:boolean};
 type Plate={id:string;workHash?:string;page:PrintedPage;resumed:boolean;next?:Saved};
@@ -90,6 +90,10 @@ export default function Library(props:TreeBankViewProps & {initialSearch?:string
     return {volume,room,section:Math.max(0,Math.floor(index/SLOTS))};
   });
   const [focus,setFocus]=useState<Focus>(start.volume?{mode:'reading',volume:start.volume}:GALLERY);
+  // The room can finish loading after a choice and before React draws it.
+  // It must open on the volume just chosen, not the one still on screen.
+  const chosenFocus=useRef(focus);
+  const focusOn=(next:Focus)=>{chosenFocus.current=next;setFocus(next);};
   const [ready,setReady]=useState<'waiting'|'scene'|'flat'>(measurable?'waiting':'flat');
   const [size,setSize]=useState(()=>({w:globalThis.innerWidth||960,h:globalThis.innerHeight||760}));
   const [location,setLocation]=useState({id:start.room,section:start.section});
@@ -257,7 +261,7 @@ export default function Library(props:TreeBankViewProps & {initialSearch?:string
     if(control.current)control.current.read(ref,arrive);
     else {
       arrive?.();
-      setFocus({mode:'reading',volume:ref});
+      focusOn({mode:'reading',volume:ref});
     }
   }
   function catalogue(event?:{detail:number}){
@@ -288,7 +292,7 @@ export default function Library(props:TreeBankViewProps & {initialSearch?:string
     mark(undefined);
     choose(null);
     dismiss();select(null);
-    if(control.current)control.current.close();else setFocus(GALLERY);
+    if(control.current)control.current.close();else focusOn(GALLERY);
     if(ready==='scene')canvas.current?.focus({preventScroll:true});
   }
   const missing=reading&&volume?.kind==='book'&&!!volume.id&&!book;
@@ -358,7 +362,8 @@ export default function Library(props:TreeBankViewProps & {initialSearch?:string
   const onReady=useEffectEvent((stage:Director)=>{
     control.current=stage;
     if(!props.loading)stage.setBooks(inventory);
-    if(reading&&volume) {
+    const {mode,volume}=chosenFocus.current;
+    if(mode==='reading'&&volume) {
       stage.read(volume);
       stage.settle();
       if(closeUp.current){
@@ -480,7 +485,7 @@ export default function Library(props:TreeBankViewProps & {initialSearch?:string
       if(!editable){
         await copyTreeBankEntry(original,index);
         close();
-        notify('Copy saved with a fresh note');
+        notify('Copy saved with a blank note');
         return;
       }
       const copied=await copyAndEdit(original,index);
@@ -523,8 +528,8 @@ export default function Library(props:TreeBankViewProps & {initialSearch?:string
         <button className="lib-negative" onClick={()=>onDelete(book)}><Trash2 size={15}/>Erase</button></>:<>
         <button disabled={!!next} onClick={()=>dialog({kind:'export'})}><Download size={15}/>Export</button>
         <button disabled={!!next} onClick={()=>dialog({kind:'share'})}><Share2 size={15}/>Share</button>
-        <button aria-label="Make a copy" onClick={()=>makeCopy(book)} disabled={busy||!!next||ready==='scene'&&!print}>
-          <Copy size={15}/>Copy</button>
+        <button onClick={()=>makeCopy(book)} disabled={busy||!!next||ready==='scene'&&!print}>
+          {book.stageCount?<><PenLine size={15}/>Edit</>:<><Copy size={15}/>Copy</>}</button>
         <button onClick={()=>dialog({kind:'move',books:[book]})}><FolderInput size={15}/>Move</button>
         <button className="lib-negative" onClick={()=>remove([book])}><Trash2 size={15}/>Delete</button>
       </>}

@@ -23,7 +23,9 @@ export function place(svg:SVGSVGElement,{x,y,k}:Pose){
   svg.querySelector(':scope > g')!.setAttribute('transform','translate('+x+' '+y+') scale('+k+')');
 }
 
-export function drawing({image,view,opening}:Print,credit:string,invalid:boolean):Drawing{
+/** A figure is one tree filling its image. Otherwise each step keeps the
+ * framing it shares with the rest of its Replay. */
+export function drawing({image,view,opening}:Print,credit:string,invalid:boolean,figure=false):Drawing{
   const svg=image.cloneNode(true) as SVGSVGElement;
   const group=svg.querySelector<SVGGElement>(':scope > g');
   const band=credit||invalid?64:0;
@@ -37,11 +39,12 @@ export function drawing({image,view,opening}:Print,credit:string,invalid:boolean
       const left=Math.min(frame?.left??x,x),top=Math.min(frame?.top??y,y);
       const right=Math.max(frame?frame.left+frame.width:x+w,x+w);
       const bottom=Math.max(frame?frame.top+frame.height:y+h,y+h);
-      const k=Math.min((WIDTH-64)/(right-left),(HEIGHT-band-64)/(bottom-top));
+      // One word must not fill a whole figure.
+      const k=Math.min((WIDTH-64)/(right-left),(HEIGHT-band-64)/(bottom-top),figure?1.6:Infinity);
       return {x:(WIDTH-k*(left+right))/2,y:(HEIGHT-band-k*(top+bottom))/2,k};
     }
-    const to=fit(view);
-    if(opening&&view)move={from:fit(opening),to};
+    const to=fit(figure?undefined:view);
+    if(!figure&&opening&&view)move={from:fit(opening),to};
     place(svg,to);
   }else svg.replaceChildren();
   svg.setAttribute('width',String(WIDTH));

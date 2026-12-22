@@ -1,5 +1,6 @@
-/* Keep the frame line in its normal place. On phones the extra header
-   height reserves room for the counter in Replay's existing camera fit. */
+/* The counter stands where Replay's header would, so the header reserves its
+   height in the camera fit. A saved invalid analysis still writes its verdict
+   there: the counter then moves beside it, or below it on a phone. */
 [data-bough] { container-type: inline-size; }
 [data-bough] .babel-replay-header { z-index: 42; }
 [data-bough] :is([data-babel-tree], [data-babel-replay-panel]) { transition: opacity .19s ease-out; }
@@ -10,12 +11,12 @@
 }
 
 .parse-bough {
-  --center: max(50%, 584px);
+  --center: 50%;
   --bar-top: 12px;
-  --span: min(540px, 100%, 200cqw - 1188px);
+  --span: min(540px, 100%);
   position: absolute;
   inset: 0;
-  /* Cover even a fading timeline (z-40), leaving only the frame line above. */
+  /* Cover even a fading timeline (z-40), leaving only the header above. */
   z-index: 41;
   isolation: isolate;
   overflow: hidden;
@@ -146,9 +147,10 @@
     animation: none !important;
   }
 }
+[data-bough]:has(.babel-replay-header > *) .parse-bough { --center: max(50%, 584px); --span: min(540px, 100%, 200cqw - 1188px); }
 @container (max-width: 855px) {
-  [data-bough] .babel-replay-header { min-height: 72px !important; }
-  .parse-bough { --center: 50%; --bar-top: 52px; --span: min(540px, 100%); }
+  [data-bough]:has(.babel-replay-header > *) .babel-replay-header { min-height: 72px !important; }
+  [data-bough]:has(.babel-replay-header > *) .parse-bough { --center: 50%; --bar-top: 52px; --span: min(540px, 100%); }
   .parse-bough::before { background-size: 112% 100%; }
 }
 @container (max-width: 460px) {

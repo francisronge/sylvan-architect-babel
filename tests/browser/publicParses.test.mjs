@@ -42,8 +42,8 @@ test('public Babel saves every finished parse and honours earlier stars without 
       page.on('pageerror', error => errors.push(String(error)));
       await context.route('**/api/parse', route => { requests++; return route.fulfill({ status: 200, json: bundle }); });
       await page.goto(server.url);
-      await page.getByRole('textbox', { name: 'Sentence to analyze' }).fill('Mia laughed.');
-      await page.getByRole('button', { name: 'Analyze sentence', exact: true }).click();
+      await page.getByRole('textbox', { name: 'Sentence to analyse' }).fill('Mia laughed.');
+      await page.getByRole('button', { name: 'Analyse sentence', exact: true }).click();
       await replayShown(page);
 
       // Saved as it arrives, unstarred, with nothing pressed.
@@ -65,7 +65,7 @@ test('public Babel saves every finished parse and honours earlier stars without 
 
       // A second parse is a second entry, unstarred.
       await page.getByRole('button', { name: 'Babel, parse a new sentence' }).click();
-      await page.getByRole('button', { name: 'Analyze sentence', exact: true }).click();
+      await page.getByRole('button', { name: 'Analyse sentence', exact: true }).click();
       await page.getByRole('button', { name: 'Tree Bank, 2 saved', exact: true }).waitFor();
       assert.equal(await starButton(page).count(),0);
       assert.deepEqual((await works(page)).map(work => work.kept === true).sort(), [false, true]);
@@ -96,7 +96,7 @@ test('retrying a failed automatic save keeps the existing analysis and starts no
   let requests=0;
   await page.route('**/api/parse',route=>{requests++;return route.fulfill({status:200,json:bundle});});
   await page.goto(server.url);
-  const form=page.getByRole('textbox',{name:'Sentence to analyze'});
+  const form=page.getByRole('textbox',{name:'Sentence to analyse'});
   await form.fill(bundle.sentence);
   await page.evaluate(()=>{
     const add=IDBObjectStore.prototype.add;
@@ -109,7 +109,7 @@ test('retrying a failed automatic save keeps the existing analysis and starts no
       return request;
     };
   });
-  await page.getByRole('button',{name:'Analyze sentence',exact:true}).click();
+  await page.getByRole('button',{name:'Analyse sentence',exact:true}).click();
   await replayShown(page);
   await page.getByRole('alert').waitFor();
   assert.equal((await works(page)).length,0);
@@ -131,7 +131,7 @@ test('retry keeps every failed save across focus and later results without dupli
   let requests=0;
   await page.route('**/api/parse',route=>route.fulfill({status:200,json:{...bundle,modelUsed:'Example '+(++requests)}}));
   await page.goto(server.url);
-  const form=page.getByRole('textbox',{name:'Sentence to analyze'});
+  const form=page.getByRole('textbox',{name:'Sentence to analyse'});
   await form.fill(bundle.sentence);
   await page.evaluate(()=>{
     const add=IDBObjectStore.prototype.add;
@@ -146,7 +146,7 @@ test('retry keeps every failed save across focus and later results without dupli
   const warn=()=>page.evaluate(()=>!window.dispatchEvent(new Event('beforeunload',{cancelable:true})));
   for(let i=1;i<=3;i++){
     if(i>1)await button('Babel, parse a new sentence').click();
-    await button('Analyze sentence').click();
+    await button('Analyse sentence').click();
     await replayShown(page);
     if(i===3)await button('Tree Bank, 1 saved').waitFor();
     await button(i===1?'Retry save':'Retry saves').waitFor();
@@ -199,7 +199,7 @@ test('Analyze on the empty box fills in its sentence and plays it at once, with 
   let requests = 0;
   await page.route('**/api/parse', route => { requests++; return route.abort(); });
   await page.goto(server.url);
-  await page.getByRole('button', { name: 'Analyze sentence', exact: true }).click();
+  await page.getByRole('button', { name: 'Analyse sentence', exact: true }).click();
   await replayShown(page);
   await page.getByRole('button', { name: 'Tree Bank, 0 saved', exact: true }).waitFor();
   assert.deepEqual([requests, await works(page)], [0, []]);
@@ -221,8 +221,8 @@ test('a reload while the tree grows picks the same parse back up, with no second
       return route.fulfill({ status: 200, json: finished ? bundle : { status: 'pending', ticket: 'ticket-1' } });
     });
     await page.goto(server.url);
-    await page.getByRole('textbox', { name: 'Sentence to analyze' }).fill('Mia laughed.');
-    await page.getByRole('button', { name: 'Analyze sentence', exact: true }).click();
+    await page.getByRole('textbox', { name: 'Sentence to analyse' }).fill('Mia laughed.');
+    await page.getByRole('button', { name: 'Analyse sentence', exact: true }).click();
     await page.locator('[data-babel-waiting-tree]').waitFor();
     await page.waitForFunction(() => Object.keys(localStorage).some(key => key.startsWith('babel.pendingParse.') && localStorage.getItem(key).includes('ticket-1')));
     while (checks < 1) await page.waitForTimeout(100);
@@ -251,8 +251,8 @@ test('a tab closed while the tree grows leaves it for the next visit', { timeout
     });
     const first = await context.newPage();
     await first.goto(server.url);
-    await first.getByRole('textbox', { name: 'Sentence to analyze' }).fill('Mia laughed.');
-    await first.getByRole('button', { name: 'Analyze sentence', exact: true }).click();
+    await first.getByRole('textbox', { name: 'Sentence to analyse' }).fill('Mia laughed.');
+    await first.getByRole('button', { name: 'Analyse sentence', exact: true }).click();
     await first.waitForFunction(() => Object.keys(localStorage).some(key => key.startsWith('babel.pendingParse.')));
     await first.close();
     finished = true;
@@ -282,8 +282,8 @@ test('two tabs remember their own parses: one finishing never loses or replaces 
     const [first, second] = [await context.newPage(), await context.newPage()];
     for (const [page, sentence] of [[first, 'Mia laughed.'], [second, 'Nia laughed.']]) {
       await page.goto(server.url);
-      await page.getByRole('textbox', { name: 'Sentence to analyze' }).fill(sentence);
-      await page.getByRole('button', { name: 'Analyze sentence', exact: true }).click();
+      await page.getByRole('textbox', { name: 'Sentence to analyse' }).fill(sentence);
+      await page.getByRole('button', { name: 'Analyse sentence', exact: true }).click();
       await page.locator('[data-babel-waiting-tree]').waitFor();
     }
     while (starts.length < 2) await first.waitForTimeout(50);
@@ -316,15 +316,15 @@ test('a failed parse shows its failure screen; Try again parses the same sentenc
     ];
     await context.route('**/api/parse', route => { sent.push(route.request().postDataJSON()); return route.fulfill(replies.shift()); });
     await page.goto(server.url);
-    await page.getByRole('textbox', { name: 'Sentence to analyze' }).fill('Mia laughed.');
-    await page.getByRole('button', { name: 'Analyze sentence', exact: true }).click();
+    await page.getByRole('textbox', { name: 'Sentence to analyse' }).fill('Mia laughed.');
+    await page.getByRole('button', { name: 'Analyse sentence', exact: true }).click();
 
     // The model's analysis was unusable: the broken tree, and another try.
     const screen = page.locator('[data-babel-failure-screen]');
     await page.locator('[data-babel-failure-screen="broken"]').waitFor();
     assert.match(await screen.innerText(), /This tree came out broken\.[\s\S]*didn't hold together/);
     assert.ok(!(await screen.innerText()).includes('scripted provider text'), 'the provider text never shows');
-    assert.equal(await page.getByRole('textbox', { name: 'Sentence to analyze' }).count(), 0, 'the screen replaces the sentence bar');
+    assert.equal(await page.getByRole('textbox', { name: 'Sentence to analyse' }).count(), 0, 'the screen replaces the sentence bar');
     const retry = page.getByRole('button', { name: 'Try again', exact: true });
     assert.equal(await retry.evaluate(button => button === document.activeElement), true, 'focus moves to the first action');
     await retry.click();
@@ -334,15 +334,15 @@ test('a failed parse shows its failure screen; Try again parses the same sentenc
 
     // No answer: Edit returns to the sentence box with the sentence.
     await page.getByRole('button', { name: 'Babel, parse a new sentence' }).click();
-    await page.getByRole('textbox', { name: 'Sentence to analyze' }).fill('Nia smiled.');
-    await page.getByRole('button', { name: 'Analyze sentence', exact: true }).click();
+    await page.getByRole('textbox', { name: 'Sentence to analyse' }).fill('Nia smiled.');
+    await page.getByRole('button', { name: 'Analyse sentence', exact: true }).click();
     await page.locator('[data-babel-failure-screen="noAnswer"]').waitFor();
     await page.getByRole('button', { name: 'Edit sentence', exact: true }).click();
-    assert.equal(await page.getByRole('textbox', { name: 'Sentence to analyze' }).inputValue(), 'Nia smiled.');
+    assert.equal(await page.getByRole('textbox', { name: 'Sentence to analyse' }).inputValue(), 'Nia smiled.');
     assert.equal(await screen.count(), 0);
 
     // Today's parses are used: no retry, the Tree Bank instead.
-    await page.getByRole('button', { name: 'Analyze sentence', exact: true }).click();
+    await page.getByRole('button', { name: 'Analyse sentence', exact: true }).click();
     await page.locator('[data-babel-failure-screen="visitorLimit"]').waitFor();
     assert.equal(await page.getByRole('button', { name: 'Try again', exact: true }).count(), 0);
     await page.getByRole('button', { name: 'Open Tree Bank', exact: true }).click();
@@ -351,15 +351,15 @@ test('a failed parse shows its failure screen; Try again parses the same sentenc
 
     // The sentence box stops a sentence the server would refuse.
     await page.getByRole('button', { name: 'Babel, parse a new sentence' }).click();
-    await page.getByRole('textbox', { name: 'Sentence to analyze' }).fill('a'.repeat(700));
-    assert.equal((await page.getByRole('textbox', { name: 'Sentence to analyze' }).inputValue()).length, 600);
+    await page.getByRole('textbox', { name: 'Sentence to analyse' }).fill('a'.repeat(700));
+    assert.equal((await page.getByRole('textbox', { name: 'Sentence to analyse' }).inputValue()).length, 600);
 
     // The logo leaves any failure screen, even one without Edit sentence.
-    await page.getByRole('textbox', { name: 'Sentence to analyze' }).fill('Ola ran.');
-    await page.getByRole('button', { name: 'Analyze sentence', exact: true }).click();
+    await page.getByRole('textbox', { name: 'Sentence to analyse' }).fill('Ola ran.');
+    await page.getByRole('button', { name: 'Analyse sentence', exact: true }).click();
     await page.locator('[data-babel-failure-screen="siteLimit"]').waitFor();
     await page.getByRole('button', { name: 'Babel, parse a new sentence' }).click();
-    assert.equal(await page.getByRole('textbox', { name: 'Sentence to analyze' }).inputValue(), 'Ola ran.');
+    assert.equal(await page.getByRole('textbox', { name: 'Sentence to analyse' }).inputValue(), 'Ola ran.');
     assert.equal(await screen.count(), 0);
     assert.equal(sent.length, 5);
     assert.deepEqual(errors, []);

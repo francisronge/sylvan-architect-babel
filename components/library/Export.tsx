@@ -16,12 +16,22 @@ function Preview({image}:{image:SVGSVGElement}){
   const holder=useRef<HTMLDivElement>(null);
   const [error,fail]=useState(false);
   useEffect(()=>{
-    let current=true;
-    const {canvas,context}=raster(1280);
-    paint(image,context).then(()=>{
-      if(current){holder.current?.replaceChildren(canvas);fail(false);}
-    },()=>{if(current)fail(true);});
-    return ()=>{current=false;};
+    const frame=holder.current!;
+    let width=0;
+    // Draw at the screen's own pixels. Scaling a finished picture softens
+    // its fine lines and small labels.
+    const draw=()=>{
+      const pixels=Math.round(frame.clientWidth*devicePixelRatio);
+      if(!pixels||pixels===width)return;
+      width=pixels;
+      const {canvas,context}=raster(pixels);
+      paint(image,context).then(()=>{
+        if(width===pixels){frame.replaceChildren(canvas);fail(false);}
+      },()=>{if(width===pixels)fail(true);});
+    };
+    const resize=new ResizeObserver(draw);
+    resize.observe(frame);
+    return ()=>{width=0;resize.disconnect();};
   },[image]);
   return <div className="lib-proof">
     <div ref={holder} role="img" aria-label="Export preview"/>
@@ -46,7 +56,7 @@ export default function Export({saved,backup}:Props){
   const total=sheet?.total??1;
   const selected=Math.min(total-1,step);
   const busy=progress!==null;
-  const preview=useMemo(()=>sheet&&drawing(sheet,credit?caption:'',invalid),[sheet,credit,caption,invalid]);
+  const preview=useMemo(()=>sheet&&drawing(sheet,credit?caption:'',invalid,single(format)),[sheet,credit,caption,invalid,format]);
 
   function receive(print:Print){
     last.current=print;

@@ -610,6 +610,8 @@ export type RelationRenderPlan = {
   frames: Array<{ stageIndex: number; items: RelationPlanItem[] }>;
   diagnostics: PlanDiagnostic[];
   unregistered: Array<{ relation: string; count: number }>;
+  /** A reader hid some relations of this annotated copy, perhaps every movement. */
+  quiet?: true;
 };
 
 

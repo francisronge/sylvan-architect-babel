@@ -51,7 +51,7 @@ const bundle = JSON.parse(readFileSync(new URL('../fixtures/normalized/mia-laugh
 const act = callback => React.act(async () => { await callback(); });
 const alert = () => findElement(container, element => element.getAttribute('role') === 'alert');
 const view = name => findElement(container, element => element.getAttribute('data-view') === name);
-const sentenceBox = () => findElement(container, element => element.getAttribute('aria-label') === 'Sentence to analyze');
+const sentenceBox = () => findElement(container, element => element.getAttribute('aria-label') === 'Sentence to analyse');
 const home = () => findElement(container, element => element.getAttribute('aria-label') === 'Babel, parse a new sentence');
 // Each call is a new analysis, so the view boundary renders it afresh.
 const showAnalysis = () => globalThis.__BABEL_DEV_SET_ANALYSIS__(structuredClone(bundle), { sentence: 'Mia laughed' });
@@ -184,7 +184,7 @@ test('the internal app opens every save in Replay: older Canopy and Notes saves 
       assert.equal(view('replay').getAttribute('data-initial-step'), initialStep === 'null' ? 'undefined' : initialStep,
         `save ${position + 1} starts on its frame`);
       assert.equal(view('replay').getAttribute('data-autoplay'), autoPlay, `save ${position + 1} ${autoPlay === 'true' ? 'plays' : 'is paused'}`);
-      assert.equal(findElement(container, element => element.getAttribute('aria-label') === 'Sentence to analyze'), null,
+      assert.equal(findElement(container, element => element.getAttribute('aria-label') === 'Sentence to analyse'), null,
         'a reopened save gives the whole workspace to its tree');
     }
   } finally {

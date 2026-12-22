@@ -138,12 +138,8 @@ test('whole-library backup, scoped backup and import work without WebGL, includi
   await confirmation.getByText('Transfer.babel',{exact:true}).waitFor();
   await confirmation.getByRole('button',{name:'Import',exact:true}).click();
   await press('Read '+sentence);
-  // CI has twice stopped here with no sign of why. Say what the reader saw.
   const note=fresh.getByRole('button',{name:'Edit note'});
-  await note.waitFor().catch(async cause=>{
-    const seen=await fresh.locator('.lib').evaluate(el=>JSON.stringify({...el.dataset})+' '+el.innerText);
-    throw new Error('The imported book did not open. On screen: '+seen,{cause});
-  });
+  await note.waitFor();
   assert.equal(await note.innerText(),'My working note');
   await press('Put back');
   await press('Open catalogue');
@@ -184,10 +180,15 @@ test('an export follows the chosen painted Replay step, includes optional credit
     ctx.drawImage(img,0,0,c.width,c.height);
     const {data:rgba}=ctx.getImageData(0,0,c.width,c.height);
     let lit=0;
-    for(let i=0;i<rgba.length;i+=4)if(rgba[i+1]>115)lit++;
-    return [rgba[1],rgba[3],lit];
+    let left=c.width,right=0,top=c.height,bottom=0;
+    for(let i=0;i<rgba.length;i+=4)if(rgba[i+1]>115){
+      const x=i/4%c.width,y=Math.floor(i/4/c.width);
+      lit++;left=Math.min(left,x);right=Math.max(right,x);top=Math.min(top,y);bottom=Math.max(bottom,y);
+    }
+    return [rgba[1],rgba[3],lit,Math.max((right-left)/c.width,(bottom-top)/c.height)];
   },'data:image/png;base64,'+image.toString('base64'));
   assert.ok(verify[0]<30&&verify[1]===255&&verify[2]>320,'dark background with real lettering');
+  assert.ok(verify[3]>.8,'a figure should fill its image, not keep the room Replay leaves around its panel');
   const svg=String(await get('SVG'));
   assert.match(svg,/@font-face/);
   assert.match(svg,/data:font\/woff2;base64,/);
@@ -243,6 +244,11 @@ test('export keeps the preview, step controls and download in reach in both phon
   await panel.locator('canvas').waitFor();
   for(const [width,height] of [[844,390],[667,375],[568,320],[320,568],[390,844],[980,700]]){
     await page.setViewportSize({width,height});
+    // A preview drawn larger and squeezed to fit loses its fine lines.
+    await page.waitForFunction(()=>{
+      const canvas=document.querySelector('.lib-export .lib-proof canvas');
+      return Math.abs(canvas.width-canvas.getBoundingClientRect().width*devicePixelRatio)<=1;
+    });
     const bad=await panel.evaluate(node=>{
       const within=node.getBoundingClientRect();
       return Array.from(node.querySelectorAll('button,canvas,summary,label,input,output')).flatMap(el=>{

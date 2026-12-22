@@ -544,7 +544,7 @@ test('leaving the library through the header protects unfinished writing', {time
     assert.equal(await editor.inputValue(),'My unfinished '+field);
     await click(exit);
     await click('Discard changes');
-    await page.getByRole('textbox',{name:'Sentence to analyze'}).waitFor();
+    await page.getByRole('textbox',{name:'Sentence to analyse'}).waitFor();
     await click('Tree Bank, 1 saved');
   }
   await click('Open catalogue');
@@ -552,7 +552,7 @@ test('leaving the library through the header protects unfinished writing', {time
   await button('Add a note').waitFor();
   await click('Edit title');
   await click(home);
-  await page.getByRole('textbox',{name:'Sentence to analyze'}).waitFor();
+  await page.getByRole('textbox',{name:'Sentence to analyse'}).waitFor();
 });
 
 test('a draft can be recovered as text after another tab erases the open book', {timeout:55_000},async t=>{

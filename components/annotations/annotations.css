@@ -104,7 +104,7 @@
 @media (pointer:coarse) {
   .ann-note-actions button {min-height:42px;padding-inline:14px;font-size:14px}
 }
-.ann .ann-problem {background:#2b1813;border-color:#805146;color:#ffddcd}
+.ann .ann-problem p {margin:0;padding:8px 0;font:italic 400 17px/1.25 var(--serif);color:#f0dcb4}
 
 /* A panel's class is assembled from its kind (AnnotatedReplay.tsx), so a
    search for .ann-node or .ann-gallery finds no component that names them. */
@@ -233,7 +233,8 @@
 .ann .ann-row span {color:#81a99b}
 .ann .ann-card .ann-row button {width:29px;color:var(--mist)}
 .ann .ann-card button.ann-add,.ann .ann-card button.ann-action {padding:0 6px;font-size:12px;color:var(--leaf)}
-.ann .ann-card button.ann-action {color:var(--mist);margin-left:auto}
+.ann .ann-card button.ann-action {color:var(--mist)}
+.ann-actions {display:flex;justify-content:space-between}
 .ann-suggest {display:flex;flex-wrap:wrap;gap:5px;margin:4px 0}
 .ann .ann-suggest button {font:italic 400 17px/1.3 var(--serif);padding:0 7px;min-height:32px;color:#c0d5c8}
 .ann-suggest+button.ann-add {margin-left:auto}
@@ -253,6 +254,10 @@
 .ann .ann-node-actions button {
   color:#e4faeb;min-height:40px;padding:0 10px;font:400 18px/1 'Crimson Pro',Georgia,serif;
   white-space:nowrap;letter-spacing:-.006em;text-shadow:0 1px 4px #000;
+}
+.ann .ann-node-actions p {
+  margin:0;padding:10px;font:italic 400 18px/1.2 var(--serif);color:#f0dcb4;text-shadow:0 1px 4px #000;
+  max-width:min(290px,calc(100cqw - 70px));text-wrap:balance;
 }
 .ann .ann-node-actions button:enabled:hover {background:none;color:#89edbc}
 .ann :is(.ann-bar,.babel-replay-controls)>.ann-zoom {
@@ -340,6 +345,9 @@
 .ann-list button[aria-pressed=true] {background:#133e2d}
 .ann-list>div {display:flex}
 .ann-list>div button+button {max-width:45%;color:var(--leaf)}
+.ann .ann-browse .ann-list>.ann-claim button:first-child {width:100%;min-width:0}
+.ann .ann-browse .ann-list>.ann-claim .ann-icon {width:40px;flex:none;justify-content:center;padding:0}
+.ann-claim[data-hidden] button:first-child {opacity:.55}
 .ann .ann-versions {gap:0;scrollbar-width:thin}
 .ann .ann-versions button {
   position:relative;font:400 18px/1.15 var(--serif);padding:10px 6px 10px 26px;outline-offset:-2px;
@@ -450,9 +458,8 @@
   .ann .ann-source-editor footer {margin-top:5px}
 }
 @container editor (max-width: 960px) {
-  .ann-bar {top:49px;right:14px;left:auto;gap:5px}
-  .ann:not([data-aside],[data-compact]) .babel-replay-header {min-height:74px!important}
-  .ann .ann-prompt,.ann .ann-problem {top:103px;right:14px}
+  .ann-bar {top:14px;right:14px;left:auto;gap:5px}
+  .ann .ann-prompt,.ann .ann-problem {top:66px;right:14px}
 }
 @container editor (max-width: 760px) {
   .ann .ann-tools {gap:0}
@@ -527,11 +534,10 @@
   .ann-source-editor .ann-code {--code-font:400 16px/24px 'JetBrains Mono',monospace}
 }
 @container editor (max-width:855px) {
-  .ann[data-compact] .ann-bar {top:54px}
-  .ann[data-compact] .ann-prompt {top:100px}
+  .ann[data-compact] .ann-prompt {top:63px}
 }
 @container editor (max-width:460px) {
-  .ann[data-compact] .ann-bar {top:101px;right:13px}
+  .ann[data-compact] .ann-bar {top:63px;right:13px}
 }
 @container editor (max-width:359px) {
   .ann[data-compact] .babel-replay-panel .ann-tools button {width:27px;min-width:27px;margin:0}

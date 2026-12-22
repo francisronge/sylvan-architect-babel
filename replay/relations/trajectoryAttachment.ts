@@ -23,9 +23,11 @@ export const headTrajectoryAttachment = (node: SyntaxNode, provedHead = false): 
 /** An endpoint ends just below its node's visible text. A shell endpoint has
  * no category label to stand under when the node is painted only as a word
  * (a trace t, a silent copy, a bare word), and its node point lies above that
- * word; it attaches below the word instead. */
+ * word; it attaches below the word instead. So does a folded phrase, whose
+ * triangle and words stand between its label and the arrow. */
 export const visibleTextTrajectoryAttachment = <A extends string>(node: SyntaxNode, attachment: A): A | 'terminal' =>
-  attachment === 'shell-bottom' && isDisplayTerminalNode(node) && !shouldExpandPreterminalLeaf(node) ? 'terminal' : attachment;
+  attachment === 'shell-bottom' && (node.folded ? countDisplayTerminals(node) === 1
+    : isDisplayTerminalNode(node) && !shouldExpandPreterminalLeaf(node)) ? 'terminal' : attachment;
 
 /**
  * The one terminal-attachment law, pure and shared by every provider: a

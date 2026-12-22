@@ -3,9 +3,10 @@ import { collectPronouncedLeaves } from '../server/babelParser/nodePronunciation
 import { resolveSavedInputTokens } from '../server/babelParser/surfaceTokens.js';
 import { prepareReplay } from '../replay/prepareReplay.ts';
 import type { PlaybackStep } from '../replay/types.ts';
-import { withStages, type Editable } from './annotations.ts';
+import { shownDerivation } from '../replay/foldPhrases.ts';
+import { withStages, type Annotation, type Editable, type RelationAddress } from './annotations.ts';
 
-export function nodesOf(stage: DerivationStage): SyntaxNode[] {
+export function nodesOf(stage: Pick<DerivationStage,'workspaceForest'>): SyntaxNode[] {
   const nodes: SyntaxNode[] = [];
   function visit(node: SyntaxNode) {
     nodes.push(node);
@@ -198,11 +199,10 @@ export function renameNode(reading: Editable, stage: number, id: string, field:'
 // Match the same occurrence or claim first, falling back to the preceding
 // surviving event when the one being annotated has itself been removed.
 function stageSteps(reading: Editable, stage: number) {
-  const {sentence, tokens, placements} = reading.annotation;
+  const sentence = reading.sentenceCheck?.treeReading ?? reading.annotation.sentence;
+  const inputTokens = reading.sentenceCheck?.inputTokens ?? reading.annotation.tokens;
   const {playbackSteps} = prepareReplay({
-    derivationStages: reading.derivationStages, placements, includePlayback: true,
-    sentence: reading.sentenceCheck?.treeReading ?? sentence, inputTokens: reading.sentenceCheck?.inputTokens ?? tokens,
-  });
+    ...shownDerivation(reading, sentence, inputTokens), includePlayback: true, sentence, inputTokens });
   return playbackSteps.filter(step => step.replayFrameIndex === stage);
 }
 
@@ -251,6 +251,61 @@ function keepTiming(before: Editable, after: Editable, stage: number, previous?:
   return {...after, annotation: {...after.annotation, notes:shifted}};
 }
 
+// Folding a phrase or hiding a relation removes steps, in any stage.
+function keepAllTiming(before: Editable, after: Editable, steps?: PlaybackStep[]) {
+  const {notes, placements} = after.annotation;
+  for (const stage of new Set([...notes, ...placements].map(item => item.stage)))
+    after = keepTiming(before, after, stage, steps);
+  return after;
+}
+function withAppearance(reading: Editable, change: Pick<Annotation, 'folded'|'hiddenRelations'>, steps?: PlaybackStep[]) {
+  const {folded, hiddenRelations, ...rest} = {...reading.annotation, ...change};
+  return keepAllTiming(reading, {...reading, annotation: {...rest,
+    ...(folded?.length ? {folded} : {}), ...(hiddenRelations?.length ? {hiddenRelations} : {})}}, steps);
+}
+
+// A phrase that moves is one phrase. Its occurrences fold together.
+function phraseOccurrences(stages: DerivationStage[], id: string, steps: PlaybackStep[]) {
+  const phrases = stages.flatMap(nodesOf).filter(n => n.id && n.children?.length);
+  const links = movements(steps);
+  const found = new Set([id]);
+  for (const current of found) {
+    const lineage = new Set(phrases.filter(n => n.id === current).flatMap(n => n.lineageId ?? []));
+    for (const n of phrases)
+      if (n.lineageId && lineage.has(n.lineageId) || n.id.endsWith('/' + current) || current.endsWith('/' + n.id)) found.add(n.id);
+    for (const [from, to] of links) {
+      if (from === current) found.add(to);
+      if (to === current) found.add(from);
+    }
+  }
+  return phrases.map(n => n.id).filter((n, i, all) => found.has(n) && all.indexOf(n) === i);
+}
+const movements = (steps: PlaybackStep[]) => steps.flatMap(step => step.replayRelationLinks ?? []).flatMap(link =>
+  link.renderFamily === 'trajectory' && link.sourceNodeId && link.targetNodeId ? [[link.sourceNodeId, link.targetNodeId]] : []);
+
+export function foldPhrase(reading: Editable, id: string, steps: PlaybackStep[]): Editable {
+  const stages = reading.derivationStages, folded = reading.annotation.folded ?? [];
+  const phrase = phraseOccurrences(stages, id, steps);
+  if (folded.includes(id)) return withAppearance(reading, {folded: folded.filter(n => !phrase.includes(n))}, steps);
+  const inside = new Set(stages.flatMap(nodesOf).filter(n => phrase.includes(n.id))
+    .flatMap(n => n.children!.flatMap(child => nodesOf({workspaceForest:[child]}))).map(n => n.id));
+  if (movements(steps).some(([from, to]) => inside.has(from) !== inside.has(to)))
+    throw new Error('Can’t fold across a movement.');
+  return withAppearance(reading, {folded: [...folded, ...phrase]}, steps);
+}
+
+const sameClaim = (a: DerivationStageRelation, b: DerivationStageRelation) =>
+  a.relation === b.relation && JSON.stringify(a.anchors) === JSON.stringify(b.anchors);
+/** A stage can restate an earlier claim. The two share one mark. */
+export function hideRelations(reading: Editable, chosen: RelationAddress[], hide: boolean, steps?: PlaybackStep[]): Editable {
+  const claims = chosen.map(({stage, relation}) => reading.derivationStages[stage].relations[relation]);
+  const {hiddenRelations = []} = reading.annotation;
+  const next = reading.derivationStages.flatMap((stage, i) => stage.relations.flatMap((claim, j) =>
+    (claims.some(other => sameClaim(claim, other)) ? hide : hiddenRelations.some(r => r.stage === i && r.relation === j))
+      ? [{stage: i, relation: j}] : []));
+  return withAppearance(reading, {hiddenRelations: next}, steps);
+}
+
 export function replaceRelation(reading: Editable, stage: number, index: number, claim?: DerivationStageRelation) {
   const relations = [...reading.derivationStages[stage].relations];
   if (!relations[index]) throw new Error('This relation is no longer on the tree.');
@@ -260,7 +315,10 @@ export function replaceRelation(reading: Editable, stage: number, index: number,
   const placements = reading.annotation.placements
     .filter(p=>p.stage!==stage || p.relation!==index)
     .map(p=>p.stage===stage && p.relation>index ? {...p,relation:p.relation-1} : p);
-  return keepTiming(reading, {...result, annotation:{...reading.annotation, placements}}, stage);
+  const {hiddenRelations, ...annotation} = reading.annotation;
+  const hidden = hiddenRelations?.filter(r=>r.stage!==stage || r.relation!==index)
+    .map(r=>r.stage===stage && r.relation>index ? {...r,relation:r.relation-1} : r);
+  return keepTiming(reading, {...result, annotation:{...annotation, placements, ...(hidden?.length ? {hiddenRelations:hidden} : {})}}, stage);
 }
 
 export function addRelation(reading: Editable, steps: PlaybackStep[], frame: number, claim: DerivationStageRelation) {
@@ -284,8 +342,8 @@ function validateRoles(block: unknown, ids?: Set<string>) {
     if (Array.isArray(raw) && !raw.length) throw new Error('A participant or feature list cannot be empty.');
     if (!field.trim()) throw new Error('Give every feature and participant a name.');
     for (const value of Array.isArray(raw) ? raw : [raw]) {
-      if (typeof value !== 'string' || !value.trim()) throw new Error('Check “'+field+'”. Use text or a list of text.');
-      if (ids && !ids.has(value)) throw new Error('“'+value+'” is not a node in this stage. Pick a node on the tree.');
+      if (typeof value !== 'string' || !value.trim()) throw new Error('Check “'+field+'”. Use a string or a list of strings.');
+      if (ids && !ids.has(value)) throw new Error('“'+value+'” is not a node ID here.');
     }
   }
 }
@@ -293,7 +351,7 @@ function fixedFields(old:object, current:object, allowed:string[]) {
   const keys = new Set([...Object.keys(old),...Object.keys(current)]);
   for (const key of keys) {
     if (!allowed.includes(key) && JSON.stringify(old[key])!==JSON.stringify(current[key]))
-      throw new Error('Keep the original “'+key+'” field. You can edit labels, words, relations and the Stage Record.');
+      throw new Error('The “'+key+'” field cannot be edited here.');
   }
 }
 
@@ -334,7 +392,8 @@ export function editSource(reading: Editable, index:number, stage:DerivationStag
   stages[index] = stage;
   const result = reflectWords(reading,stages);
   const placements = reading.annotation.placements;
-  if (stage.relations.length !== original.relations.length && placements.some(p=>p.stage===index))
+  if (stage.relations.length !== original.relations.length &&
+    [...placements, ...reading.annotation.hiddenRelations ?? []].some(p=>p.stage===index))
     throw new Error('Add or remove relations on the tree to keep their Replay timing.');
   return JSON.stringify(stage.relations)===JSON.stringify(original.relations) ? result : keepTiming(reading, result, index);
 }

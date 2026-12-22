@@ -75,6 +75,7 @@ test('each failure Babel can send shows the screen for what happened, with the a
     [{ code: 'RATE_LIMITED_DAILY' }, 'visitorLimit', /Tree Bank/, ['treeBank']],
     [{ code: 'NETWORK_CAPACITY_REACHED' }, 'siteLimit', /Tree Bank/, ['treeBank']],
     [{ code: 'DAILY_CAPACITY_REACHED' }, 'siteLimit', /Come back tomorrow/, ['treeBank']],
+    [{ code: 'MONTHLY_CAPACITY_REACHED' }, 'siteLimit', /Come back on the first/, ['treeBank']],
     // A provider's 429 is usually throttling a short wait clears, not Babel's daily limit.
     [{ code: 'PROVIDER_QUOTA' }, 'noAnswer', /Wait a minute and try again/, ['retry', 'edit']],
     // Babel would not send the sentence.

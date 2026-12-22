@@ -42,6 +42,7 @@ export const projectAuthoredSyntaxNode = (node: SyntaxNode): SyntaxNode => {
       .filter((child): child is SyntaxNode => Boolean(child && typeof child === 'object'))
       .map(projectAuthoredSyntaxNode);
   }
+  if (node.folded) next.folded = true;
   return next as unknown as SyntaxNode;
 };
 

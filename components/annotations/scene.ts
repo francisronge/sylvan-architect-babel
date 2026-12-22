@@ -1,23 +1,29 @@
 import { displayTreeForAnalysis } from '../../replay/finalForest.ts';
 import { prepareReplay } from '../../replay/prepareReplay.ts';
+import { shownDerivation } from '../../replay/foldPhrases.ts';
+import type { DerivationStage } from '../../types.ts';
 import type { Editable } from '../../services/annotations.ts';
 
 export function scene(reading: Editable, start:number, previous?:Scene): Scene {
   const {annotation:a, derivationStages, sentenceCheck} = reading;
   const old=previous?.reading;
   if (previous && old?.derivationStages===derivationStages && old.annotation.placements===a.placements
+    && old.annotation.folded===a.folded && old.annotation.hiddenRelations===a.hiddenRelations
     && old.annotation.sentence===a.sentence && old.annotation.tokens===a.tokens)
     return {...previous,reading,start:Math.min(start,previous.replay.playbackSteps.length-1)};
-  const data=displayTreeForAnalysis(reading);
-  if (!data) throw new Error('This copy needs a finished tree.');
   const sentence=sentenceCheck?.treeReading??a.sentence;
   const inputTokens=sentenceCheck?.inputTokens??a.tokens;
-  const replay=prepareReplay({sentence,inputTokens,derivationStages,includePlayback:true,placements:a.placements});
+  const shown=shownDerivation(reading,sentence,inputTokens);
+  const data=displayTreeForAnalysis(shown.derivationStages===derivationStages?reading:{finalForest:shown.derivationStages.at(-1)!.workspaceForest});
+  if (!data) throw new Error('This copy needs a finished tree.');
+  const replay=prepareReplay({...shown,sentence,inputTokens,includePlayback:true});
   if (!replay.playbackSteps.length) throw new Error('This edit leaves no Replay steps.');
-  return {reading,replay,sentence,inputTokens,data,start:Math.min(start,replay.playbackSteps.length-1)};
+  return {reading,stages:shown.derivationStages,replay,sentence,inputTokens,data,start:Math.min(start,replay.playbackSteps.length-1)};
 }
 export type Scene={
   reading:Editable;
+  /** The stages as drawn, with the reader's phrases folded. */
+  stages:DerivationStage[];
   replay:ReturnType<typeof prepareReplay>;
   sentence:string;
   inputTokens?:string[];

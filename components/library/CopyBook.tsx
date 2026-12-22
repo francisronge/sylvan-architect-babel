@@ -1,5 +1,5 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { Copy } from 'lucide-react';
+import { Copy, PenLine } from 'lucide-react';
 import type { Book } from '../../services/libraryShelf.ts';
 import { Edition, readingSummary } from './Edition';
 import { facsimile } from './facsimile';
@@ -26,10 +26,10 @@ export function CopyBook({book,page,busy,opening,cancel,keep,reprint}:Props) {
     const editable=typeof original==='string' ? book.stageCount>0 : (index===undefined
       ? original.bundle.analyses.every(parse=>parse.derivationStages?.length)
       : !!original.bundle.analyses[index].derivationStages?.length);
-    const wait=editable&&opening?'Editing will be available when the current analysis finishes.':undefined;
+    const wait=editable&&opening?'Wait for the current analysis to finish.':undefined;
     const button=<button className="lib-primary" disabled={busy||pending||(editable&&opening)}
       title={wait} aria-description={wait} onClick={()=>keep(original,index,editable)}>
-      {reprint&&<Copy size={16}/>}{editable?'Copy and edit':'Keep the copy'}
+      {reprint&&(editable?<PenLine size={16}/>:<Copy size={16}/>)}{editable?'Copy and edit':'Keep the copy'}
     </button>;
     return reprint?button:<footer>{back}{button}</footer>;
   }
@@ -45,7 +45,7 @@ export function CopyBook({book,page,busy,opening,cancel,keep,reprint}:Props) {
         </CopyPreview>}
       </Edition>:
       <>
-        {!reprint&&<p>{book.stageCount?'Edit a separate copy.':'Make a separate copy.'} The original stays on its shelf.</p>}
+        {!reprint&&<p>{book.stageCount?'Opens':'Makes'} a separate copy. The original stays on its shelf.</p>}
         {actions(page?.saved??book.id)}
       </>}
   </div>;

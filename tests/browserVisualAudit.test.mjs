@@ -58,7 +58,7 @@ test('probe helpers classify renderer classes and parse the page', () => {
   assert.deepEqual(graphic('path', ['something']), { type: 'ignore' }, 'unowned ink is not a relation connector');
   assert(isNodeRefAttribute('data-feature-anchor') && isNodeRefAttribute('data-trajectory-from') && !isNodeRefAttribute('data-plaque-domain'));
   assert.deepEqual(splitRefs('["a",["b"]]'), ['a', 'b']);
-  assert.deepEqual(parseStageLabel('DERIVATION SEQUENCE ACTIVEReplay Frame 21/68 · Stage 2/5 · Step 1/4'),
+  assert.deepEqual(parseStageLabel('Frame 21/68 · Stage 2/5 · Step 1/4'),
     { frame: 21, frameCount: 68, stage: 2, stageCount: 5, step: 1, stepCount: 4 });
   assert.deepEqual(parseCamera('translate(75.5,-223.6) scale(0.2149)'), { x: 75.5, y: -223.6, k: 0.2149 });
   assert.equal(colorAlpha('rgb(3 19 14 / 90%)'), 0.9);
@@ -483,10 +483,10 @@ test('the serialized page probe collects geometry the shared rules judge, and sa
   const slider = el('input', { 'aria-label': 'Replay frame', max: 4, value: 2 });
   let jumped = null;
   slider.addEventListener('input', () => { jumped = slider.value; });
-  const panel = Object.assign(el('div', { 'data-babel-replay-panel': 'true', 'data-babel-replay-kind': 'micro' }, el('button', {}, 'Prev'), next, slider),
+  const panel = Object.assign(el('div', { 'data-babel-replay-panel': 'true', 'data-babel-replay-kind': 'micro' }, el('button', {}, 'Prev'), next,
+    el('div', { 'data-babel-replay-count': 'true' }, 'Frame 3/5 · Stage 2/3 · Step 1/2'), slider),
     { box: { x: 1000, y: 700, width: 420, height: 180 } });
-  const header = Object.assign(el('div', { 'data-babel-replay-header': 'true' }, el('div', {}, 'DERIVATION SEQUENCE ACTIVE'),
-    el('div', {}, 'Replay Frame 3/5 · Stage 2/3 · Step 1/2')), { box: { x: 1100, y: 84, width: 300, height: 30 } });
+  const header = Object.assign(el('div', { 'data-babel-replay-header': 'true' }, el('div', {}, 'INVALID ANALYSIS')), { box: { x: 1100, y: 84, width: 300, height: 30 } });
   dom.document.body.append(el('main', {}, el('section', {}, el('div', { class: 'tree-container' }, header, panel, svg))));
   const restore = dom.install();
   try {
