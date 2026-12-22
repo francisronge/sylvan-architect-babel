@@ -54,9 +54,6 @@ Babel. All of it is built. What remains:
 
 In no fixed order. Francis picks.
 
-- **Turkish capital I.** A sentence that starts with I (Işık yandı) is refused
-  when the tree writes the word as ışık, because Babel lowers I to i.
-
 - **Benchmark.** Measure models' syntax, not their formatting. Report transport,
   format and linguistic results separately, so a model never loses a syntax
   point for a bookkeeping slip. `bench/` holds early plumbing with no claims in

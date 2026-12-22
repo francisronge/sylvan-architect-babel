@@ -201,10 +201,10 @@ test('Analyze on the empty box fills in its sentence and plays it at once, with 
   await page.goto(server.url);
   // Too long a sentence stays whole in the box, and goes nowhere.
   const box = page.getByRole('textbox', { name: 'Sentence to analyse' }), analyse = page.getByRole('button', { name: 'Analyse sentence', exact: true });
-  await box.fill('long '.repeat(121));
+  await box.fill('long '.repeat(51));
   for (const send of [() => box.press('Enter'), () => analyse.click()]) {
     await send();
-    assert.deepEqual(await box.evaluate(el => [el.value.length, el.validationMessage]), [605, 'Babel takes up to 600 characters. This is 605.']);
+    assert.deepEqual(await box.evaluate(el => [el.value.length, el.validationMessage]), [255, 'Babel takes up to 250 characters. This is 255.']);
   }
   await box.fill('');
   await analyse.click();

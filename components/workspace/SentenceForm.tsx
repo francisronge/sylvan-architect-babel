@@ -2,14 +2,12 @@ import React from 'react';
 import { submitsSentence } from '../sentenceSubmitKey';
 import AnalyzeGlyph from './AnalyzeGlyph';
 import { PLACEHOLDER_SENTENCE } from './placeholderSentence';
-
-// The parse route refuses longer sentences (MAX_SENTENCE_LENGTH in server/parseApi.js).
-const LONGEST = 600;
+import { MAX_SENTENCE_LENGTH } from '../../server/sentenceLength.js';
 
 /** Whether the box's sentence can go; if not, the browser says why beside the box. A silent cut would grow a tree for different words. */
 const fits = (box: HTMLTextAreaElement) => {
   const { length } = box.value;
-  box.setCustomValidity(length > LONGEST ? `Babel takes up to ${LONGEST} characters. This is ${length}.` : '');
+  box.setCustomValidity(length > MAX_SENTENCE_LENGTH ? `Babel takes up to ${MAX_SENTENCE_LENGTH} characters. This is ${length}.` : '');
   return box.reportValidity();
 };
 

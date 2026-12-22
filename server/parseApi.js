@@ -7,9 +7,9 @@ import {
   retainArtifactPrefix,
   withFailureDetails
 } from './babelParser/validationErrors.js';
+import { MAX_SENTENCE_LENGTH } from './sentenceLength.js';
 
 const FRAMEWORKS = new Set(['xbar', 'minimalism']);
-const MAX_SENTENCE_LENGTH = 600;
 
 /** A 400 for a request body Babel cannot send to a provider, typed by the rule it breaks. */
 const invalidRequest = (message, ruleId, fieldPath, offendingValue) => new ParseApiError(

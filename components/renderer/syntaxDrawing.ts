@@ -410,13 +410,13 @@ export function paintSyntaxTree({
     })
     .style('transition', 'opacity 260ms ease');
 
-  // Wordless categories keep category geometry, even when authored silent.
+  // Wordless categories keep category geometry and ink, even when authored
+  // silent: silence greys a word, never a label. Models mark empty heads
+  // silent in some places and not in others, so grey labels meant nothing.
   const categories = nodeGroups.filter((d) =>
     (Boolean(d.children) && d.children!.length > 0) || shouldExpandPreterminalLeaf(d.data)
     || isWordlessCategoryLeaf(d.data)
   );
-  const categoryInk = (d: HierNode) =>
-    isWordlessCategoryLeaf(d.data) && isReplaySilentTerminalLeaf(d) ? SILENT_SAGE : PURE_WHITE;
   // A category label's painted lines, with a moved phrase's chain index.
   const getReplayRenderedCategoryLines = (d: HierNode) => categoryLabelLines(d, phraseChainIndexByNodeId, measureCategoryText);
   categories.append('text')
@@ -426,8 +426,8 @@ export function paintSyntaxTree({
     .attr('text-anchor', 'middle')
     .attr('font-size', `${CATEGORY_LABEL.fontSize}px`)
     .attr('font-weight', String(CATEGORY_LABEL.fontWeight))
-    .attr('fill', categoryInk)
-    .style('fill', categoryInk, 'important')
+    .attr('fill', PURE_WHITE)
+    .style('fill', PURE_WHITE, 'important')
     .style('font-style', 'normal')
     .style('font-family', 'Quicksand, sans-serif')
     .style('paint-order', 'stroke')

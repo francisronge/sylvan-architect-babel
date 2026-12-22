@@ -83,7 +83,7 @@ function onPaper(image: SVGSVGElement) {
       const deep=Math.max(r,g,b)<80;
       // As in Replay, a silent copy or null is greyer than a spoken word, and
       // a word out of order is warm.
-      const silent=(terminal||syntax)&&g>=r&&g-r<=25&&g-b>10;
+      const silent=terminal&&g>=r&&g-r<=25&&g-b>10;
       const ink=deep?'none':silent?'#58634f':terminal?r>g?'#822e17':'#01533e':syntax?'#29190f':
         branch?'#714426':r>g?'#822e17':g-r>25?'#105c46':smallPrint?'#482910':'#603617';
       paint[kind]=ink;

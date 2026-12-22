@@ -1,4 +1,5 @@
 import type { GenerationError } from '../../services/generationState';
+import { MAX_SENTENCE_LENGTH } from '../../server/sentenceLength.js';
 
 /**
  * Which failure screen a failed parse shows, and what it says. Public Babel's
@@ -43,7 +44,7 @@ const BROKEN_EXPLANATION = "The analysis didn’t hold together, so Babel can’
 
 const sentenceExplanation = (error: GenerationError) => {
   const ruleId = error.failure?.ruleId;
-  if (ruleId === 'REQUEST_SENTENCE_LENGTH') return "It’s longer than 600 characters. Shorten it and try again.";
+  if (ruleId === 'REQUEST_SENTENCE_LENGTH') return `It’s longer than ${MAX_SENTENCE_LENGTH} characters. Shorten it and try again.`;
   if (ruleId === 'REQUEST_SENTENCE_REQUIRED') return 'Type a sentence first.';
   return 'Check the sentence and try again.';
 };
