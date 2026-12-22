@@ -31,11 +31,14 @@ function rail(g: Joinery, detailed: boolean) {
     g.box(0, .536, -WELL, w + .041, .022, .077, EBONY);
     g.box(0, .48, -WELL, w + .02, .02, .027, BRONZE, brass);
     g.box(0, .16, -WELL, w + .012, .015, .018, BRONZE, brass);
+  } else {
+    g.box(0, .536, -WELL, w + .041, .022, .077, EBONY);
   }
   for (let i = -4; i < 4; i++) {
     const x = i * w / 8;
     if (!detailed) {
       if (i % 2 === 0) g.box(x, .29, -WELL, .021, .44, .018, BRONZE, brass);
+      if (i === -4) g.orb(x, .6, -WELL, .05, 0x186855, Surface.glass, 4);
     } else if (i === -4 || i === 0) {
       g.lathe(x, 0, -WELL, FOOT, BRASS, brass, 18, true);
       g.lathe(x, 0, -WELL, [[.18,.0195],[.41,.0195]], BRASS, brass, 10);

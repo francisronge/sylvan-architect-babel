@@ -2,16 +2,17 @@ import {
   AdditiveBlending, BufferGeometry, Color, Group, InstancedMesh, Mesh, Object3D, PerspectiveCamera,
   BackSide, MeshBasicMaterial, PlaneGeometry, Scene, SphereGeometry, ShaderMaterial, Vector3, Vector4, WebGLRenderer,
 } from 'three';
-import { LEVEL, ROOM, LAMP_X, LAMP_Y, SIDE, COLUMNS, fieldOfView, renderDensity, type Slot, type View } from './architecture';
+import { LEVEL, ROOM, LAMP_X, LAMP_Y, SIDE, WELL, COLUMNS, fieldOfView, renderDensity, type Slot, type View } from './architecture';
 import { prepareGlass } from './glass';
 import { optics } from './optics';
 import { polish } from './polish';
+import { motes } from './motes';
 import { sightLines } from './sight';
 import { mapSurfaces } from './irradiance';
 import { gallery, shelfDepth } from './gallery';
 import { stair, passage } from './passage';
 import { shelve } from './bindings';
-import { lampHalo, loadMaterials, wellDusk, type Materials } from './light';
+import { lampHalo, loadMaterials, wellLight, type Materials } from './light';
 import { checkCancelled } from '../cancellation.ts';
 
 const mist = () => new ShaderMaterial({
@@ -58,10 +59,35 @@ function architecture(scene: Object3D, materials: Materials) {
     `,
     fragmentShader: `
       varying vec3 direction;
+      ${wellLight}
       void main(){
         vec3 ray=normalize(direction);
-        vec3 farEnd=mix(vec3(.039,.142,.139),${wellDusk},smoothstep(.56,.95,abs(ray.y)));
-        gl_FragColor=vec4(farEnd,1.);
+        // Lamplit galleries go on beyond the last doorway.
+        vec3 farEnd=vec3(.205,.150,.074);
+        float steep=smoothstep(.56,.95,abs(ray.y));
+        // The shaft goes on past the last storey that is built. Follow the ray
+        // to the side it meets, and find the railing or the open floor there.
+        vec2 p=vec2(cameraPosition.x,mod(cameraPosition.z+${ROOM/2},${ROOM})-${ROOM/2});
+        float reach=1e4;
+        for(int i=0;i<3;i++){
+          float a=float(i)*${SIDE};
+          vec2 side=vec2(sin(a),cos(a));
+          float m=dot(ray.xz,side);
+          if(abs(m)>1e-5)reach=min(reach,(sign(m)*${WELL}-dot(p,side))/m);
+        }
+        float y=cameraPosition.y+ray.y*max(reach,0.);
+        float storey=mod(y+.21,${LEVEL});
+        float soft=clamp(fwidth(y),.001,4.);
+        float wood=1.-smoothstep(.045,.045+soft,abs(storey-.745));
+        float brass=1.-smoothstep(.022,.022+soft,abs(storey-.700));
+        brass+=1.-smoothstep(.02,.02+soft,abs(storey-.29));
+        float boards=1.-smoothstep(.21,.21+soft,storey);
+        vec3 seen=mix(vec3(.30,.215,.095),vec3(.045,.085,.062),boards)+vec3(.62,.41,.17)*brass;
+        seen=mix(seen,vec3(.17,.078,.036),wood);
+        seen=mix(seen,vec3(.36,.275,.125),smoothstep(.25,1.6,soft));
+        float height=abs(y-cameraPosition.y);
+        vec3 shaft=mix(seen,wellLight(height),1.-exp(-.034*height));
+        gl_FragColor=vec4(mix(farEnd,shaft,steep),1.);
       }
     `,
   });
@@ -203,6 +229,8 @@ export async function makeWorld(canvas: HTMLCanvasElement, signal?:AbortSignal) 
   const glints=volumes.glints!;
   scene.add(glints);
   const {freezeSpines,stillRoom,overStill,screenSize}=materials.uniforms;
+  const dust=motes(materials.uniforms.sparkle,screenSize);
+  scene.add(dust.dust);
   const lens = optics(renderer), wax = polish(renderer,materials);
   const stage=new PerspectiveCamera(62,1,.008,44), actors=new Scene();
   const shelves=new Mesh(shelfDepth(),new MeshBasicMaterial({colorWrite:false}));
@@ -281,6 +309,7 @@ export async function makeWorld(canvas: HTMLCanvasElement, signal?:AbortSignal) 
           mesh.matrixWorldNeedsUpdate=true;
         }
       }
+      dust.follow(camera.position);
       const backdrop=scene.background;
       try {
         if(!still||!lens.exposed(camera))wax.reflect(room,camera);
@@ -320,6 +349,7 @@ export async function makeWorld(canvas: HTMLCanvasElement, signal?:AbortSignal) 
       releaseGeometry(scene);
       lens.dispose();
       wax.dispose();
+      dust.dispose();
       mirror.dispose();
       materials.dispose();
       light.dispose();

@@ -134,8 +134,13 @@ vec4 lampHalo(vec2 point,float depth) {
 }
 `;
 
-// Beyond the last visible rail the same haze continues in both directions.
-export const wellDusk = 'vec3(.430,.338,.165)';
+// Looking along the well, every storey adds its lamps to the haze. The
+// furthest ones run together into one light, above as below.
+export const wellLight = /* glsl */ `
+vec3 wellLight(float height){
+  return mix(vec3(.310,.218,.102),vec3(1.05,.82,.45),smoothstep(14.,130.,height));
+}
+`;
 
 // Analytic light field repeated with the architecture. Each point sees the
 // two lamps on its own floor, the light returned from the polished floor and
@@ -239,6 +244,7 @@ float fingerShade(vec3 p,vec3 normal) {
 }
 #endif
 ${developed}
+${wellLight}
 const float LIGHT=3.7;
 float sat(float x) {return clamp(x,0.,1.);}
 float sq(float a){return a*a;}
@@ -405,7 +411,13 @@ vec3 litAir(vec3 eye,vec3 ray,float reach){
   float room=floor(eye.z/${ROOM}+.5)*${ROOM};
   float sum=scattered(eye,ray,reach,vec3(${LAMP_X},storey,room))
     +scattered(eye,ray,reach,vec3(-${LAMP_X},storey,room));
-  return vec3(1.,.60,.25)*.0135*sum;
+  // The open well is lit from every storey at once, and stands in the room
+  // as a faint column of brighter air.
+  vec2 off=eye.xz-vec2(0.,room);
+  float a=max(dot(ray.xz,ray.xz),.0001),b=dot(off,ray.xz),c=dot(off,off)-1.75;
+  float cross=sqrt(max(b*b-a*c,0.));
+  float inside=max(0.,min(reach,(cross-b)/a)-max(0.,(-b-cross)/a));
+  return vec3(1.,.60,.25)*.0135*sum+vec3(1.,.69,.34)*.17*(1.-exp(-.07*inside));
 }
 #if !defined(READING) && !defined(BINDINGS)
 float boot(vec2 p,vec4 foot){
@@ -1024,14 +1036,14 @@ void main(){
       vertical=smoothstep(.56,.95,height/max(d,.001));
     }
   #endif
-  float fog=exp(-dist*(.026+mix(.0024,.0012,vertical)*dist));
+  float fog=exp(-dist*(.026+mix(.0024,.0007,vertical)*dist));
   // At a steep angle the globes themselves disappear behind each
   // floor. Their reflection on the brass still locates each storey.
   if(surface==BRASS && abs(rad-${WELL})<.09){
     float glint=exp(-sq(7.*q.z))+.29*exp(-sq(19.*q.z));
     light+=vec3(.67,.423,.171)*glint*smoothstep(3.,7.,height);
   }
-  vec3 air=mix(vec3(.060,.126,.108),${wellDusk},vertical);
+  vec3 air=mix(vec3(.082,.118,.086),wellLight(height),vertical);
   light*=1.-(.34-.24*vertical)*smoothstep(2.,9.,height);
   light=mix(air,light,fog);
   light+=vec3(.012,.034,.030)*min(.9,dist*.204)*fog;
@@ -1059,7 +1071,7 @@ void main(){
       return;
     }
   #endif
-  light=mix(graded(light,red),${wellDusk},vertical*smoothstep(7.,31.,height));
+  light=mix(graded(light,red),wellLight(height),vertical*(1.-exp(-.034*max(height-6.,0.))));
   light+=.009*(hash(gl_FragCoord.xy)-.5);
   #ifdef READING
     if(!headroom)light=developed(light);
