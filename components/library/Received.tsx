@@ -5,7 +5,6 @@ import BabelTitle from '../workspace/BabelTitle';
 import ForestBackdrop from '../ForestBackdrop';
 import { deriveAnalysisDisplay } from '../../services/analysisDisplay.ts';
 import { saveTreeBankEntry } from '../../services/treeBankStore.ts';
-import { attribution } from './credit.ts';
 import { openFragment, type SharedTree } from '../../services/libraryShare.ts';
 
 type Leave=(library:boolean)=>void;
@@ -30,8 +29,6 @@ function Replay({tree,leave}:{tree:SharedTree;leave:Leave}){
   const {bundle,sentence}=tree;
   const parse=bundle.analyses[0];
   const {displayTree,inputTokens}=useMemo(()=>deriveAnalysisDisplay(bundle,parse,sentence),[bundle,parse,sentence]);
-  const {model,copy}=attribution({entry:{activeParseIndex:0,createdAt:''},bundle});
-  const credit=model?<><span>Grown by </span>{model}{copy&&' · edited'}</>:copy?'Edited copy':undefined;
   async function save(){
     if(state==='saved'){leave(true);return;}
     if(state==='saving')return;
@@ -49,7 +46,7 @@ function Replay({tree,leave}:{tree:SharedTree;leave:Leave}){
   return <div className="app-shell flex flex-col overflow-hidden lib-received">
     <ForestBackdrop paused={false}/>
     <header>
-      <button onClick={()=>leave(false)} aria-label="Open Babel"><BabelTitle credit={credit}/></button>
+      <button onClick={()=>leave(false)} aria-label="Open Babel"><BabelTitle note={parse.annotation&&'Edited copy'}/></button>
       <button onClick={()=>void save()} disabled={state==='saving'}>
         {state==='saved'?<><BookOpen size={16}/>Open Tree Bank</>:<><BookPlus size={16}/>{state==='saving'?'Saving…':'Save to Tree Bank'}</>}
       </button>

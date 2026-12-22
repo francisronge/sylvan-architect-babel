@@ -6,7 +6,7 @@ const brief=new Intl.DateTimeFormat('en-GB',{day:'numeric',month:'short',year:'n
 
 // A copy can be saved years after the analysis. The wrapper records the
 // save, and only the request or selected analysis can date the generation.
-export function attribution({entry,bundle}:{entry:Pick<Saved['entry'],'activeParseIndex'|'createdAt'>;bundle:Saved['bundle']}){
+export function attribution({entry,bundle}:Saved){
   const analysis=bundle.analyses[entry.activeParseIndex];
   const {model,answered:created}=originOf(bundle,entry.activeParseIndex);
   const stamp=created??entry.createdAt;

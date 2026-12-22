@@ -31,7 +31,7 @@ test('a shared link opens the actual Replay offline and writes only when its rea
   assert.equal(route.url(),url.split('#')[0]);
   const tree=reader.locator('svg[data-babel-tree][data-babel-rendered-step]');
   await tree.waitFor({timeout:14000});
-  await reader.getByText('Grown by Claude Opus 5.6',{exact:true}).waitFor();
+  assert.equal(await reader.getByText('Claude Opus').count(),0,'the shared page leaves the model to the saved book');
   const step=Number(await tree.getAttribute('data-babel-rendered-step'));
   assert.ok(step>1);
   assert.equal(step,Number(await reader.locator('.derivation-slider').getAttribute('max')));
@@ -57,6 +57,7 @@ test('a shared link opens the actual Replay offline and writes only when its rea
   });
   assert.equal(stored.entries.length,1);
   assert.deepEqual([stored.entries[0].title,stored.entries[0].note,stored.entries[0].gallery],['','',null]);
+  assert.equal(stored.bundle.modelUsed,'Claude Opus 5.6');
   assert.deepEqual(stored.bundle.analyses[0].derivationStages,bundle.analyses[0].derivationStages);
   await reader.getByRole('button',{name:'Open Tree Bank',exact:true}).click();
   await reader.getByRole('button',{name:'Open catalogue',exact:true}).waitFor();

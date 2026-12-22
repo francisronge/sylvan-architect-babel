@@ -947,25 +947,21 @@
 .lib-received>header{display:flex;align-items:center;justify-content:space-between;padding:1rem max(16px,2.5vw);background:#020706c9;border-bottom:1px solid #ffffff1c;z-index:1}
 .lib-received>header button:first-child{text-align:left}
 .lib-received>header{gap:12px}
-.lib-received [data-babel-credit]{color:#bcd3c4;font-size:14px;line-height:1.2}
+.lib-received [data-babel-note]{color:#bcd3c4;font-size:14px;line-height:1.2}
 .lib-received>header button:last-child{display:flex;align-items:center;gap:.48em;min-height:40px;color:#98ebc9;font:1.1rem/1.15 "Crimson Pro",Georgia,serif}
 .lib-received>header button:last-child:hover{color:#ffebc5}
 .lib-received>p[role=alert]{padding:10px 3%;color:#ffc7ae;background:#351e17;font-size:14px}
 @media(max-width:510px){
   .lib-received>header{padding:8px 4vw}
   .lib-received>header button:first-child h1{font-size:16px}
-  .lib-received>header button:first-child p:not([data-babel-credit]){display:none}
-  .lib-received [data-babel-credit]{font-size:13px}
+  .lib-received>header button:first-child p:not([data-babel-note]){display:none}
+  .lib-received [data-babel-note]{font-size:13px}
   .lib-received>header button:last-child{font-size:16px;flex-shrink:0}
   .lib-received>header button:last-child svg{display:none}
   .lib-sharing footer{gap:.3em;font-size:17px}
 }
-@media(max-width:389px){
-  .lib-received [data-babel-credit] span{display:none}
-}
 @media(max-width:362px){
   .lib-received>header button:first-child h1{font-size:14px}
-  .lib-received [data-babel-credit]{font-size:12px}
   .lib-received>header button:last-child{font-size:15px}
 }
 
