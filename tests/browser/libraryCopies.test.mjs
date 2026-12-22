@@ -640,10 +640,29 @@ test('a phrase folds into a triangle, one that must stay open says why beside it
   await click('Copy and edit');
   const graphic=page.locator('svg[data-babel-tree][data-babel-rendered-step]');
   const label=name=>graphic.locator('.node-group .category-label').filter({hasText:name});
+  // An arrow can end on a label. A tap there still means the label.
+  const press=async at=>{
+    const box=await at.boundingBox();
+    await page.touchscreen.tap(box.x+box.width/2,box.y+box.height/2);
+  };
   const triangles=graphic.locator('.babel-folded-phrase');
   const marks=graphic.locator('.vr-item[data-vr-relation-index]');
+  // Near the screen's edge the menu opens inward, and its branches still reach
+  // out from the label instead of doubling back over the words.
+  await page.setViewportSize({width:1000,height:760});
+  await page.waitForFunction(()=>document.querySelector('svg[data-babel-tree]')?.getBoundingClientRect().width>900);
+  await press(label(/^DP/).last());
+  await button('Triangle').waitFor();
+  const back=await page.locator('.ann-branches path').evaluate(path=>{
+    const length=path.getTotalLength();
+    return Math.max(...Array.from({length:201},(_,i)=>path.getPointAtLength(length*i/200).x));
+  });
+  assert.ok(back<=0,'a branch must not run back over the menu, '+back+' past its dots');
+  await page.keyboard.press('Escape');
+  await page.setViewportSize({width:390,height:844});
+  await page.waitForFunction(()=>document.querySelector('svg[data-babel-tree]')?.getBoundingClientRect().width<400);
   await label(/^VP$/).last().tap();
-  await button('Fold').tap();
+  await button('Triangle').tap();
   const answer=page.getByRole('alert');
   await answer.waitFor();
   const [said,phrase]=[await answer.boundingBox(),await label(/^VP$/).last().boundingBox()];
@@ -651,11 +670,9 @@ test('a phrase folds into a triangle, one that must stay open says why beside it
   assert.ok(said.y>phrase.y+phrase.height || said.y+said.height<phrase.y || said.x>phrase.x+phrase.width || said.x+said.width<phrase.x,
     'the answer must leave its phrase in view');
   assert.equal(await triangles.count(),0);
-  // An arrow can end on a label. A tap there still means the label.
-  const subject=await label(/^DP/).first().boundingBox();
-  await page.touchscreen.tap(subject.x+subject.width/2,subject.y+subject.height/2);
+  await press(label(/^DP/).first());
   await answer.waitFor({state:'detached'});
-  await button('Fold').tap();
+  await button('Triangle').tap();
   // The subject folds where it lands and where it started.
   await page.waitForFunction(()=>document.querySelectorAll('.babel-folded-phrase').length===2);
   assert.ok(await marks.count()>0);
