@@ -56,7 +56,7 @@ export const firstMergedThisStage = (
  * already declared, conflicting lineage can never be overwritten. Either
  * occurrence may keep the ID: the source left in place, or the landing, with
  * a fresh lower occurrence of the same new lineage in the exact slot the
- * preceding occurrence held. */
+ * preceding occurrence held, or first merged there from the workspace. */
 export const hasMovementPriorIdentity = (
   current: Occurrences, prior: Occurrences, sourceId: string, priorId: string
 ): boolean => {
@@ -64,7 +64,8 @@ export const hasMovementPriorIdentity = (
   if (!source?.lineageId || !before || current.duplicates.has(sourceId) || prior.duplicates.has(priorId)) return false;
   if (before.lineageId !== undefined) return before.lineageId === source.lineageId;
   if ([...prior.nodes.values()].some(node => node.lineageId === source.lineageId)) return false;
-  if (!sameMovementSourceSlot(current, prior, sourceId, priorId)) return false;
+  if (!sameMovementSourceSlot(current, prior, sourceId, priorId)
+    && !firstMergedThisStage(current, prior, sourceId, priorId)) return false;
   if (sourceId === priorId) return true;
   const kept = current.nodes.get(priorId);
   return Boolean(kept) && !current.duplicates.has(priorId) && kept!.lineageId === source.lineageId;

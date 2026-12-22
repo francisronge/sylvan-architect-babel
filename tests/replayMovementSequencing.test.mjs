@@ -45,8 +45,8 @@ test('a loose verb merged and raised in one stage waits in place, then moves at 
     { id: 'complex', label: 'v', children: [verb, { id: 'v0', label: 'v', silent: true }] },
     { id: 'lower', label: 'V', word: 'waited', silent: true, lineageId: 'wait' }] };
   const raising = { relation: 'Head movement', anchors: { source: 'lower', landing: 'V', host: 'v0' } };
-  const play = forest => {
-    const { playbackSteps: steps } = prepareReplay({ derivationStages: [stage([verb]), stage(forest, [raising])],
+  const play = (forest, loose = verb) => {
+    const { playbackSteps: steps } = prepareReplay({ derivationStages: [stage([loose]), stage(forest, [raising])],
       sentence: 'waited', includePlayback: true });
     return { steps, shows: id => steps.map((step, i) => step.replayVisibleNodeIds.includes(id) ? i : -1).filter(i => i >= 0),
       moment: steps.findIndex(step => step.replayRelationIdentity?.stageIndex === 1) };
@@ -59,6 +59,9 @@ test('a loose verb merged and raised in one stage waits in place, then moves at 
   assert.ok(steps[moment].replayRelationLinks.some(link => link.renderFamily === 'trajectory'
     && link.sourceNodeId === 'lower' && link.targetNodeId === 'V'));
   assert.ok(!steps[moment].movementDiagnostics?.length);
+  // A model may name the lineage only once there are two positions to connect.
+  const { lineageId, ...untagged } = verb;
+  assert.deepEqual(play([built], untagged).steps.map(step => step.replayVisibleNodeIds), steps.map(step => step.replayVisibleNodeIds));
   // A third occurrence leaves the verb's first position open.
   const doubled = clone(built);
   doubled.children[1] = { id: 'vp', label: 'V', children: [doubled.children[1], { ...doubled.children[1], id: 'other' }] };
