@@ -1075,4 +1075,14 @@ test('printed binding indices clear the enlarged labels they belong to', {timeou
   });
   assert.equal(gaps.length,2);
   for(const gap of gaps)assert.ok(gap>.4&&gap<5,'gap between category and index '+gap+'px');
+  // The book's type has no ₂ of its own, so a borrowed one printed "DP2".
+  const moved=await tree.evaluate(svg=>[...svg.querySelectorAll('text[data-category-node-id]')].flatMap(label=>{
+    const index=[...label.querySelectorAll('tspan')].find(span=>!span.childElementCount&&/^\d+$/.test(span.textContent));
+    if(/[₀-₉]/.test(label.textContent))return [{label:label.textContent}];
+    if(!index)return [];
+    const [name,number]=[label,index].map(el=>parseFloat(getComputedStyle(el).fontSize));
+    return [{label:label.textContent,size:number/name,drop:parseFloat(index.getAttribute('dy'))}];
+  }));
+  assert.ok(moved.length>1,'no moved phrase in the book');
+  for(const {label,size,drop} of moved)assert.ok(size<.75&&drop>.15,label+' prints its index as part of the label');
 });

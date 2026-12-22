@@ -18,6 +18,28 @@ type PressProps = {
   failed:(message:string)=>void;
 };
 
+// Crimson Pro has no subscript characters. Georgia, next in line, prints ₂
+// as large as the label, so DP₂ would read as DP2. Set each index in the
+// book's own type, small and below the line.
+const lowered=/([₀-₉ₐ-ₜᵢ-ᵥⱼ]+)/u;
+function setIndices(label:SVGElement){
+  for(const words of [...label.childNodes]){
+    if(words.nodeType!==Node.TEXT_NODE||!lowered.test(words.textContent!))continue;
+    let below=false;
+    words.replaceWith(...words.textContent!.split(lowered).flatMap((run,at):(string|Node)[]=>{
+      if(!run)return [];
+      const index=at%2===1;
+      if(!index&&!below)return [run];
+      const span=document.createElementNS('http://www.w3.org/2000/svg','tspan');
+      span.textContent=index?run.normalize('NFKC'):run;
+      if(index)span.style.fontSize='.68em';
+      span.setAttribute('dy',index?'.27em':'-.1836em');
+      below=index;
+      return [span];
+    }));
+  }
+}
+
 // Typeset the book's copy, leaving Replay and exports alone. Keep the
 // renderer's anchors, indices and masks under the movement lines.
 function onPaper(image: SVGSVGElement) {
@@ -40,6 +62,7 @@ function onPaper(image: SVGSVGElement) {
       paint.fontSize=(size*(size>=40?bookTypeScale:1.08))+'px';
       paint.fontFamily=bookFace;
       paint.fontWeight=paint.fontStyle==='italic'?'400':'600';
+      setIndices(element);
     }
     if(element.closest('mask,clipPath')){
       if(type){
