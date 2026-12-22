@@ -230,16 +230,26 @@ body,
 @media (prefers-reduced-motion: reduce) {
   .privacy-peek { animation: none; }
 }
+@media (max-width: 900px) {
+  .privacy-peek { bottom: calc(1rem + 9rem + env(safe-area-inset-bottom, 0px)); }
+}
 @media (max-width: 640px) {
   .privacy-peek {
     right: max(1rem, env(safe-area-inset-right, 0px));
-    bottom: calc(1rem + 5.75rem + env(safe-area-inset-bottom, 0px));
+    bottom: calc(1rem + 7.25rem + env(safe-area-inset-bottom, 0px));
   }
 }
 
 #root {
   height: 100vh;
   height: 100dvh;
+}
+
+/* In a short window the welcome moves up, so its words keep clear of the
+   sentence box. A window too short for both keeps the words. */
+.empty-workspace { padding-bottom: clamp(0px, 780px - 100vh, 9rem); }
+@media (max-height: 560px) {
+  .empty-workspace-emblem { display: none; }
 }
 
 /* Public Babel's "Press F for fullscreen" hint: in, hold, out over the

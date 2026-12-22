@@ -131,6 +131,19 @@ describe('public launch screens', () => {
         assert.equal(await page.locator('[data-babel-privacy-peek]').count(), 0, 'the welcome link disappears after its brief introduction');
       });
 
+      check('the welcome words and the privacy link stay clear of the sentence box in a short window', async page => {
+        await page.goto('https://babel.test/');
+        const words = page.getByText('Cast a thought into the generative soil to begin its derivation.');
+        const link = page.getByRole('link', { name: 'Privacy policy', exact: true });
+        const card = page.locator('[data-babel-tree-controls="bottom"] .glass-dark');
+        for (const [width, height] of [[1200, 630], [844, 390], [375, 667]]) {
+          await page.setViewportSize({ width, height });
+          const [text, privacy, box] = await Promise.all([words, link, card].map(item => item.boundingBox()));
+          assert.ok(box.y - text.y - text.height >= 40, `the words crowd the box at ${width} x ${height}`);
+          assert.ok(privacy.y + privacy.height < box.y || privacy.x > box.x + box.width, `Privacy touches the box at ${width} x ${height}`);
+        }
+      });
+
       check('the bough pauses Replay in place and restores each parse', async (page, state, submit) => {
         state.bundle = detectiveBundle;
         await page.goto('https://babel.test/');

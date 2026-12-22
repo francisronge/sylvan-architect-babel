@@ -15,8 +15,8 @@ export const GenerationLoading: React.FC<{ structures: string }> = ({ structures
 
 /** The workspace before any analysis is shown. */
 export const EmptyWorkspace: React.FC = () => (
-  <div className="w-full h-full flex flex-col items-center justify-center text-emerald-900/10 gap-10">
-    <div className="relative">
+  <div className="empty-workspace w-full h-full flex flex-col items-center justify-center text-emerald-900/10 gap-10">
+    <div className="empty-workspace-emblem relative">
       <div className="absolute inset-0 bg-emerald-500/20 blur-[80px] rounded-full scale-150"></div>
       <div className="relative z-10 w-24 h-24 md:w-32 md:h-32 rounded-full border border-white/5 flex items-center justify-center bg-black/20 backdrop-blur-sm shadow-inner">
         <RootLogo size={104} shape="circle" blend={true} zoom={0.92} className="w-[78px] h-[78px] md:w-[104px] md:h-[104px]" />
