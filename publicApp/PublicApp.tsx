@@ -362,7 +362,7 @@ const PublicApp: React.FC<{startInLibrary?:boolean}> = ({startInLibrary}) => {
               </ViewErrorBoundary>
             </div>
 
-            {showsTree && !loading && !choosingParse && hintState === 'showing' && (
+            {showsTree && !loading && !choosingParse && !treeBank.copy?.bookmark.editing && hintState === 'showing' && (
               <div role="status" className="keyboard-hint absolute bottom-6 right-8 z-40 pointer-events-none text-[11px] font-semibold tracking-wide text-emerald-100/70">
                 Press <kbd className="mx-1 px-1.5 py-0.5 rounded border border-white/25 border-b-2 text-emerald-50/90 font-sans">F</kbd> for fullscreen
               </div>

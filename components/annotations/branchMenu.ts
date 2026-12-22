@@ -16,6 +16,8 @@ export function placeBranches(svg:SVGSVGElement,label:Label,outer:DOMRect,ink:DO
   const half=width/2,tall=height/2;
   const compact=outer.width<620;
   const clearance=compact?1:2;
+  // A phone tree is small, so its menu keeps close in the same proportion.
+  const reach=compact?26:52;
   let best=Infinity;
   let fan:Fan|undefined;
   function consider(left:boolean,gap:number,top:number,bias:number) {
@@ -74,13 +76,14 @@ export function placeBranches(svg:SVGSVGElement,label:Label,outer:DOMRect,ink:DO
     const above=Math.min(...ink.map(b=>b.top))-h-10,below=Math.max(...ink.map(b=>b.bottom))+5;
     for(const top of [above,below]){
       if(top<outer.top+12 || top+h>outer.bottom-12)continue;
-      for(const gap of [52,32,72,16,92,112])for(const left of [false,true]){
-        consider(left,gap,top,-36+Math.abs(top+h/2-cy)*.10+Math.abs(gap-52)*.14);
+      // The margin beyond the tree is for a label with no clear space beside it.
+      for(const gap of [26,16,52,72,92,112])for(const left of [false,true]){
+        consider(left,gap,top,40+Math.abs(top+h/2-cy)*.10+Math.abs(gap-reach)*.14);
       }
     }
   }
-  for(const gap of [52,36,78,110,150,192,244]){
-    const distance=Math.abs(gap-52)*.18;
+  for(const gap of compact?[26,18,36,52,78,110,150]:[52,36,78,110,150,192,244]){
+    const distance=Math.abs(gap-reach)*.18;
     if(distance>=best)break;
     for(let i=-12;i<=12;i++){
       const offset=i*h/8;

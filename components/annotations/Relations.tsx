@@ -65,7 +65,8 @@ export function nodeWords(n:SyntaxNode):string {
 }
 
 export function nodeName(node:SyntaxNode):string {
-  return [node.label,nodeWords(node)].filter(Boolean).join(' · ');
+  // A word can be a node of its own, labelled with itself.
+  return [...new Set([node.label,nodeWords(node)].filter(Boolean))].join(' · ');
 }
 
 export function Compose({reading,stage,recipe,ids,select,submit,visible,changed}:{

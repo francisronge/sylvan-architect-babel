@@ -942,6 +942,9 @@ Constrain images and videos to the parent width and preserve their intrinsic asp
 :where(.babel-render-mount) .flex-1 {
   flex: 1 1 0%;
 }
+:where(.babel-render-mount) .shrink {
+  flex-shrink: 1;
+}
 :where(.babel-render-mount) .shrink-0 {
   flex-shrink: 0;
 }
@@ -1068,9 +1071,6 @@ Constrain images and videos to the parent width and preserve their intrinsic asp
 }
 :where(.babel-render-mount) .gap-4 {
   gap: 1rem;
-}
-:where(.babel-render-mount) .gap-52 {
-  gap: 13rem;
 }
 :where(.babel-render-mount) .gap-6 {
   gap: 1.5rem;

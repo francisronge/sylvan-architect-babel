@@ -98,8 +98,10 @@ Tap a label or word in Replay. **Rename** or **Replace word** appears beside
 it, along with **Add relation** and **Edit source**. To add a relation,
 choose an illustrated example, then tap any other participants it needs.
 Before you add it, tap a participant's name to change your pick. Movement
-draws its arrow and leaves the branches in place. Tap a plaque to change its
-rows. Removing a relation removes its marks throughout the copy.
+draws its arrow and leaves the branches in place. A relation added to the
+finished tree plays just before it, so the last frame shows everything lit.
+Tap a plaque to change its rows. Removing a relation removes its marks
+throughout the copy.
 
 Select a label and use **Zoom to selection** to see it up close.
 Open **More edits** to find a node or relation in a list or to edit the

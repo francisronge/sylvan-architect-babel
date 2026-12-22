@@ -14,6 +14,16 @@ async function selectCopyLabel(page,label,touch=false){
     text.selectNodeContents(ring);
     return text.getBoundingClientRect().height;
   });
+  // The choices grow out of the label. A panel around them would cover the tree.
+  const [menu,choice]=await Promise.all([page.locator('.ann-float'),page.getByRole('button',{name:'Add a relation'})]
+    .map(el=>el.boundingBox()));
+  assert.ok(menu.x>=0&&menu.x+menu.width<=page.viewportSize().width,'the choices must stay on the screen');
+  assert.ok(menu.width<=choice.width+24,'the choices must take no more room than their words');
+  if(touch){
+    const dx=Math.max(menu.x-original.x-original.width,original.x-menu.x-menu.width,0);
+    const dy=Math.max(menu.y-original.y-original.height,original.y-menu.y-menu.height,0);
+    assert.ok(Math.hypot(dx,dy)<=60,'on a phone the choices must sit beside their label, not past the tree');
+  }
   const selected=await label.boundingBox();
   assert.ok(selected.height===original.height && selected.width===original.width && overlayHeight<=original.height,
     'selecting a label must not enlarge its text over nearby syntax');
@@ -182,6 +192,11 @@ test('a phone copy keeps editing controls reachable alongside the analysis picke
   const label=page.locator('svg[data-babel-tree] .node-group .category-label').first();
   await selectCopyLabel(page,label,true);
   await label.tap();
+  await button('Rename').waitFor({state:'hidden'});
+  // A label deep in the tree is where the choices could end up far away.
+  const deep=page.locator('svg[data-babel-tree] .node-group .category-label').nth(6);
+  await selectCopyLabel(page,deep,true);
+  await deep.tap();
   await button('Rename').waitFor({state:'hidden'});
   await tap('More edits');
   await page.getByRole('heading',{name:'Edit copy',exact:true}).waitFor();
