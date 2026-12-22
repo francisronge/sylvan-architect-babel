@@ -320,10 +320,17 @@ const reading = label => {
 };
 
 test('a shared-feature label reads as a phrase with no head category', () => {
-  for (const label of ['⟨φ,φ⟩', '<φ,φ>', '⟨Q, Q⟩', '〈φ,φ〉', '⟨φ,φ⟩: subject agreement'])
+  for (const label of ['⟨φ,φ⟩', '<φ,φ>', '⟨Q, Q⟩', '〈φ,φ〉', '⟨φ,φ⟩: subject agreement',
+    '⟨uφ,uφ⟩', '⟨Focus, Focus⟩', '⟨Top,Top⟩', '⟨person,person⟩', '⟨iQ,iQ⟩'])
     assert.deepEqual(reading(label), { kind: 'phrase', head: '', labelling: 'shared-feature', members: [] }, label);
   for (const label of ['⟨φ,Q⟩', '⟨DP⟩', '⟨φ⟩', '⟨φ,φ'])
     assert.equal(readCategoryLabel(label), undefined, label);
+});
+
+test('a repeated category in angle brackets is an adjunction label with that category', () => {
+  for (const [label, head] of [['⟨v,v⟩', 'v'], ['⟨v*, v*⟩', 'v'], ['<T,T>', 'T'], ['⟨C, C⟩', 'C']])
+    assert.deepEqual(reading(label), { kind: 'head', head, labelling: undefined, members: [head] }, label);
+  assert.equal(readCategoryLabel('⟨v,T⟩'), undefined);
 });
 
 test('set notation reads as an unlabelled phrase unless it may be a complex head or names its label', () => {
