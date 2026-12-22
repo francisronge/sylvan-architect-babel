@@ -141,8 +141,9 @@ const ReplayStepDetails: React.FC<{ details: StepDetails; playbackSteps: Playbac
             </div>
           )}
           {macroStatement && (
-            <div data-babel-replay-stage-context="true">
-              <p className="serif italic text-[14px] sm:text-[15px] leading-snug text-emerald-300/90">{macroStatement}</p>
+            <div data-babel-replay-stage-context="true" className="sm:-mb-0.5">
+              {/* The stage's headline, at the size of a step's title. A phone keeps it smaller so it leaves the record its lines. */}
+              <p className="serif italic text-[14px] sm:text-[18px] leading-snug sm:leading-tight text-emerald-300/90">{macroStatement}</p>
             </div>
           )}
           {activeDisplayDetailBlocks.length > 0 && (
