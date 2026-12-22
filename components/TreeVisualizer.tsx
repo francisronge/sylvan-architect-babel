@@ -1004,12 +1004,14 @@ const TreeVisualizer: React.FC<TreeVisualizerProps> = ({
           keep={keep} desk={desk}
         />
       )}
-      {!layoutReady && <div className="absolute inset-0 z-20 flex items-center justify-center bg-[#03130e]/90">
+      {/* An edit to a copy leaves the tree in place until the changed one is laid out,
+          and shows the mark only if that takes unusually long. */}
+      {!layoutReady && <div className={`absolute inset-0 z-20 flex items-center justify-center ${editingCopy ? '' : 'bg-[#03130e]/90'}`}>
         {plaqueLayoutError || missingReplayCoordinates ? <div role="alert" className="text-center text-emerald-100">
           <p>Could not lay out this tree.</p>
           <button type="button" onClick={retryPlaqueLayout} className="mt-3 underline">Retry</button>
         </div> : printTarget !== 'paper' && <div role="status" aria-label="Loading">
-          <div className="babel-preparation-mark"><LoadingMark compact /></div>
+          <div className="babel-preparation-mark" style={editingCopy ? { animationDelay: '900ms' } : undefined}><LoadingMark compact /></div>
         </div>}
       </div>}
       <svg
