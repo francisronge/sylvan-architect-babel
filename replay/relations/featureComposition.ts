@@ -89,8 +89,18 @@ function uniqueCollectionAssignment(items: RelationPlanItem[], path: DirectedPat
   return incoming.length === 1 ? candidates[0] : undefined;
 }
 
+// Plan items never change once compiled, and every pocket search asks for the same compositions.
+const compositions = new WeakMap<RelationPlanItem[], Map<number, ReturnType<typeof composeCaseFeatures>>>();
+
 /** Physical grouping never changes a row's semantic owner or its contributing relation moments. */
 export function caseFeatureComposition(items: RelationPlanItem[], assignmentIndex: number) {
+  let known = compositions.get(items);
+  if (!known) compositions.set(items, known = new Map());
+  if (!known.has(assignmentIndex)) known.set(assignmentIndex, composeCaseFeatures(items, assignmentIndex));
+  return known.get(assignmentIndex);
+}
+
+function composeCaseFeatures(items: RelationPlanItem[], assignmentIndex: number) {
   const assignment = items[assignmentIndex];
   if (assignment?.kind !== 'directed-path' || assignment.pathStyle !== 'case-assignment') return undefined;
   const incoming = items.filter(item => item.kind === 'directed-path' && item.pathStyle === 'case-assignment'

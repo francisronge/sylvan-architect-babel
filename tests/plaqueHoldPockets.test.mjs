@@ -9,6 +9,7 @@ import {
 } from './helpers/visualFrames.mjs';
 import { fixtureRecord } from './helpers/replayInvariantCorpus.mjs';
 import { readFileSync } from 'node:fs';
+import { isDeepStrictEqual } from 'node:util';
 import {
   blocksCarriedPocket,
   casePlaqueSpace,
@@ -17,9 +18,8 @@ import {
   prepareCasePlaqueSpace,
   prepareCollectionPlaqueSpace,
   prepareConnectorScene,
-  prepareUniquePlaqueObstacles,
-  projectPlaqueContent,
-  uniquePlaqueObstacles
+  preparePlaqueGeometryIds,
+  projectPlaqueContent
 } from '../replay/relations/plaquePlacement.ts';
 import { ownOccupant } from '../replay/relations/pocketHold.ts';
 import { plaqueNearbyReach } from './helpers/visualRules.mjs';
@@ -349,6 +349,10 @@ test('a shared connector scene answers every query as its combined obstacle list
   for (const box of boxes()) assert.equal(collectionPlaqueSpace(scene).clears(box), prepareCollectionPlaqueSpace(nodes, fixed).clears(box));
 });
 
+const firstOfEachGeometry = boxes => boxes.filter((box, index) => boxes.findIndex(other => isDeepStrictEqual(geometryOf(box), geometryOf(other))) === index);
+const geometryOf = box => [box.x, box.y, box.width, box.height].map(value => value === 0 ? 0 : value)
+  .concat(Boolean(box.extendsDownward), box.curve ? [box.curve, box.curvePadding] : []);
+
 /** The lifetime space as each scene answered separately before scenes shared work. */
 function referenceSpace(scenes) {
   const translate = prepareImmutableObstacleTranslations();
@@ -357,7 +361,7 @@ function referenceSpace(scenes) {
     return { ...scene, collection: prepareCollectionPlaqueSpace(scene.nodes, obstacles), caseClears: prepareCasePlaqueSpace(scene.anchor, obstacles) };
   });
   return {
-    obstacles: uniquePlaqueObstacles(scenes.flatMap(scene => [...translate(scene.obstacles, scene.dx, scene.dy),
+    obstacles: firstOfEachGeometry(scenes.flatMap(scene => [...translate(scene.obstacles, scene.dx, scene.dy),
       ...scene.added.map(box => translateObstacle(box, scene.dx, scene.dy))])),
     connectorCandidateXs: box => spaces.flatMap(scene => scene.collection.candidateXs({ ...box, x: box.x - scene.dx, y: box.y - scene.dy }).map(x => x + scene.dx)),
     connectorCandidateYs: box => spaces.flatMap(scene => scene.collection.candidateYs({ ...box, x: box.x - scene.dx, y: box.y - scene.dy }).map(y => y + scene.dy)),
@@ -408,14 +412,12 @@ test('a lifetime space shares equal scenes without changing obstacles, hints or 
   }
 });
 
-test('geometry sets agree with first-occurrence deduplication', () => {
+test('boxes share a number exactly when their geometry is equal', () => {
   const list = [{ x: 0, y: 0, width: 1, height: 1 }, { x: -0, y: 0, width: 1, height: 1 }, { x: NaN, y: 0, width: 1, height: 1 },
     { x: NaN, y: 0, width: 1, height: 1 }, { x: 0, y: 0, width: 1, height: 1, extendsDownward: true }, curveBox(0, 0), curveBox(0, 0),
     { ...curveBox(0, 0), curvePadding: 8 }, { x: 0, y: 0, width: 1, height: 1, blocksConnectors: true }];
-  const unique = prepareUniquePlaqueObstacles();
-  assert.deepEqual(list.filter(box => unique.add(box)), uniquePlaqueObstacles(list));
-  for (const box of list) assert.equal(unique.has(box), true);
-  assert.equal(unique.has({ x: 2, y: 0, width: 1, height: 1 }), false);
+  const id = preparePlaqueGeometryIds();
+  assert.deepEqual(list.map(id), [0, 0, 1, 1, 2, 3, 3, 4, 0]);
 });
 
 test('indexed column intervals match the complete scan for every repeated query', () => {

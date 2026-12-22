@@ -872,10 +872,36 @@ export function buildReplayPlaqueSchedule(input: StageLayoutInput, coordinates?:
     obstacles: PlaqueRect[], space: PlaqueSpace) => {
     const items = phases[phaseIndex].items;
     const kept = placeStagePlaques(items, nodes, obstacles, new Map([[plaqueIdentity(items[index]), candidate]]), input.measurePlaqueText,
-      { sizes, includes: other => other === index, spaceFor: () => space, caseSources, syntaxGap: candidate.syntaxGap }).get(index);
+      { sizes, includes: other => other === index, spaceFor: () => space, caseSources, syntaxGap: candidate.syntaxGap,
+        only: candidate.location === 'local' ? candidate : undefined }).get(index);
     return kept && Math.abs(kept.x - candidate.x) < 1e-6 && Math.abs(kept.y - candidate.y) < 1e-6 ? kept : undefined;
   };
   const unblocked: PlaqueSpace = { obstacles: [], acceptsConnector: () => true };
+  // A span entered again (release) searches the same scenes again, and a hold is judged
+  // through the scenes its pocket was chosen in. Nodes and fixed obstacles are immutable
+  // arrays, so the search is known by those arrays, the offsets, the rows shown, the other
+  // plaques' boxes and the reach.
+  const arrayIds = new WeakMap<object, number>();
+  let arrayCount = 0;
+  const arrayId = (value: object) => {
+    let id = arrayIds.get(value);
+    if (id === undefined) arrayIds.set(value, id = ++arrayCount);
+    return id;
+  };
+  const searched = new Map<string, PlaquePlacement | undefined>();
+  /** The nearest pocket within `reach` clear in every one of `scenes`, in the coordinates of the first. */
+  const searchScenes = (phaseIndex: number, index: number, scenes: readonly LifetimeScene[], reach: number) => {
+    const items = phases[phaseIndex].items, [{ nodes, obstacles }] = scenes;
+    const key = JSON.stringify([phaseIndex, index, String(reach), [...new Set(scenes.map(scene => JSON.stringify([
+      arrayId(scene.nodes), arrayId(scene.obstacles), scene.dx, scene.dy, scene.caseVisible, scene.owner,
+      scene.request.collectionRows?.map(row => scene.rowVisible(row.ownerKeys)), arrayId(scene.request), scene.added])))]]);
+    if (!searched.has(key)) {
+      const space = lifetimeSpaceOf(scenes);
+      searched.set(key, placeStagePlaques(items, nodes, obstacles, new Map(), input.measurePlaqueText,
+        { sizes, includes: other => other === index, spaceFor: () => space, caseSources, searchWithin: reach }).get(index));
+    }
+    return searched.get(key);
+  };
   /** The pocket allocation chooses for the plaque `index` among everything this step
    * paints and the syntax, marks and scheduled plaques of the later steps `ahead`
    * (aheadOf, scheduledPlaquesAt), carried with its anchor, accepted where every
@@ -900,9 +926,7 @@ export function buildReplayPlaqueSchedule(input: StageLayoutInput, coordinates?:
         dx: anchor.x - later.anchor.x, dy: anchor.y - later.anchor.y, caseVisible: visible(caseOwners), rowVisible: visible,
         added: scheduledPlaquesAt(later).filter(occupant => occupant.owner !== key) });
     }
-    const space = lifetimeSpaceOf(scenes);
-    const found = placeStagePlaques(items, nodes, obstacles, new Map(), input.measurePlaqueText,
-      { sizes, includes: other => other === index, spaceFor: () => space, caseSources, searchWithin: reach }).get(index);
+    const found = searchScenes(phaseIndex, index, scenes, reach);
     return found && found.location === 'local' ? clearAt(phaseIndex, scene, stepIndex, index, found, occupants, rowVisible, revealed) : undefined;
   };
   /** `candidate` where every allocation rule accepts it among everything the step
@@ -1242,10 +1266,9 @@ export function buildReplayPlaqueSchedule(input: StageLayoutInput, coordinates?:
   const nearerThroughHold = (hold: Hold) => {
     const first = hold.scenes[0];
     if (!first) return undefined;
-    const space = lifetimeSpaceOf(hold.scenes.map(scene => ({ ...scene, dx: first.anchor.x - scene.anchor.x, dy: first.anchor.y - scene.anchor.y })));
     const { phaseIndex, scene, stepIndex, index, occupants, rowVisible, revealed } = hold.start;
-    const found = placeStagePlaques(phases[phaseIndex].items, first.nodes, first.obstacles, new Map(), input.measurePlaqueText,
-      { sizes, includes: other => other === index, spaceFor: () => space, caseSources, searchWithin: hold.distance }).get(index);
+    const found = searchScenes(phaseIndex, index, hold.scenes.map(scene => ({ ...scene, dx: first.anchor.x - scene.anchor.x,
+      dy: first.anchor.y - scene.anchor.y })), hold.distance);
     const nearer = found?.location === 'local' ? clearAt(phaseIndex, scene, stepIndex, index, found, occupants, rowVisible, revealed) : undefined;
     return nearer && anchorDistance(first.anchor, nearer) < hold.distance - 1 ? nearer : undefined;
   };

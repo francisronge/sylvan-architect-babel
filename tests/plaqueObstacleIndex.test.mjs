@@ -8,7 +8,7 @@ import {
   plaqueColumnCovers,
   plaquesOverlap
 } from '../replay/relations/plaqueObstacleIndex.ts';
-import { uniquePlaqueObstacles, plaqueBranchObstacles } from '../replay/relations/plaquePlacement.ts';
+import { preparePlaqueGeometryIds, plaqueBranchObstacles } from '../replay/relations/plaquePlacement.ts';
 import { boundedObstacleIndex, verticalObstacleIndex } from '../replay/verticalObstacleIndex.ts';
 import { composeWorkspaceObstacleBuffer, workspaceObstacleBuffer } from '../replay/workspaceObstacleBuffer.ts';
 import {
@@ -17,6 +17,12 @@ import {
   workspaceContourPairCollision
 } from '../replay/workspaceContourPairs.ts';
 import { currentForkBranchCollision } from '../replay/workspaceForkClearance.ts';
+
+/** The first box of each geometry number, in order. */
+const distinctGeometry = boxes => {
+  const idOf = preparePlaqueGeometryIds();
+  return [...new Map(boxes.map(box => [idOf(box), box]).reverse()).values()].reverse();
+};
 
 test('the obstacle index preserves exact collision decisions, including unbounded stems and touching edges', () => {
   const obstacles = Array.from({ length: 240 }, (_, i) => ({
@@ -95,7 +101,7 @@ test('future-frame deduplication keeps first occurrence order and distinguishes 
   const stem = { ...finite, extendsDownward: true };
   const adjacent = { ...finite, x: Number.EPSILON };
   const repeated = [finite, { ...finite }, stem, { ...stem }, adjacent];
-  const unique = uniquePlaqueObstacles(repeated);
+  const unique = distinctGeometry(repeated);
   assert.deepEqual(unique, [finite, stem, adjacent]);
   assert.equal(unique[0], finite);
   for (const y of [-40, 10, 50, 10000]) {
@@ -118,7 +124,7 @@ test('numeric obstacle buckets preserve the exact union for fractional and excep
     if (seen.has(key)) return false;
     seen.add(key); return true;
   });
-  const actual = uniquePlaqueObstacles(repeated);
+  const actual = distinctGeometry(repeated);
   assert.equal(actual.length, expected.length);
   actual.forEach((box, index) => assert.strictEqual(box, expected[index], 'first occurrence identity and ordering stay exact'));
 });
@@ -263,9 +269,9 @@ test('sampled-curve deduplication preserves value equality and observes later cu
   const a={x:0,y:0,width:20,height:30,curve,curvePadding:5};
   const b={...a,curve:structuredClone(curve)}, padded={...a,curvePadding:6};
   const samples=[a,{...a},b,padded,{...a,x:20}];
-  assert.deepEqual(uniquePlaqueObstacles(samples),[a,padded,samples[4]]);
+  assert.deepEqual(distinctGeometry(samples),[a,padded,samples[4]]);
   curve.control1.x=2;
-  assert.deepEqual(uniquePlaqueObstacles(samples),[a,b,padded,samples[4]]);
+  assert.deepEqual(distinctGeometry(samples),[a,b,padded,samples[4]]);
 });
 
 test('vertical broad phase retains exact collision order across interleaved short and spanning obstacles', () => {
