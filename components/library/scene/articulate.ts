@@ -30,11 +30,11 @@ export function articulate(root:Object3D) {
       root:joint('finger'+(index+2)+'-1'),middle:joint('finger'+(index+2)+'-2'),
     }));
     return {
-      socket,neutral,target:new Vector3(),twist:0,pitch:0,crossing:0,offset:thigh.x+shin.x,
+      socket,neutral,target:new Vector3(),twist:0,pitch:0,offset:thigh.x+shin.x,
       pupil:joint('eye'),sign,arm,elbow,wrist,fingers,
       radius:joint('lowerarm02'),forearmAxis:wrist.position.clone().normalize().negate(),
       thumb:joint('finger1-1'),thumbJoint:joint('finger1-2'),
-      tail:joint('tail'),vent:joint('vent'),sole:new Vector4(),hip,knee,ankle,a,b,h,k,
+      sole:new Vector4(),hip,knee,ankle,a,b,h,k,
     };
   });
   const centre=new Vector3(),other=new Vector3();
@@ -136,8 +136,6 @@ export function articulate(root:Object3D) {
       }
       socketAt.copy(socket).sub(pelvis.position).applyQuaternion(pelvis.quaternion).add(pelvis.position);
       target.sub(socketAt);
-      // How far the foot travels past the centre line of the coat.
-      limb.crossing=Math.max(0,-side*target.x-.103);
       const reach=(a+b)**2+offset*offset-target.x**2-target.z**2;
       const limit=target.y+Math.sqrt(Math.max(.32,reach))-.001;
       const overlap=Math.max(0,flex-Math.abs(limit-height));
@@ -147,7 +145,7 @@ export function articulate(root:Object3D) {
     for(const [i,limb] of limbs.entries()){
       const {target,twist,pitch,hip,knee,ankle,offset,a,b,h,k,sign:side}=limb;
       // A knee bends in its own plane. Turn that plane into the step,
-      // solve the two links, then level the shoe independently of the shin.
+      // solve the two links, then level the foot independently of the shin.
       const steer=clamp(twist*.63,-.82,.82);
       // Measure the pivot from the foot's resting angle. Otherwise the
       // natural turn of the toes holds both elbows out at rest.
@@ -160,7 +158,7 @@ export function articulate(root:Object3D) {
       const y=Math.sqrt(down*down+target.x**2-offset**2);
       const roll=Math.atan2(target.x,down)-Math.atan2(offset,y);
       // On a short pivot the thigh can sweep out before the arm swing
-      // starts. Let the hand and coat clear the same moving thigh.
+      // starts. Let the hand clear the same moving thigh.
       const outward=Math.max(0,side*roll);
       const lift=stride?.feet?.[i].lift??0;
       const clearance=(.043+.048*follow+.051*lift+.55*outward+.005*ease)*rest;
@@ -171,20 +169,8 @@ export function articulate(root:Object3D) {
       knee.rotation.x=bend-k+h;
       rotation.multiplyQuaternions(hip.quaternion,knee.quaternion).invert();
       ankle.quaternion.setFromEuler(foot.set(pitch,twist,0,'YXZ')).premultiply(rotation);
-      // Let the outer panels swing clear of the moving thigh. At a
-      // turn it pushes the hem sideways as well as forward.
-      const outside=Math.max(0,side*steer);
-      const spin=steer*.1+side*.55*outside;
-      // A crossing step can push the opposite panel from the inside.
-      const flare=side*(outward*.45+.02*weight+.34*outside+.76*limbs[1-i].crossing);
-      const tail=hip.rotation.x*(hip.rotation.x<0?.985:.37)-.032*weight*Math.sin(phase)*side;
-      const vent=hip.rotation.x*(hip.rotation.x>0?.84:.152)+.046*weight;
-      limb.tail.rotation.set(tail,spin,flare,'YZX');
-      limb.vent.rotation.set(vent,spin*.19,flare,'YZX');
-      // The hip and both coat panels were solved in the level frame of the floor.
+      // The hip was solved in the level frame of the floor.
       hip.quaternion.premultiply(untilt);
-      limb.tail.quaternion.premultiply(untilt);
-      limb.vent.quaternion.premultiply(untilt);
     }
     root.updateMatrixWorld(true);
     for(const {ankle,sole} of limbs){

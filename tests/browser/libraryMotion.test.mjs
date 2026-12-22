@@ -336,7 +336,7 @@ test('the first reflection uses a prepared pane and figure without a shader or g
     const warmed=[];
     gl.drawElements=function(...args){
       const program=this.getParameter(this.CURRENT_PROGRAM);
-      for(const uniform of ['otherSide','galleryLamp']){
+      for(const uniform of ['otherSide','boneTexture']){
         if(this.getUniformLocation(program,uniform)){
           const [,,width,height]=this.getParameter(this.VIEWPORT);
           warmed.push([uniform,width,height,!!this.getParameter(this.DRAW_FRAMEBUFFER_BINDING)]);
@@ -357,7 +357,7 @@ test('the first reflection uses a prepared pane and figure without a shader or g
       renderer.render=function(...args){
         const target=this.getRenderTarget();
         const mesh=args[0];
-        if(mesh.isSkinnedMesh&&mesh.material.uniforms?.galleryLamp&&mesh.geometry.drawRange.count>=3){
+        if(mesh.isSkinnedMesh&&target?.width===1&&mesh.geometry.drawRange.count>=3&&mesh.material.colorWrite){
           figureSamples=target?.samples;
         }
         if(priming&&target)preparedPane={target,width:target.width,height:target.height};
@@ -400,7 +400,8 @@ test('the first reflection uses a prepared pane and figure without a shader or g
   });
   assert.ok(paints.shown);
   assert.equal(paints.error,0);
-  assert.deepEqual(paints.warmed.sort(),[['galleryLamp',1,1,true],['otherSide',1,1,true]]);
+  // The figure in the glass, its shadow in the recess, and the pane.
+  assert.deepEqual(paints.warmed.sort(),[['boneTexture',1,1,true],['boneTexture',768,768,true],['otherSide',1,1,true]]);
   assert.ok(paints.usedPane,'the full-size mirror was first drawn during the visible step');
   assert.equal(paints.figureSamples,paints.samples,'prepare the packed figure with the same sample count as the mirror');
   assert.deepEqual(paints.work.reflection,[],'no GPU readback, shader or geometry upload on first sight of the mirror');
