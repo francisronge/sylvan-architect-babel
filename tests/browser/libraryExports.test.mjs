@@ -6,7 +6,7 @@ import { contrast } from '../helpers/contrast.mjs';
 import { library, readExport, bundle, sentence } from '../helpers/libraryBrowser.mjs';
 
 test('a shared link opens the actual Replay offline and writes only when its reader chooses to save', {timeout:85_000},async t=>{
-  const {page,browser,click}=await library(t);
+  const {page,browser,click}=await library(t,1,undefined,{},{...bundle,modelUsed:'Claude Opus 5.6'});
   await page.evaluate(async()=>{
     const {editBooks}=await import('/services/treeBankStore.ts');
     await editBooks(['book-0'],{note:'A private note',title:'My private title'});
@@ -31,6 +31,7 @@ test('a shared link opens the actual Replay offline and writes only when its rea
   assert.equal(route.url(),url.split('#')[0]);
   const tree=reader.locator('svg[data-babel-tree][data-babel-rendered-step]');
   await tree.waitFor({timeout:14000});
+  assert.equal(await reader.getByText('Claude Opus').count(),0,'the shared page leaves the model to the saved book');
   const step=Number(await tree.getAttribute('data-babel-rendered-step'));
   assert.ok(step>1);
   assert.equal(step,Number(await reader.locator('.derivation-slider').getAttribute('max')));
@@ -56,6 +57,7 @@ test('a shared link opens the actual Replay offline and writes only when its rea
   });
   assert.equal(stored.entries.length,1);
   assert.deepEqual([stored.entries[0].title,stored.entries[0].note,stored.entries[0].gallery],['','',null]);
+  assert.equal(stored.bundle.modelUsed,'Claude Opus 5.6');
   assert.deepEqual(stored.bundle.analyses[0].derivationStages,bundle.analyses[0].derivationStages);
   await reader.getByRole('button',{name:'Open Tree Bank',exact:true}).click();
   await reader.getByRole('button',{name:'Open catalogue',exact:true}).waitFor();
@@ -398,5 +400,6 @@ test('choosing another analysis separates legacy stills, invalid syntax, private
   const share=await get('Save Babel file');
   assert.equal(JSON.parse(share).contents.works[0].analysisIds.length,1);
   assert.match(share,/SPELLOUT_MISMATCH/);
-  assert.doesNotMatch(share,/Do not circulate|Example model|My field notes|earlier/);
+  assert.doesNotMatch(share,/Do not circulate|My field notes|earlier/);
+  assert.match(share,/Example model/,'a shared copy keeps its author');
 });

@@ -38,7 +38,8 @@ a day, so that it can collect the tree if you close the page. It forgets the
 sentence once the tree is saved.
 
 **Sharing** is optional. A share link or shared file contains the sentence
-and the analysis you choose, including its Replay and visible tree notes.
+and the analysis you choose, including its Replay and visible tree notes. It
+also names the model and the day it answered.
 Hidden tree notes, version history, your book note, title, gallery, other
 analyses and the original model response stay private. The tree travels
 in the part of the link after `#`, which the browser leaves out of its request

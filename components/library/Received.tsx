@@ -46,7 +46,7 @@ function Replay({tree,leave}:{tree:SharedTree;leave:Leave}){
   return <div className="app-shell flex flex-col overflow-hidden lib-received">
     <ForestBackdrop paused={false}/>
     <header>
-      <button onClick={()=>leave(false)} aria-label="Open Babel"><BabelTitle/></button>
+      <button onClick={()=>leave(false)} aria-label="Open Babel"><BabelTitle note={parse.annotation&&'Edited copy'}/></button>
       <button onClick={()=>void save()} disabled={state==='saving'}>
         {state==='saved'?<><BookOpen size={16}/>Open Tree Bank</>:<><BookPlus size={16}/>{state==='saving'?'Saving…':'Save to Tree Bank'}</>}
       </button>

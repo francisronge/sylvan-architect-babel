@@ -91,7 +91,8 @@ step. Older Canopy and Notes saves open paused on the finished tree.
   PNGs. MP4 requires an available browser video encoder. Credit is optional.
 - **Share** offers one analysis as a link or a shared Babel file. The reader
   can play Replay and choose whether to save a copy. Send the file if a
-  messaging app truncates the link. Both include visible notes on the tree.
+  messaging app truncates the link. Both name the model and the date, and
+  include visible notes on the tree. An edited tree says so.
   Hidden notes, version history, book notes, titles, analysis names, galleries
   and other analyses stay private.
 
