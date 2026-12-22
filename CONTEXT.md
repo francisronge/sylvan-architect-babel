@@ -68,7 +68,9 @@ The user's browser-local library of Babel work. Public Babel saves each
 finished parse as a book. The Catalogue searches books by sentence, title,
 note, node label and relation name. Galleries organise books. Readers can
 inspect the printed tree, open its Replay, keep independent copies, back
-up the library, share an analysis and export a figure or Replay. Saving or deleting here
+up the library, share an analysis and export a figure or Replay. A new library
+already holds the Crimson Hexagon, a gallery of twelve finished trees that become
+the reader's own books. Saving or deleting here
 does not control backend research retention by the official hosted service.
 _Avoid_: Generation Archive, Reviewed Derivational Corpus
 

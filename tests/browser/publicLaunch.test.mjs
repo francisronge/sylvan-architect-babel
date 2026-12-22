@@ -303,11 +303,13 @@ describe('public launch screens', () => {
         const edit = button('Copy and edit');
         await edit.waitFor();
         assert.ok(await edit.isDisabled());
-        assert.equal((await readTreeBankSnapshot(page)).savedWorks.length, 1);
+        // A first visit also shelves the starter gallery.
+        const own = async () => (await readTreeBankSnapshot(page)).savedWorks.filter(work => !work.id.startsWith('hexagon-')).length;
+        assert.equal(await own(), 1);
         await second.fulfill({ json: bundle });
         await edit.click();
         await button('Done').waitFor();
-        assert.equal((await readTreeBankSnapshot(page)).savedWorks.length, 3, 'two originals and a single copy');
+        assert.equal(await own(), 3, 'two originals and a single copy');
         assert.equal(state.requests, 2);
       }, { viewport: { width: 1280, height: 800 } });
 

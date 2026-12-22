@@ -119,6 +119,7 @@ test('a first note or a third saved tree offers an early backup without storing 
   assert.equal(backupDue(books.slice(0,2)),false);
   assert.equal(backupDue([{note:'  '}]),false);
   assert.equal(backupDue([{note:'private note'}]),true);
+  assert.equal(backupDue(Array.from({length:12},(_,i)=>({id:'hexagon-'+i,note:'Babel’s own'}))),false);
   assert.equal(backupDue(books),true);
   assert.ok([...dates.values()].every(value=>Number.isFinite(Number(value))));
   sawBackups();

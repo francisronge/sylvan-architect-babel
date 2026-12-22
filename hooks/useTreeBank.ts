@@ -4,6 +4,7 @@ import {
   library, saveTreeBankEntry, loadTreeBankEntry, removeTreeBankEntry,
   subscribeTreeBankChanges, type TreeBankEntrySummary, type TreeBankSaveInput
 } from '../services/treeBankStore.ts';
+import { shelveStarter, starterShelved } from '../services/starterGallery.ts';
 
 const compareTreeBankEntries = (a: TreeBankEntrySummary, b: TreeBankEntrySummary): number =>
   b.updatedAt.localeCompare(a.updatedAt);
@@ -86,6 +87,10 @@ export function useTreeBank(screen?: 'input' | 'tree' | 'treeBank') {
   // Only the first listing replaces the library with a loading state. Later
   // refreshes (focus, saves, deletions, other tabs) update the shelves in place.
   const [treeBankLoaded, setTreeBankLoaded] = useState(false);
+  // A first visit waits for the starter gallery, so its shelves are never
+  // seen empty. Without it the Library opens as it is and asks again later.
+  const [stocked, setStocked] = useState(starterShelved);
+  const listing = useRef<Promise<void>>(undefined);
   const [treeBankError, setTreeBankError] = useState<string | null>(null);
   const [treeBankSaveSuccess, setTreeBankSaveSuccess] = useState(false);
   const [treeBankSaving, setTreeBankSaving] = useState(false);
@@ -115,10 +120,20 @@ export function useTreeBank(screen?: 'input' | 'tree' | 'treeBank') {
         if (!cancelled && currentRevision === revision) setTreeBankLoaded(true);
       }
     };
-    void refresh();
-    const unsubscribe = subscribeTreeBankChanges(() => { void refresh(); });
+    listing.current = refresh();
+    const unsubscribe = subscribeTreeBankChanges(() => { listing.current = refresh(); });
     return () => { cancelled = true; unsubscribe(); };
   }, []);
+  const stocking = screen === 'treeBank' && !stocked;
+  useEffect(() => {
+    if (!stocking) return;
+    let left = false;
+    void shelveStarter()
+      .catch(error => console.warn('The Crimson Hexagon will be shelved on a later visit.', error))
+      .then(() => listing.current)
+      .then(() => { if (!left) setStocked(true); });
+    return () => { left = true; };
+  }, [stocking]);
 
   useEffect(() => () => {
     if (treeBankSaveSuccessTimeoutRef.current !== null) window.clearTimeout(treeBankSaveSuccessTimeoutRef.current);
@@ -201,7 +216,7 @@ export function useTreeBank(screen?: 'input' | 'tree' | 'treeBank') {
       ref: workspace, tabIndex: replay.bookmark.keyboard ? -1 : undefined,
       'aria-label': 'Replay of ' + replay.saved.entry.sentence
     },
-    entries: treeBankEntries, removed, galleries, loading: !treeBankLoaded, error: treeBankError,
+    entries: treeBankEntries, removed, galleries, loading: !treeBankLoaded || stocking, error: treeBankError,
     saveSuccess: treeBankSaveSuccess, saving: treeBankSaving, opening: treeBankOpening,
     pendingDelete: entryPendingDelete, setPendingDelete, deleteError,
     save, open, deletePending, exitGuard, leave, lookup, copy, updateCopy

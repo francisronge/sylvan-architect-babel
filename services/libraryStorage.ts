@@ -1,3 +1,5 @@
+import { STARTER_BOOK } from './starterGallery.ts';
+
 // Store only dates outside IndexedDB. A private window may allow saving
 // trees while refusing preferences. A reminder must never break a save.
 const FIRST='babel.library.firstChange';
@@ -14,7 +16,8 @@ export function changedLibrary(){
   }catch{ /* unavailable */ }
 }
 
-export function backupDue(books:readonly {note:string}[]){
+export function backupDue(shelved:readonly {id?:string;note:string}[]){
+  const books=shelved.filter(book=>!book.id?.startsWith(STARTER_BOOK));
   try{
     const first=Number(localStorage.getItem(FIRST));
     const reminded=Number(localStorage.getItem(LATER));

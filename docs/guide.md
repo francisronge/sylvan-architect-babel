@@ -36,6 +36,9 @@ analysis already in the tab without requesting another one. In the research
 app, choose **Save to Tree Bank** to keep the current analysis and Replay
 step. Older Canopy and Notes saves open paused on the finished tree.
 
+- Your first visit finds twelve finished trees by Claude Opus 5.6 in the
+  **Crimson Hexagon** gallery: examples, not settled analyses. They are
+  ordinary books, so replay, copy, annotate, move or delete them.
 - Open **Tree Bank** and choose the crimson **Catalogue**. Press `/` to
   search, even while the library loads. Search covers titles, sentences,
   book notes, visible tree notes, node labels and relations. Try
