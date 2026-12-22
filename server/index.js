@@ -9,7 +9,7 @@ import helmet from 'helmet';
 import { trackProviderCalls } from './babelParser/providerTransport.js';
 import { createMemoryCounterStore, createParseAllowance, readCounterStore, readParseAllowanceLimits, visitorKey } from './parseAllowance.js';
 import { issueAllowance, parseVisitor } from './parseVisitor.js';
-import { formatApiError, parseFromRequest, parseRequestKind, readPublicRequestOnly, refundsFailedParse, validateParseRequest } from './parseApi.js';
+import { formatApiError, parseFromRequest, parseRequestKind, readPublicRequestOnly, refundsFailedParse, startWasRefused, validateParseRequest } from './parseApi.js';
 import {
   MALFORMED_JSON,
   MAX_PARSE_BODY_BYTES,
@@ -79,7 +79,9 @@ const getClientIp = (req) => String(req.ip || req.socket?.remoteAddress || 'unkn
 // a store that cannot is logged and the failure sent unchanged.
 const refundFailedParse = async (req, kind, error) => {
   if (!refundsFailedParse(kind, error)) return;
-  const refund = await parseAllowance.refundParse(getClientIp(req), { ...req.visitor, onceKey: kind === 'check' ? req.body.ticket : undefined });
+  const refund = await parseAllowance.refundParse(getClientIp(req), {
+    ...req.visitor, onceKey: kind === 'check' ? req.body.ticket : undefined, unpaid: startWasRefused(kind, error)
+  });
   if (refund === 'unavailable') console.error('[api/parse] could not give back a failed parse: the counter store did not answer');
 };
 

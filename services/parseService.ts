@@ -96,8 +96,12 @@ export interface PendingParse {
 }
 
 export const PARSE_CHECK_INTERVAL_MS = 4000;
-// The server times a ticket out at 20 minutes; checking a little longer lets its answer arrive first.
-export const PARSE_CHECK_GIVE_UP_MS = 22 * 60 * 1000;
+// The server ends a parse that runs past 20 minutes and keeps a finished one
+// for a day, so only the server says when a parse is over. The browser stops
+// by itself only after this many checks in a row found no server at all:
+// about 22 minutes awake. A count, since a sleeping phone's clock runs on.
+export const PARSE_CHECKS_UNANSWERED = 330;
+export const PARSE_TICKET_KEPT_MS = 24 * 60 * 60 * 1000;
 // A check that could not look (Babel's own CHECK_UNAVAILABLE, a rate limit, or
 // a platform error page without Babel's body) is tried again; any other
 // failure is the parse's own and ends it.
@@ -165,11 +169,13 @@ export const parseSentenceInBackground = async (
     pending = { ticket: String(started.ticket), sentence, startedAt: Date.now() };
     onTicket?.(pending);
   }
+  let unanswered = 0;
   for (;;) {
-    if (Date.now() - pending.startedAt > PARSE_CHECK_GIVE_UP_MS) {
+    if (unanswered++ >= PARSE_CHECKS_UNANSWERED) {
       throw new ParseServiceError({ code: 'PROVIDER_TIMEOUT', message: 'The analysis took too long to arrive. Please try again.' });
     }
-    await wait(PARSE_CHECK_INTERVAL_MS);
+    // A resumed parse may have finished long ago: look at once.
+    if (!resume || unanswered > 1) await wait(PARSE_CHECK_INTERVAL_MS);
     let response: Response;
     try {
       response = await postParse({ ticket: pending.ticket });
@@ -187,7 +193,10 @@ export const parseSentenceInBackground = async (
     } catch {
       continue; // The connection dropped mid-reply: the parse is intact, so check again.
     }
-    if ((checked as { status?: string } | null)?.status === 'pending') continue;
+    if ((checked as { status?: string } | null)?.status === 'pending') {
+      unanswered = 0;
+      continue;
+    }
     return finishedBundle(checked);
   }
 };

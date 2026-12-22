@@ -3,7 +3,8 @@ import { useGeneration } from '../hooks/useGeneration';
 import { useLibraryProgress, useTreeBank } from '../hooks/useTreeBank';
 import { useFullscreen } from '../hooks/useFullscreen';
 import { submittedGenerationRequest, type GenerationRequest } from '../services/generationState';
-import { parseSentenceInBackground, PARSE_CHECK_GIVE_UP_MS, type PendingParse } from '../services/parseService';
+import { parseSentenceInBackground } from '../services/parseService';
+import { claimParse, rememberParse, type HeldParse } from '../services/pendingParses';
 import { deriveAnalysisDisplay } from '../services/analysisDisplay';
 import { reopenedReplayStep } from '../services/treeBankRecords';
 import type { ParseBundle, ParseResult } from '../types';
@@ -47,25 +48,6 @@ const PRIVACY_URL = 'https://github.com/francisronge/sylvan-architect-babel/blob
 const KEYBOARD_HINT_MS = 4000;
 const offersKeyboardHint = () => typeof window !== 'undefined' && typeof window.matchMedia === 'function'
   && window.matchMedia('(hover: hover) and (pointer: fine)').matches;
-// The running parse, kept until it finishes or fails. Session storage belongs
-// to one tab and survives its reloads (and a phone restoring a discarded tab),
-// so two tabs never overwrite or clear each other's parse.
-const PENDING_PARSE_KEY = 'babel.pendingParse';
-const rememberPendingParse = (pending: PendingParse) => {
-  try { window.sessionStorage.setItem(PENDING_PARSE_KEY, JSON.stringify(pending)); } catch { /* storage full or blocked: no resume */ }
-};
-const forgetPendingParse = () => {
-  try { window.sessionStorage.removeItem(PENDING_PARSE_KEY); } catch { /* nothing to forget */ }
-};
-const readPendingParse = (): PendingParse | null => {
-  try {
-    const value = JSON.parse(window.sessionStorage.getItem(PENDING_PARSE_KEY) || 'null');
-    if (value && typeof value.ticket === 'string' && typeof value.sentence === 'string' && value.sentence.trim()
-      && Number.isFinite(value.startedAt) && Date.now() - value.startedAt < PARSE_CHECK_GIVE_UP_MS) return value;
-  } catch { /* unreadable: start fresh */ }
-  forgetPendingParse();
-  return null;
-};
 const typingInto = (target: EventTarget | null) => target instanceof HTMLElement
   && (target.tagName === 'TEXTAREA' || target.tagName === 'INPUT' || target.tagName === 'SELECT' || target.isContentEditable);
 
@@ -86,7 +68,7 @@ const PublicApp: React.FC<{startInLibrary?:boolean}> = ({startInLibrary}) => {
   // The running parse's sentence and start, which the waiting tree grows from.
   const [waiting, setWaiting] = useState<{ sentence: string; startedAt: number } | null>(null);
   const [privacyPeek, setPrivacyPeek] = useState(!startInLibrary);
-  const [unsaved, setUnsaved] = useState<{ bundle: ParseBundle; sentence: string }[]>([]);
+  const [unsaved, setUnsaved] = useState<{ bundle: ParseBundle; sentence: string; settled: () => void }[]>([]);
   const hasUnsaved = unsaved.length > 0;
   useEffect(() => {
     if (!hasUnsaved) return;
@@ -163,34 +145,42 @@ const PublicApp: React.FC<{startInLibrary?:boolean}> = ({startInLibrary}) => {
     setInitialReplayStep(replayStep);
   };
 
-  const saveBundle = async (bundle: ParseBundle, sentence: string) => {
+  const saveBundle = async (bundle: ParseBundle, sentence: string, settled: () => void) => {
     const saved = await treeBank.save({ sentence, framework: 'minimalism', activeParseIndex: 0, bundle });
     // A later analysis can finish before storage recovers. Keep each failed
-    // result in this tab until that particular save succeeds.
+    // result in this tab until that particular save succeeds, and its parse
+    // remembered until then, so that even closing the tab loses nothing.
+    if (saved) settled();
     setUnsaved(current => {
       if (saved) return current.length ? current.filter(item => item.bundle !== bundle) : current;
-      return current.some(item => item.bundle === bundle) ? current : [...current, { bundle, sentence }];
+      return current.some(item => item.bundle === bundle) ? current : [...current, { bundle, sentence, settled }];
     });
   };
 
   // The model writes in the background and the browser checks back, so the
-  // running parse is remembered: a reload, or a phone that discarded the tab,
+  // running parse is remembered: a reload, a closed tab or a sleeping phone
   // picks it up again instead of losing it.
-  const runParse = async (request: GenerationRequest, resume?: PendingParse) => {
-    setWaiting({ sentence: request.sentence, startedAt: resume?.startedAt ?? Date.now() });
+  const running = useRef(false);
+  const runParse = async (request: GenerationRequest, resumed?: HeldParse) => {
+    running.current = true;
+    let held = Promise.resolve<HeldParse | null>(resumed ?? null), arrived = false;
+    const settled = () => { void held.then(parse => parse?.forget()); };
+    setWaiting({ sentence: request.sentence, startedAt: resumed?.pending.startedAt ?? Date.now() });
     try {
       await generate(request, bundle => {
+        arrived = true;
         setWaitingForReturn(document.visibilityState === 'hidden');
         selectAnalysis(bundle, request.sentence, 0, null);
         // The reader may have opened a book and started writing while
         // this request was in flight. Never unmount it on arrival.
         setScreen(current => current === 'treeBank' ? current : 'tree');
-        void saveBundle(bundle, request.sentence);
+        void saveBundle(bundle, request.sentence, settled);
       }, (sentence, framework = request.framework, modelId, settings) => parseSentenceInBackground(sentence, framework, modelId, settings, {
-        resume, onTicket: rememberPendingParse
+        resume: resumed?.pending, onTicket: pending => { held = rememberParse(pending); }
       }));
     } finally {
-      forgetPendingParse();
+      running.current = false;
+      if (!arrived) settled();
     }
   };
 
@@ -205,10 +195,14 @@ const PublicApp: React.FC<{startInLibrary?:boolean}> = ({startInLibrary}) => {
   useEffect(() => {
     if (resumed.current) return;
     resumed.current = true;
-    const pending = readPendingParse();
-    if (!pending) return;
-    setInput(pending.sentence);
-    void runParse({ ...PUBLIC_GENERATION, sentence: pending.sentence }, pending);
+    void claimParse().then(held => {
+      if (!held) return;
+      // The reader may already have asked for another tree. Leave this one
+      // for the next visit.
+      if (running.current) { held.release(); return; }
+      setInput(held.pending.sentence);
+      void runParse({ ...PUBLIC_GENERATION, sentence: held.pending.sentence }, held);
+    });
   // eslint-disable-next-line react-hooks/exhaustive-deps -- a remembered parse resumes once, on the first render.
   }, []);
 
@@ -287,7 +281,7 @@ const PublicApp: React.FC<{startInLibrary?:boolean}> = ({startInLibrary}) => {
             : treeBank.error}</span>
           {hasUnsaved && <button type="button" disabled={treeBank.saving}
             className="shrink-0 py-2 underline underline-offset-4 disabled:opacity-60"
-            onClick={() => unsaved.forEach(({bundle, sentence}) => void saveBundle(bundle, sentence))}>
+            onClick={() => unsaved.forEach(({bundle, sentence, settled}) => void saveBundle(bundle, sentence, settled))}>
             {unsaved.length === 1 ? 'Retry save' : 'Retry saves'}
           </button>}
         </div>
