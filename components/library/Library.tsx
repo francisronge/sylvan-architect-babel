@@ -90,6 +90,10 @@ export default function Library(props:TreeBankViewProps & {initialSearch?:string
     return {volume,room,section:Math.max(0,Math.floor(index/SLOTS))};
   });
   const [focus,setFocus]=useState<Focus>(start.volume?{mode:'reading',volume:start.volume}:GALLERY);
+  // The room can finish loading after a choice and before React draws it.
+  // It must open on the volume just chosen, not the one still on screen.
+  const chosenFocus=useRef(focus);
+  const focusOn=(next:Focus)=>{chosenFocus.current=next;setFocus(next);};
   const [ready,setReady]=useState<'waiting'|'scene'|'flat'>(measurable?'waiting':'flat');
   const [size,setSize]=useState(()=>({w:globalThis.innerWidth||960,h:globalThis.innerHeight||760}));
   const [location,setLocation]=useState({id:start.room,section:start.section});
@@ -257,7 +261,7 @@ export default function Library(props:TreeBankViewProps & {initialSearch?:string
     if(control.current)control.current.read(ref,arrive);
     else {
       arrive?.();
-      setFocus({mode:'reading',volume:ref});
+      focusOn({mode:'reading',volume:ref});
     }
   }
   function catalogue(event?:{detail:number}){
@@ -288,7 +292,7 @@ export default function Library(props:TreeBankViewProps & {initialSearch?:string
     mark(undefined);
     choose(null);
     dismiss();select(null);
-    if(control.current)control.current.close();else setFocus(GALLERY);
+    if(control.current)control.current.close();else focusOn(GALLERY);
     if(ready==='scene')canvas.current?.focus({preventScroll:true});
   }
   const missing=reading&&volume?.kind==='book'&&!!volume.id&&!book;
@@ -358,7 +362,8 @@ export default function Library(props:TreeBankViewProps & {initialSearch?:string
   const onReady=useEffectEvent((stage:Director)=>{
     control.current=stage;
     if(!props.loading)stage.setBooks(inventory);
-    if(reading&&volume) {
+    const {mode,volume}=chosenFocus.current;
+    if(mode==='reading'&&volume) {
       stage.read(volume);
       stage.settle();
       if(closeUp.current){
