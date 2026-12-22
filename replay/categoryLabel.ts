@@ -73,8 +73,9 @@ const withoutFeatures = (label: string): string => {
  * like V_give. A root that takes a complement projects √P (Harley 2014 "On
  * the identity of roots"). */
 const SHARED_FEATURE = /^(?:⟨([^⟨⟩,]+),([^⟨⟩,]+)⟩|<([^<>,]+),([^<>,]+)>|〈([^〈〉,]+),([^〈〉,]+)〉)$/u;
-// Features the labeling literature shares: φ, Q, wh and the criterial Top, Foc and Rel.
-const FEATURE_NAME = /^(?:\p{Script=Greek}[\p{L}\p{N}]*|phi|Q|wh|top|foc|rel|case)$/iu;
+// Features the labeling literature shares, u- and i- marking included: φ and its
+// parts, Q, wh and the criterial Top, Foc and Rel.
+const FEATURE_NAME = /^[ui]?(?:\p{Script=Greek}[\p{L}\p{N}]*|phi|person|number|gender|Q|wh|top(?:ic)?|foc(?:us)?|rel|case)$/iu;
 const PLACEHOLDER = /^[αβγδ]$/u;
 const ROOT = /^√(?:(P)|[\p{L}\p{N}_-]*)(⁰|°|\^?0|[′’'])?$/u;
 const OPENERS: Record<string, string> = { '{': '}', '[': ']', '(': ')', '⟨': '⟩', '〈': '〉', '<': '>' };
