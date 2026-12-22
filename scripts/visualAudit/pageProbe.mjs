@@ -61,10 +61,10 @@ export function splitRefs(value) {
   return text.split(/\s+/).filter(Boolean);
 }
 
-/** Reads "Replay Frame 21/68 · Stage 2/5 · Step 1/4" from the Replay header. */
+/** Reads "Frame 21/68 · Stage 2/5 · Step 1/4" from the Replay controls. */
 export function parseStageLabel(text) {
   const value = String(text || '');
-  const frame = /Replay Frame\s+(\d+)\s*\/\s*(\d+)/i.exec(value);
+  const frame = /Frame\s+(\d+)\s*\/\s*(\d+)/i.exec(value);
   const stage = /Stage\s+(\d+)\s*\/\s*(\d+)\s*·\s*Step\s+(\d+)\s*\/\s*(\d+)/i.exec(value);
   if (!frame && !stage) return null;
   return { frame: frame ? Number(frame[1]) : null, frameCount: frame ? Number(frame[2]) : null,
@@ -182,11 +182,11 @@ export function installAuditProbe(helpers) {
   }
 
   function frameInfo() {
-    const header = document.querySelector('[data-babel-replay-header]');
+    const count = document.querySelector('[data-babel-replay-count]');
     const panel = document.querySelector('[data-babel-replay-panel]');
     const slider = document.querySelector('input[aria-label="Replay frame"]');
     const svg = document.querySelector(TREE);
-    const label = parseStageLabel(header?.textContent || '') || {};
+    const label = parseStageLabel(count?.textContent || '') || {};
     const active = panel?.getAttribute('data-babel-active-relation-index');
     return { ...label, frame: label.frame ?? (slider ? Number(slider.value) + 1 : null),
       frameCount: slider ? Number(slider.max) + 1 : label.frameCount ?? null,

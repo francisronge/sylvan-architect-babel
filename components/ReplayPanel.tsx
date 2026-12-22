@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { buildReplayPanelContent, buildReplayStageRuns, relationLineLabel } from '../replay/replayPanel.ts';
+import { buildReplayPanelContent, buildReplayStageRuns, relationLineLabel, replayGrowthLevel } from '../replay/replayPanel.ts';
 import { buildReplayWorkspace } from '../replay/replayWorkspace.ts';
 import {
   buildReplayDisplayDetailBlocks,
@@ -8,6 +8,7 @@ import {
 } from '../replay/replayPanelFormatting.ts';
 import { type PlaybackStep } from '../replay/types.ts';
 import type { DerivationStage } from '../types';
+import ReplayGrowthMark from './ReplayGrowthMark';
 import ReplayWorkspace from './ReplayWorkspace';
 
 export interface ReplayPanelProps {
@@ -209,6 +210,7 @@ const ReplayPanel: React.FC<ReplayPanelProps> = ({
   const knobPercent = (activeStepIndex / lastStep) * 100;
   const railMotion = isScrubbing ? 'transition-none' : 'transition-[left,right,background-color] motion-reduce:transition-none';
   const segmentEdge = (step: number) => Math.min(Math.max(((step - 0.5) / lastStep) * 100, 0), 100);
+  const progress = String(activeStep?.replayProgressLabel || '').trim();
   const playLabel = isAutoPlaying ? 'Pause' : (activeStepIndex >= playbackSteps.length - 1 ? 'Replay' : 'Play');
 
   return (
@@ -248,8 +250,17 @@ const ReplayPanel: React.FC<ReplayPanelProps> = ({
           </svg>
           <span className="sr-only">Next</span>
         </button>
-        {/* The step count stands above the tree, in the Replay header. */}
-        <div className="flex-1" />
+        {/* One line beside the controls; on a phone the stage and step take a second. */}
+        <div data-babel-replay-count="true"
+          className="babel-replay-count flex-1 min-w-0 text-[11px] font-black uppercase text-emerald-500 tabular-nums select-none">
+          <div>
+            <ReplayGrowthMark level={replayGrowthLevel(activeStepIndex, playbackSteps.length)} complete={activeStepIndex >= playbackSteps.length - 1} />
+            <p>
+              <span>Frame {activeStepIndex + 1}/{playbackSteps.length}</span>
+              {progress && <><i aria-hidden="true"> · </i><span>{progress}</span></>}
+            </p>
+          </div>
+        </div>
         {editControls}
         {keep && (
           <button type="button" aria-pressed={keep.kept} className={REPLAY_ICON_BUTTON}
