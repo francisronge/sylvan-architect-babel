@@ -1,11 +1,12 @@
-import React, { Suspense, lazy, useEffect, useId, useRef, useState } from 'react';
+import React, { Suspense, useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AlertTriangle, Download, Eye, X } from 'lucide-react';
 import { GenerationRecord, ParseFailure, RawOutputArtifact } from '../types';
 import { createFileDownloads, failureRecordBlob, rawOutputBlob } from '../services/fileDownload';
 import ViewErrorBoundary from './ViewErrorBoundary';
+import { lazyView } from './lazyView.ts';
 
-const FailedOutputInspection = lazy(() => import('./FailedOutputInspection'));
+const FailedOutputInspection = lazyView(() => import('./FailedOutputInspection'));
 
 const DiagnosticDialog: React.FC<{ children: React.ReactNode; onClose: () => void }> = ({ children, onClose }) => {
   const dialog = useRef<HTMLDialogElement>(null);

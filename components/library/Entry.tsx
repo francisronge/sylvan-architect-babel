@@ -1,6 +1,7 @@
-import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
+import { Suspense, useEffect, useState, type ReactNode } from 'react';
+import { lazyView } from '../lazyView.ts';
 
-const Receipt=lazy(()=>import('./Received'));
+const Receipt=lazyView(()=>import('./Received'));
 const incoming=()=>location.hash.startsWith('#tree=')?location.hash:'';
 
 // Mount the shared Replay by itself. Opening a link must not resume a

@@ -1,5 +1,5 @@
 import {
-  lazy, Suspense, useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, type DragEvent,
+  Suspense, useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, type DragEvent,
 } from 'react';
 import {
   BookOpen, CheckCheck, Compass, Copy, Download, FolderInput, Map as MapIcon, PenLine,
@@ -7,6 +7,7 @@ import {
 } from 'lucide-react';
 import type { TreeBankViewProps } from '../TreeBankView';
 import type { LibraryLookup } from '../../hooks/useTreeBank';
+import { lazyView } from '../lazyView.ts';
 import {
   backup, copyAndEdit, copyTreeBankEntry, editBooks, moveToNewGallery, removeGallery, restore, saveGallery,
 } from '../../services/treeBankStore.ts';
@@ -34,8 +35,8 @@ import { CopyBook } from './CopyBook';
 import { Backups } from './Backups';
 import { backupDue, requestedFullBackup, sawBackups } from '../../services/libraryStorage.ts';
 
-const Share=lazy(()=>import('./Share'));
-const Export=lazy(()=>import('./Export'));
+const Share=lazyView(()=>import('./Share'));
+const Export=lazyView(()=>import('./Export'));
 
 const EMPTY:Book[]=[];
 const NO_ROOMS:Gallery[]=[];

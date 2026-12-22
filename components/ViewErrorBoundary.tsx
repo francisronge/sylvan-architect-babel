@@ -1,5 +1,6 @@
 import React, { Component, createContext, useContext } from 'react';
 import { describeViewError, rethrowViewError } from './viewErrorHandling.ts';
+import { ViewLoadError } from './lazyView.ts';
 
 type ViewErrorBoundaryProps = {
   children: React.ReactNode;
@@ -74,6 +75,9 @@ class ViewErrorBoundary extends Component<ViewErrorBoundaryProps, ViewErrorBound
   retry = () => this.setState({ failed: false, error: null });
 
   render() {
+    if (this.state.error instanceof ViewLoadError) return <ViewFailure error={this.state.error} onRetry={() => location.reload()}
+      title="Part of Babel did not load." message="Your saved trees are unchanged. Check your connection, then reload the page."
+      retryLabel="Reload page" className={this.props.className} />;
     if (this.state.failed) return <ViewFailure error={this.state.error} onRetry={this.retry}
       title={this.props.title} message={this.props.message} retryLabel={this.props.retryLabel} className={this.props.className} />;
     return <ViewErrorContext.Provider value={this.reportError}>{this.props.children}</ViewErrorContext.Provider>;

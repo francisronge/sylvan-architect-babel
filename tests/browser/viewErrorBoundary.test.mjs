@@ -46,6 +46,12 @@ test('render, effect and owned deferred failures preserve analysis and controls,
     await page.getByTestId('ready').waitFor();
     assert.equal(await page.getByRole('alert').count(), 0);
     assert.equal(await page.getByRole('textbox', { name: 'Draft' }).inputValue(), 'Keep my edits');
+    // The browser keeps a failed download, so drawing the view again can never bring it back.
+    await page.getByRole('button', { name: 'Drop one download' }).click();
+    await page.getByTestId('downloaded').waitFor();
+    await page.getByRole('button', { name: 'Drop every download' }).click();
+    await page.getByRole('button', { name: 'Reload page', exact: true }).waitFor();
+    assert.equal(await page.getByRole('button', { name: 'Retry view', exact: true }).count(), 0);
     assert.deepEqual(uncaught, []);
     assert(reported.some(message => message.includes('Babel view failed:')));
     assert(reported.some(message => message.includes('Babel view callback failed:')));
