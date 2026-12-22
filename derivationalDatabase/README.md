@@ -81,9 +81,9 @@ formats remain outside this package.
 as immutable local records using this package's canonical JSON helpers. It does
 not claim W17 export compatibility: current runtime responses do not provide all
 the contract-artifact and dated provider-notice evidence required above. Missing
-metadata remains missing. Native import/export adaptation is separate work.
+metadata remains missing. A private `.babel` backup preserves these records.
 
-`services/treeBankStore.ts` owns IndexedDB version 2. A save commits its ordered
+`services/treeBankStore.ts` owns IndexedDB version 3. A save commits its ordered
 analysis references, shared generation context, view state, and preview in one
 transaction. Hashes are calculated before starting that transaction and checked
 before reopening a saved analysis. Invalid bytes remain in storage and produce
@@ -91,24 +91,31 @@ an explicit error; other entries remain accessible. Reopening also derives each
 analysis's display values with `services/analysisDisplay.ts`, the code App runs
 while rendering, so an analysis that cannot be displayed fails its open request
 rather than the workspace. Listing reads thin wrappers and revalidates only
-wrapper bytes it has not already checked;
-a version-1 entry is read once per page load. Tree Bank renders its cards one
-page at a time, and previews load separately as cards enter view. Version-1
-entries remain in their original store and retain the existing read/delete path
-without migration; one whose analyses or derivation stages are not objects is
-listed as unreadable.
+wrapper bytes it has not already checked. A version-1 entry is read once per
+page load. The index loads previews as they enter view. Version-1 entries
+remain in their original store and retain their read path. A malformed entry
+is listed as unreadable.
 
-A wrapper may carry `kept: true`, the public app's star; an unstarred wrapper
-has no `kept` field, so wrappers saved before the star keep their bytes and
-hashes. Starring or unstarring rewrites only the wrapper, with a new hash and
-the same `updatedAt`, and never touches content records. The new wrapper is
-built from a first read and written only if the stored bytes still match it, so
-a star from a stale tab fails instead of overwriting a newer wrapper. Public
-Babel saves every finished parse as it arrives.
+Older wrappers can carry `kept: true` from the former public star. Reading,
+organising and backing up a work preserve those bytes and hashes. Public
+Babel saves each finished parse as it arrives. The `bookDetails` and
+`galleries` stores hold mutable titles, notes, gallery assignments and
+removal dates separately from the underlying analysis. Changes are applied
+to the latest values under one write lock. Two tabs editing the same field
+must resolve a conflict before one overwrites the other.
 
-An explicit delete removes the selected saved-work wrapper and any content or
+Delete moves a book to Recently deleted. Confirming Erase there checks that
+the removal and writing still match, then removes the wrapper and any content or
 preview that no remaining wrapper references. When malformed references prevent
 that determination, content is retained. Concurrent tabs share the database and
 receive change notifications. Data remains browser-local and origin-specific;
 atomic writes and integrity hashes do not provide a remote backup or prevent
 browser storage eviction.
+
+`services/libraryFiles.ts` exports a consistent snapshot of the whole Tree
+Bank, a gallery, selected books or one book. Import checks the file digest,
+each record and every reference before the write transaction. Identical
+works keep their local details. A different record at an existing address
+aborts the import. Shared files and link fragments use a separate projection
+in `services/libraryShare.ts` with one selected analysis and its sentence.
+They omit the private details, provenance and other analyses.

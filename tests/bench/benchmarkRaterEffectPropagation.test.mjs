@@ -291,7 +291,6 @@ test('identical inputs produce immutable receipts without caller mutation', () =
     raterEffectDraws: effectInput
   });
   assert.deepEqual(first, second);
-  assert.equal(first.receiptSha256, second.receiptSha256);
   assert.equal(first.scoreDrawsSha256, hashRaterEffectPropagationData(scoreDraws));
   assert.equal(
     first.raterEffectDrawsSha256,

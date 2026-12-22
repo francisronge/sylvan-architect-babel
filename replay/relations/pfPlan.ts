@@ -329,9 +329,8 @@ const pfStructuredFacet = (context: FacetPlanContext) => {
     kind: 'node-plaque',
     anchorNodeIds: many(config.role),
     plaqueStyle: config.style,
-    rows,
     ...(facetId === 'pf.rewrite' ? prepareRewriteRows(evidence, rows)
-      : config.style === 'realization' ? { realizationRowKinds: rows.map(() => 'literal' as const) } : {}),
+      : { rows, ...(config.style === 'realization' ? { realizationRowKinds: rows.map(() => 'literal' as const) } : {}) }),
     ...(nativeContent ? { nativeContent } : {})
   });
   return;

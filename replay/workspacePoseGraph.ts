@@ -127,7 +127,7 @@ export function rigidPoseGraph(frames: readonly ContourFrame[]): WorkspacePoseGr
       constraints.push(constraint);
       const distance = Math.hypot(residual.x, residual.y);
       if (distance > EPS)
-        conflicts.push({ ...constraint, operation: frame.step.operation, kind: frame.step.replayKind, residual, distance });
+        conflicts.push({ ...constraint, operation: frame.step.operation, kind: frame.step.replayKind ?? 'derived', residual, distance });
     }
   }
   return { frames, topologies, variables, union, conflicts, constraints, owned };

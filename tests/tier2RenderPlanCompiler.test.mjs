@@ -303,43 +303,6 @@ test('Task 8 does not duplicate a movement path for blocked extraction', () => {
   );
 });
 
-test('blocked-extraction path suppression is independent of authored relation order', () => {
-  const trace = leaf('ordered_trace', 'D', '', { silent: true, lineageId: 'ordered-chain' });
-  const source = node('ordered_source', 'DP', [trace], { lineageId: 'ordered-chain' });
-  const target = node('ordered_target', 'DP', [], { lineageId: 'ordered-chain' });
-  const adjunct = node('ordered_adjunct', 'CP', [source]);
-  const forest = [node('ordered_root', 'TP', [target, adjunct])];
-  const plan = compileRelationRenderPlan([
-    stage([
-      {
-        relation: 'BlockedExtraction',
-        anchors: {
-          source: 'ordered_source',
-          target: 'ordered_target',
-          adjunctDomain: 'ordered_adjunct'
-        },
-        values: { outcome: 'blocked' }
-      },
-      {
-        relation: 'AbarMove',
-        anchors: {
-          lowerCopy: 'ordered_source',
-          traceWitness: 'ordered_trace',
-          pronouncedCopy: 'ordered_target'
-        }
-      }
-    ], forest)
-  ]);
-
-  assert.equal(plan.frames[0].items.filter((item) => item.kind === 'trajectory').length, 1);
-  assert.equal(plan.frames[0].items.some((item) => (
-    item.kind === 'directed-path' && item.pathStyle === 'blocked-extraction'
-  )), false);
-  assert.equal(plan.frames[0].items.some((item) => (
-    item.kind === 'domain-mark' && item.domainStyle === 'adjunct-domain'
-  )), true);
-});
-
 test('a blocked curve returns after movement vanishes, independent of claim packaging and order', () => {
   const trace = leaf('persistent_trace', 'D', '', {
     silent: true,

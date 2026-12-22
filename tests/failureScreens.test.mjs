@@ -1,24 +1,56 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import path from 'node:path';
-import { createRequire } from 'node:module';
-import { fileURLToPath, pathToFileURL } from 'node:url';
-import { build } from 'esbuild';
+import { loadTsx } from './helpers/loadTsx.mjs';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describeFailure } from '../components/workspace/failureKinds.ts';
+import { describeViewError, guardViewCallback, rethrowViewError } from '../components/viewErrorHandling.ts';
+import { build } from 'esbuild';
+import {
+  createFileDownloads,
+  DOWNLOAD_URL_LIFETIME_MS,
+  failureRecordBlob,
+  rawOutputBlob
+} from '../services/fileDownload.ts';
 
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const require = createRequire(import.meta.url);
-const loadComponent = async (file) => {
-  const compiled = await build({
-    entryPoints: [path.join(root, file)], bundle: true, write: false, platform: 'node', format: 'esm', jsx: 'automatic',
-    plugins: [{ name: 'local-test-dependencies', setup(builder) {
-      builder.onResolve({ filter: /^[^./]/ }, ({ path: specifier }) => ({ path: pathToFileURL(require.resolve(specifier)).href, external: true }));
-    } }]
-  });
-  return (await import(`data:text/javascript;base64,${Buffer.from(compiled.outputFiles[0].text).toString('base64')}`)).default;
+const { default: FailurePanel, dismissesFailure } = await loadTsx('components/FailurePanel.tsx');
+
+const evidence = {
+  message: 'The response was rejected.',
+  failure: { class: 'contract', ruleId: 'STAGE_FIELDS', stageIndex: 1, fieldPath: 'derivationStages[1]', offendingValue: { extra: true } },
+  rawOutput: { data: 'e30=', mediaType: 'text/plain', sha256: 'a'.repeat(64), retainedByteLength: 2, truncated: false },
+  generationRecord: { runId: 'controlled' },
+  sentence: 'Nia laughed.'
 };
+const render = props => renderToStaticMarkup(React.createElement(FailurePanel, props));
+const dismissControl = /<button type="button" aria-label="Dismiss failure" title="Dismiss failure \(Esc\)"[^>]*>.*?<\/button>/;
+
+test('a dismissible failure offers one named button and keeps its diagnostics and downloads', () => {
+  const markup = render({ ...evidence, onDismiss: () => {} });
+  assert.match(markup, dismissControl);
+  assert.equal(markup.match(/aria-label="Dismiss failure"/g).length, 1);
+  assert.match(markup, /role="alert"[^>]*>The response was rejected\.</);
+  for (const retained of ['STAGE_FIELDS', 'derivationStages[1]', 'Offending value', 'Download raw output (2 bytes)',
+    'Inspect failed output', 'Download failure record'])
+    assert.ok(markup.includes(retained), `the panel still offers ${retained}`);
+});
+
+test('without a dismiss handler the panel is otherwise identical and offers no dismissal', () => {
+  const plain = render(evidence);
+  assert.doesNotMatch(plain, /Dismiss failure/);
+  assert.equal(plain, render({ ...evidence, onDismiss: () => {} }).replace(dismissControl, ''));
+});
+
+test('Escape dismisses from the console, but not inside the inspection dialog or while composing', () => {
+  const inside = selector => ({ closest: wanted => (wanted === selector ? {} : null) });
+  const key = (overrides = {}) => ({ key: 'Escape', defaultPrevented: false, isComposing: false, target: inside(null), ...overrides });
+  assert.equal(dismissesFailure(key()), true, 'Escape in the sentence input or panel');
+  assert.equal(dismissesFailure(key({ target: null })), true);
+  assert.equal(dismissesFailure(key({ target: inside('dialog') })), false, 'the dialog closes itself only');
+  assert.equal(dismissesFailure(key({ isComposing: true })), false, 'Escape cancels a composition first');
+  assert.equal(dismissesFailure(key({ defaultPrevented: true })), false, 'a handled Escape is left alone');
+  assert.equal(dismissesFailure(key({ key: 'Enter' })), false);
+});
 
 const failure = (cls, ruleId) => ({ class: cls, ruleId, stageIndex: null, fieldPath: '$', offendingValue: null });
 
@@ -41,6 +73,7 @@ test('each failure Babel can send shows the screen for what happened, with the a
     [{ code: 'INVALID_REQUEST', failure: failure('transport_serialization', 'PROVIDER_REQUEST') }, 'noAnswer', /busy/, ['retry', 'edit']],
     // Today's parses are used up: only tomorrow helps.
     [{ code: 'RATE_LIMITED_DAILY' }, 'visitorLimit', /Tree Bank/, ['treeBank']],
+    [{ code: 'NETWORK_CAPACITY_REACHED' }, 'siteLimit', /Tree Bank/, ['treeBank']],
     [{ code: 'DAILY_CAPACITY_REACHED' }, 'siteLimit', /Come back tomorrow/, ['treeBank']],
     // A provider's 429 is usually throttling a short wait clears, not Babel's daily limit.
     [{ code: 'PROVIDER_QUOTA' }, 'noAnswer', /Wait a minute and try again/, ['retry', 'edit']],
@@ -56,15 +89,14 @@ test('each failure Babel can send shows the screen for what happened, with the a
   }
 });
 
-test('each failure screen shows the sentence, its tree, what happened and its actions, and nothing of the provider', async () => {
-  const FailureScreen = await loadComponent('components/workspace/FailureScreen.tsx');
+test('failure screens escape the sentence, hide provider details and offer only applicable actions', async () => {
+  const { default: FailureScreen } = await loadTsx('components/workspace/FailureScreen.tsx');
   const render = (error) => renderToStaticMarkup(React.createElement(FailureScreen, {
     error: { message: 'OpenAI org-secret said no', ...error }, sentence: 'Mia <laughed>.', onRetry() {}, onEdit() {}, onOpenTreeBank() {}
   }));
   const broken = render({ code: 'BAD_MODEL_RESPONSE', failure: failure('linguistic_failure', 'SPELLOUT_MISMATCH') });
   assert.match(broken, /data-babel-failure-screen="broken"/);
   assert.match(broken, /“Mia &lt;laughed&gt;\.”/);
-  assert.match(broken, /class="failure-arm"/, 'the snapped arm falls');
   assert.match(broken, /role="alert"[^>]*><h2[^>]*>This tree came out broken\./);
   assert.match(broken, />Try again</);
   assert.match(broken, />Edit sentence</);
@@ -72,32 +104,119 @@ test('each failure screen shows the sentence, its tree, what happened and its ac
 
   const rained = render({ code: 'PROVIDER_UNAVAILABLE' });
   assert.match(rained, /data-babel-failure-screen="noAnswer"/);
-  assert.match(rained, /class="failure-cloud"/);
-  assert.equal((rained.match(/class="failure-rain"/g) ?? []).length, 3, 'a sparse drizzle of teardrops');
 
-  const treesIn = html => (html.match(/<g transform="translate/g) ?? []).length;
   const yours = render({ code: 'RATE_LIMITED_DAILY' });
-  assert.match(yours, /class="failure-moon"/, "the visitor's one tree rests under the moon");
-  assert.equal((yours.match(/class="failure-star"/g) ?? []).length, 3);
-  assert.equal(treesIn(yours), 0);
   const babels = render({ code: 'DAILY_CAPACITY_REACHED' });
-  assert.match(babels, /class="failure-sun"/, "Babel's grove stands against the setting sun");
-  assert.equal(treesIn(babels), 3);
-  assert.ok(!babels.includes('failure-moon'));
   for (const resting of [yours, babels]) {
     assert.match(resting, />Open Tree Bank</);
     assert.ok(!resting.includes('Try again'), 'no retry that cannot work until tomorrow');
   }
 });
 
-test('every failure tree animates; only the drizzle keeps going, and reduced motion starts at rest', async () => {
-  const { readFile } = await import('node:fs/promises');
-  const css = await readFile(path.join(root, 'styles.css'), 'utf8');
-  for (const name of ['failure-arm', 'failure-cloud', 'failure-rain', 'failure-moon', 'failure-star', 'failure-sun', 'failure-afterglow']) {
-    const rule = css.match(new RegExp(`\\.${name} \\{[^}]*animation:([^;]*);`));
-    assert.ok(rule, `${name} animates`);
-    // Rain is weather, not progress; nothing that grows may loop, or it would look as if it were still waiting.
-    if (name !== 'failure-rain') assert.ok(!/infinite/.test(rule[1]), `${name} plays once`);
+test('owned callback guards preserve arguments, receiver and successful return values', () => {
+  const receiver = { base: 3 };
+  const guarded = guardViewCallback(function (extra) { return this.base + extra; }, () => assert.fail('Unexpected failure'));
+  assert.equal(guarded.call(receiver, 4), 7);
+});
+
+test('a failed scheduled draw reports its original error and stops that draw', () => {
+  const error = new Error('Failed SVG measurement');
+  const events = [];
+  const draw = guardViewCallback(() => {
+    events.push('start');
+    throw error;
+  }, failure => events.push(failure));
+  assert.equal(draw(), undefined);
+  assert.deepEqual(events, ['start', error]);
+});
+
+test('callbacks without an owning boundary do not swallow errors', () => {
+  const error = new Error('Unowned callback');
+  const draw = guardViewCallback(() => { throw error; }, rethrowViewError);
+  assert.throws(draw, failure => failure === error);
+});
+
+test('an error while reporting is not converted into apparent success', () => {
+  const reportingFailure = new Error('No boundary');
+  const draw = guardViewCallback(() => { throw new Error('Draw failed'); }, () => { throw reportingFailure; });
+  assert.throws(draw, failure => failure === reportingFailure);
+});
+
+test('error details describe Error and string throws without trusting object coercion', () => {
+  assert.equal(describeViewError(new Error('Missing node')), 'Missing node');
+  assert.equal(describeViewError('Worker did not return'), 'Worker did not return');
+  assert.equal(describeViewError({ toString() { throw new Error('Unsafe coercion'); } }), 'Unexpected rendering error.');
+  assert.equal(describeViewError(null), 'Unexpected rendering error.');
+});
+
+const browser = (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const events = [];
+  let serial = 0;
+  const body = { appendChild: anchor => { anchor.attached = true; } };
+  const createElement = tag => ({ tag, click() { events.push(['click', this.href, this.download, this.attached]); },
+    remove() { this.attached = false; } });
+  const saved = { URL: globalThis.URL, document: globalThis.document };
+  globalThis.URL = { createObjectURL: () => `blob:download-${++serial}`, revokeObjectURL: url => events.push(['revoke', url]) };
+  globalThis.document = { body, createElement };
+  t.after(() => Object.assign(globalThis, saved));
+  return events;
+};
+
+test('a download keeps its URL readable for the lifetime, then releases it once', t => {
+  const events = browser(t);
+  const downloads = createFileDownloads();
+  downloads.download(new Blob(['{}']), 'babel-failed-generation.json');
+  assert.deepEqual(events, [['click', 'blob:download-1', 'babel-failed-generation.json', true]]);
+  t.mock.timers.tick(DOWNLOAD_URL_LIFETIME_MS - 1);
+  assert.equal(events.length, 1, 'Safari may still be reading the Blob');
+  t.mock.timers.tick(1);
+  assert.deepEqual(events.at(-1), ['revoke', 'blob:download-1']);
+  downloads.release();
+  assert.equal(events.filter(([kind]) => kind === 'revoke').length, 1);
+});
+
+test('unmounting releases each live download URL once, and later downloads still work', t => {
+  const events = browser(t);
+  const downloads = createFileDownloads();
+  downloads.download(new Blob(['a']), 'a.txt');
+  t.mock.timers.tick(DOWNLOAD_URL_LIFETIME_MS / 2);
+  downloads.download(new Blob(['b']), 'b.txt');
+  downloads.release();
+  assert.deepEqual(events.filter(([kind]) => kind === 'revoke'),
+    [['revoke', 'blob:download-1'], ['revoke', 'blob:download-2']]);
+  t.mock.timers.tick(DOWNLOAD_URL_LIFETIME_MS);
+  downloads.release();
+  assert.equal(events.filter(([kind]) => kind === 'revoke').length, 2, 'no URL is released twice');
+  downloads.download(new Blob(['c']), 'c.txt');
+  t.mock.timers.tick(DOWNLOAD_URL_LIFETIME_MS);
+  assert.deepEqual(events.at(-1), ['revoke', 'blob:download-3']);
+});
+
+test('raw model output downloads as plain text whatever media type the response names', async () => {
+  const text = 'not <b>html</b> — ü';
+  const data = Buffer.from(text, 'utf8').toString('base64');
+  for (const mediaType of ['text/html', 'image/svg+xml', 'text/plain']) {
+    const blob = rawOutputBlob({ mediaType, encoding: 'base64', data });
+    assert.equal(blob.type, 'text/plain;charset=utf-8');
+    assert.equal(await blob.text(), text);
   }
-  assert.match(css, /prefers-reduced-motion: reduce\) \{\s*\.failure-arm, \.failure-cloud, \.failure-rain, \.failure-moon, \.failure-star, \.failure-sun, \.failure-afterglow \{ animation: none; \}/);
+});
+
+test('the failure record names the build that produced it, and loads in Node without one', async () => {
+  const record = { message: 'Parse failed.', generationRecord: { runId: 'run-1' } };
+  const unbuilt = failureRecordBlob(record);
+  assert.equal(unbuilt.type, 'application/json');
+  assert.deepEqual(JSON.parse(await unbuilt.text()), record);
+
+  // Vite replaces __BABEL_BUILD__ with the stamp scripts/buildVersionPlugin.mjs reads.
+  const bundled = await build({
+    entryPoints: [new URL('../services/fileDownload.ts', import.meta.url).pathname],
+    bundle: true, write: false, platform: 'node', format: 'esm',
+    define: { __BABEL_BUILD__: JSON.stringify('0.1.0-beta+abc1234') }
+  });
+  const built = await import(`data:text/javascript;base64,${Buffer.from(bundled.outputFiles[0].text).toString('base64')}`);
+  const text = await built.failureRecordBlob(record).text();
+  assert.deepEqual(JSON.parse(text), { build: '0.1.0-beta+abc1234', ...record });
+  assert.match(text, /^\{\n  "build": "0\.1\.0-beta\+abc1234",/, 'the build leads the record');
 });

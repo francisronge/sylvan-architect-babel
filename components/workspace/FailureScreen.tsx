@@ -228,7 +228,7 @@ const FailureScreen: React.FC<FailureScreenProps> = ({ error, sentence, onRetry,
   return (
     <div
       data-babel-failure-screen={copy.kind}
-      className="loading-overlay absolute inset-0 z-50 bg-[#020806]/95 backdrop-blur-xl flex flex-col items-center justify-center px-6 text-center"
+      className="loading-overlay absolute inset-0 z-50 bg-[#020806]/95 backdrop-blur-xl flex flex-col items-center overflow-y-auto px-6 py-3 text-center"
       onKeyDown={(event) => {
         if (event.key !== 'Escape') return;
         event.preventDefault();
@@ -236,18 +236,18 @@ const FailureScreen: React.FC<FailureScreenProps> = ({ error, sentence, onRetry,
       }}
     >
       {sentence && (
-        <p className="serif italic text-[20px] md:text-[22px] leading-snug text-emerald-50 max-w-xl mb-6 md:mb-8 break-words">
+        <p dir="auto" className="serif italic text-[20px] md:text-[22px] leading-snug text-emerald-50 max-w-xl mt-auto mb-6 md:mb-8 [@media(max-height:520px)]:mb-2 break-words shrink-0 max-h-[5.5em] [@media(max-height:520px)]:max-h-[2.75em] overflow-y-auto">
           “{sentence}”
         </p>
       )}
-      <svg viewBox={viewBox} className={`${size} h-auto overflow-visible`} aria-hidden="true">
+      <svg viewBox={viewBox} className={`${size} h-auto min-h-16 overflow-visible`} aria-hidden="true">
         <Art />
       </svg>
-      <div role="alert" className="mt-6 md:mt-8">
+      <div role="alert" className="shrink-0 mt-6 md:mt-8 [@media(max-height:520px)]:mt-2">
         <h2 className="serif text-[22px] md:text-[24px] leading-tight text-emerald-50">{copy.headline}</h2>
         <p className="serif italic text-[16px] md:text-[17px] leading-relaxed text-emerald-300/90 max-w-[24rem] mx-auto mt-2">{copy.explanation}</p>
       </div>
-      <div className="flex flex-wrap justify-center gap-3 mt-7">
+      <div className="flex shrink-0 flex-wrap justify-center gap-3 mt-7 mb-auto [@media(max-height:520px)]:mt-3">
         {copy.actions.map((action, index) => (
           <button
             key={action}

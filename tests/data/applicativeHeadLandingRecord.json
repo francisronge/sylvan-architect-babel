@@ -1,5 +1,5 @@
 {
- "description": "Saved Opus Xhosa applicative analysis (\"Umama uphekela abantwana ukutya.\") whose head movement of V phek into the Appl complex (stage 3) landed the V under the specifier NP abantwana: the two words overlapped on one row from Replay step 22 through 30. Test input for tests/headLandingTextClearance.test.mjs.",
+ "description": "Saved Opus Xhosa applicative analysis (\"Umama uphekela abantwana ukutya.\") whose head movement of V phek into the Appl complex (stage 3) landed the V under the specifier NP abantwana: the two words overlapped on one row from Replay step 22 through 30. Test input for tests/headMovementLanding.test.mjs.",
  "provenance": {
   "model": "anthropic:claude-opus-5-5",
   "effort": "high",

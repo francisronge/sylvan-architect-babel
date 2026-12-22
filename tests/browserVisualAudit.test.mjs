@@ -340,6 +340,8 @@ test('gate policy: a painted motion fault counts only if its immediate re-run sh
   const listed = [{ rule: 'step-motion', subtype: 'fly-in', record: 'r', subject: '@view', at: { desktop: { '42>43': 100 } }, reason: 'x' }];
   const beyond = gateVerdict([finding('step-motion', 'fly-in', false)], listed);
   assert.deepEqual([beyond.exceeded.length, beyond.stale.length, beyond.warnings.length], [0, 0, 1], 'beyond its bound once: a warning, not stale');
+  const accepted = gateVerdict([finding('step-motion', 'fly-in', true)], [{ ...listed[0], at: { desktop: { '42>43': 200 } } }]);
+  assert.equal(accepted.accepted.length, 1, 'a listed bounded observation is accepted, not an open fault');
 });
 
 test('#7: the camera policy flags a stage entry that keeps a view framing none of the new stage, and allows a justified one', () => {

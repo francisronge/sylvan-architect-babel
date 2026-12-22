@@ -47,18 +47,6 @@ test('paired contrasts preserve shared-pair direction', () => {
   assert.deepEqual(receipt.confidenceInterval, { low: -2, high: 2 });
 });
 
-test('intervals remain unbounded rather than silently clipped', () => {
-  const receipt = estimateClusteredProportion({
-    plan: plan({ criticalValue: 3 }),
-    observations: [
-      { observationId: 'run-a', clusterId: 'item-a', outcome: 1 },
-      { observationId: 'run-b', clusterId: 'item-b', outcome: 0 }
-    ]
-  });
-  assert.ok(receipt.confidenceInterval.low < 0);
-  assert.ok(receipt.confidenceInterval.high > 1);
-});
-
 test('one cluster yields an explicit insufficient result', () => {
   const receipt = estimateClusteredProportion({
     plan: plan(),

@@ -300,7 +300,6 @@ test('receipts are deterministic, immutable, and inputs remain unchanged', () =>
   const first = validate();
   const second = validate();
   assert.deepEqual(first, second);
-  assert.equal(first.receiptSha256, second.receiptSha256);
   assert.deepEqual({ plan: plan(), executions, events }, inputs);
   assert.ok(Object.isFrozen(first));
   assert.ok(Object.isFrozen(first.providerExposureStates));

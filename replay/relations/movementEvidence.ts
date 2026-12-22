@@ -552,8 +552,9 @@ function recoverAnchoredMovement(
     return anchored.filter(id => !current.duplicates.has(id) && current.nodes.get(id)?.lineageId === before.lineageId
       && samePriorSlot(id, priorId)).flatMap(sourceId => anchored.filter(targetId => {
       const target = current.nodes.get(targetId);
-      return targetId !== sourceId && target?.lineageId === before.lineageId && !current.duplicates.has(targetId)
-        && !contains(current.nodes.get(sourceId)!, targetId) && !contains(target, sourceId)
+      const source = current.nodes.get(sourceId);
+      return source !== undefined && targetId !== sourceId && target?.lineageId === before.lineageId && !current.duplicates.has(targetId)
+        && !contains(source, targetId) && target !== undefined && !contains(target, sourceId)
         && entries.some(e => e.ids.length === 1 && (e.ids[0] === targetId && hasRole(e.key, 'movement.landing')
           || landingContainerRole(e.key) && movementContextFailure(forest, targetId, e.ids[0], 'site', previous, sourceId) === undefined))
         && Boolean(landingKind(target, current.parents.get(targetId), previous, { node: before, parent: prior.parents.get(priorId) }, { current, prior }));

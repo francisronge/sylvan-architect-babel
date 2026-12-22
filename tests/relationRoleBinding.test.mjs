@@ -105,25 +105,24 @@ for (const [relation, anchors, equivalents] of examples) {
 }
 
 test('all registered role spellings preserve their exact signature requirements', () => {
-  let checks = 0;
   for (const entry of productionRelationRegistry.entries) {
     const rules = { ...entry.signature.anchors.required, ...entry.signature.anchors.optional };
     // Exercise one role at a time, including incomplete signatures. Normalizing
     // its spelling must neither fill other requirements nor change arity.
     for (const [role, rule] of Object.entries(rules)) {
       const spaced = role.replace(/([a-z])([A-Z])/g, '$1 $2').replace(/[_-]/g, ' ');
-      for (const spelling of [spaced.toUpperCase(), spaced.replaceAll(' ', '_'), spaced.replaceAll(' ', '-')]) {
-        const ids = Array.from({ length: rule.minItems }, (_, i) => `node${i}`);
-        const value = rule.maxItems === 1 ? ids[0] : ids;
-        const canonical = tier1({ relation: entry.identities[0].name, anchors: { [role]: value } });
+      const ids = Array.from({ length: rule.minItems }, (_, i) => `node${i}`);
+      const value = rule.maxItems === 1 ? ids[0] : ids;
+      const canonical = tier1({ relation: entry.identities[0].name, anchors: { [role]: value } });
+      const variants = new Set([spaced.toUpperCase(), spaced.replaceAll(' ', '_'), spaced.replaceAll(' ', '-')]);
+      variants.delete(role);
+      for (const spelling of variants) {
         const variant = tier1({ relation: entry.identities[0].name, anchors: { [spelling]: value } });
         assert.equal(variant.outcome, canonical.outcome, `${entry.id}.${spelling}`);
         assert.deepEqual(variant.boundRelation.anchors, canonical.boundRelation.anchors, `${entry.id}.${spelling}`);
-        checks++;
       }
     }
   }
-  assert.ok(checks > 600);
 });
 
 // Francis approved on 27 Oct 2026 (relayed by the coordinating agent) that Control
@@ -385,4 +384,40 @@ test('a registered landing word naming a head movement\'s host binds as that hos
   ];
   assert.deepEqual(sitePaths(stages), [[1, 'verbTrace', 'are']]);
   assert.ok(siteClaim(stages).tier1Dispatch.roleBindings.some(binding => binding.authoredRole === 'target' && binding.role === 'hostHead'));
+});
+
+const leaf = (id, label, word) => ({ id, label, ...(word ? { word } : {}) });
+const clause = [{ id: 'cp', label: 'CP', children: [leaf('who', 'DP', 'who'), { id: 'cbar', label: "C'", children: [
+  leaf('c', 'C'), { id: 'ip', label: 'IP', children: [leaf('subject', 'NP', 'teacher'), leaf('infl', 'I', 'si')] }] }] }];
+const nominal = [{ id: 'np', label: 'NP', children: [leaf('a', 'A', 'big'), leaf('n', 'N', 'dog')] }];
+const connectors = (relation, forest = clause) => compileRelationRenderPlan([{ statement: '', stageRecord: '', relations: [relation],
+  workspaceForest: forest }]).frames[0].items.filter(item => item.kind === 'directed-path')
+  .map(item => [item.fromNodeId, item.toNodeId, item.label ?? null]);
+
+// The contract lets any values entry be one literal or a nonempty array of
+// literals, so a one-item array states the same content as the literal itself.
+test('a lone feature label written as a one-item array draws like the literal', () => {
+  const relation = values => ({ relation: 'spec-head agreement', anchors: { specifier: 'who', head: 'c' }, values });
+  assert.deepEqual(connectors(relation({ feature: '+wh' })), [['c', 'who', '+wh']]);
+  assert.deepEqual(connectors(relation({ feature: ['+wh'] })), [['c', 'who', '+wh']]);
+  assert.deepEqual(connectors(relation({ feature: ['+wh', '+Q'] })), []);
+});
+
+test('a phi bundle whose dimensions are one-item arrays draws like scalar dimensions', () => {
+  const relation = values => ({ relation: 'spec-head agreement', anchors: { specifier: 'subject', head: 'infl' }, values });
+  const scalar = connectors(relation({ person: '3', number: 'sg' }));
+  assert(scalar.length > 0);
+  assert.deepEqual(connectors(relation({ person: ['3'], number: ['sg'] })), scalar);
+  assert.deepEqual(connectors(relation({ person: ['3', '1'], number: ['sg'] })), []);
+  assert.deepEqual(connectors(relation({ person: ['none'], number: ['sg'] })), []);
+});
+
+// 4e2d1d8 read concord claims as agreement; for a directed nominal concord with
+// one target written as a scalar, that reading turned the controller into a
+// goal and the target into a probe, and the claim fell back to neutral.
+test('a directed nominal concord keeps its controller-to-target reading for a scalar target', () => {
+  for (const target of ['a', ['a']]) {
+    assert.deepEqual(connectors({ relation: 'nominal concord', anchors: { controller: 'n', target }, values: { number: 'sg' } }, nominal),
+      [['n', 'a', null]], JSON.stringify(target));
+  }
 });

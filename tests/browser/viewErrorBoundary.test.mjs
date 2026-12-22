@@ -8,7 +8,8 @@ test('render, effect and owned deferred failures preserve analysis and controls,
   const built = await build({
     absWorkingDir: path.resolve(import.meta.dirname, '../..'),
     entryPoints: ['tests/helpers/viewErrorBoundaryEntry.tsx'], bundle: true, write: false,
-    format: 'iife', jsx: 'automatic', define: { 'process.env.NODE_ENV': '"production"' }
+    format: 'iife', jsx: 'automatic',
+    define: { 'process.env.NODE_ENV': '"production"', 'import.meta.env.DEV': 'false' }
   });
   const browser = await chromium.launch({ headless: true });
   try {

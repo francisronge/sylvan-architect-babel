@@ -13,7 +13,7 @@ const occurrenceEntry = (entry: Tier2AuthoredEvidenceEntry, indices: readonly nu
 export function recoverOccurrenceGroups(evidence: Tier2FacetEvidence) {
   const indices = (evidence.authoredValues ?? []).filter(entry => entry.concepts.includes('index'));
   const index = indices.length === 1 && indices[0].items.length === 1 && indices[0].items[0].trim() ? indices[0] : undefined;
-  const values = index ? { index: [...index.items] } : {};
+  const values: Record<string, readonly string[]> = index ? { index: [...index.items] } : {};
   const authoredValues = index ? [{ ...index, concepts: ['index'] }] : [];
   const valueOrigins = index ? { [index.key]: [0] } : {};
   const nodes = new Map<string, SyntaxNode[]>();

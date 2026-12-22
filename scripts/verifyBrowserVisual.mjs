@@ -63,11 +63,19 @@ for (const viewport of parseViewports(VIEWPORTS)) {
     if (mine.filter(key => JSON.parse(key)[2] === 'resize').length < transitions) missing.push(`${record.id} @${name}: resize transitions missing`);
   }
 }
-const { unexpected, exceeded, stale, warnings } = gateVerdict(report.findings, EXCEPTIONS);
+const { unexpected, exceeded, stale, warnings, accepted } = gateVerdict(report.findings, EXCEPTIONS);
 const errors = report.findings.filter(finding => finding.rule === 'audit-error');
+const acceptedCases = new Set(accepted.map(finding => JSON.stringify([
+  finding.rule, finding.subtype ?? null, finding.record, finding.subject
+]))).size;
 fs.writeFileSync(path.join(evidence, 'proposed-exceptions.json'), JSON.stringify(proposeExceptions(unexpected), null, 2) + '\n');
 const receipt = { ok: !unexpected.length && !exceeded.length && !stale.length && !missing.length && !errors.length && audit.status === 0,
-  evidence, page, audit: auditOut, auditExit: audit.status, findings: report.findings.length, exceptions: EXCEPTIONS.length,
+  evidence, page, audit: auditOut, auditExit: audit.status,
+  // `findings` remains for receipt compatibility. `rawFindings` and the
+  // accepted counts make clear that listed baseline observations are not open
+  // defects.
+  findings: report.findings.length, rawFindings: report.findings.length,
+  acceptedObservations: accepted.length, acceptedCases, exceptions: EXCEPTIONS.length,
   unexpected, exceeded, stale, missing, warnings };
 fs.writeFileSync(path.join(evidence, 'receipt.json'), JSON.stringify(receipt, null, 2) + '\n');
 for (const finding of unexpected) console.error(`unexpected ${finding.rule}/${finding.subtype ?? '-'} ${finding.record} @${finding.viewport} ${finding.frame}: ${finding.detail}`);
@@ -75,7 +83,8 @@ for (const { finding, bound } of exceeded) console.error(`beyond bound ${finding
 for (const entry of stale) console.error(`stale exception ${entry.exception.rule} ${entry.exception.record} @${entry.viewport} ${entry.frame}`);
 for (const entry of missing) console.error(`incomplete: ${entry}`);
 for (const finding of warnings) console.warn(`warning (did not reproduce on re-run) ${finding.rule}/${finding.subtype} ${finding.record} @${finding.viewport} ${finding.frame}: ${finding.detail}`);
-console.log(`Browser visual check ${receipt.ok ? 'passed' : 'FAILED'}: ${report.findings.length} findings, ${unexpected.length} unexpected, `
-  + `${exceeded.length} beyond bound, ${stale.length} stale, ${missing.length} incomplete, ${warnings.length} unreproduced warning(s). Evidence: ${evidence}`
+console.log(`Browser visual check ${receipt.ok ? 'passed' : 'FAILED'}: ${acceptedCases} accepted baseline case(s) `
+  + `(${accepted.length} observations), ${unexpected.length} unexpected, ${exceeded.length} beyond bound, `
+  + `${stale.length} stale, ${missing.length} incomplete, ${warnings.length} unreproduced warning(s). Evidence: ${evidence}`
   + (unexpected.length ? `\nReview ${path.join(auditOut, 'index.html')}; fix them; candidate exceptions for the owner's review (each needs a reason and his approval): ${path.join(evidence, 'proposed-exceptions.json')}` : ''));
 process.exitCode = receipt.ok ? 0 : 1;

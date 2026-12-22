@@ -3,6 +3,26 @@
 How Babel's checks work, what each one proves and how to run it. `AGENTS.md`
 says which check a change needs; this document is the reference behind it.
 
+## Local changes
+
+Select a case by the behavior you changed. For example, the parse selector's
+hover check runs in Chromium and WebKit with this command.
+
+```sh
+node --test --test-name-pattern='bough lights' tests/browser/publicLaunch.test.mjs
+```
+
+Look for the case name under both engines. Node can print a passing file name
+when no case ran. For new browser groups, register cases synchronously with
+`describe` and `test` so each can be selected by name. Keep expensive setup
+in hooks or inside the selected cases. Stop once the affected behavior is
+verified. The complete suites below are for CI, merge, release and explicit
+full-suite requests.
+
+After a change to the Library's light, carpentry or bindings, run
+`node scripts/exposeArrival.mjs` on a machine with a graphics processor. It
+redraws the still shown while the room loads, which must match the live room.
+
 ## Setup
 
 Use Node 24 and `npm ci`. Install the locked browser runtimes with
@@ -26,7 +46,7 @@ prerequisites, not rendered correctness, and starts no server or provider reques
 | `npm run verify:browser-webkit` | The bounded Chromium/WebKit renderer and comparison-visibility matrix. Not a substitute for reviewing UI changes in the macOS in-app browser. |
 | `npm run verify:browser-visual` | Renders the human-catalogue analyses with the production renderer in Chromium at 1440×900 and 390×844 and judges every painted frame and the Canopy with the shared geometry rules, index letters, settled poses against the camera policy, and every animation frame of each Next step, rapid Next run and resize (empty or faded frames, off-canvas, jumping or blinking syntax and marks, jitter). Fails on findings not in `tests/helpers/browserVisualExceptions.mjs`, beyond their bound or stale, and on unjudged places. A rapid run that shows no fault is repeated once and a fault either run shows counts, so browser timing cannot make a listed fault look gone. A flagged Next step is re-run along the same route of Next presses, since the camera a step starts from depends on the steps before it. A node's own path (in tree coordinates) and the camera's are judged apart for fly-ins, so one move followed by the stage's zoom is not read as flying out and back. macOS only (see CI). |
 | `npm run verify:renderer-performance -- --baseline-root /base --report /tmp/timing.json` | First-paint budget against a base checkout; both need locked dependencies. A set too noisy to judge (`unstable`) is measured once more and that fresh set is judged; a regression is final. Full preparation is reported but has no budget yet. |
-| `npm run release:check` | `verify:all`, `verify:replay-offline`, `build` with `release:verify-assets`, `verify:browser` and `verify:browser-visual`, in order, stopping at the first failure. Run renderer performance beside it. |
+| `npm run release:check` | Runs `verify:all` and `verify:replay-offline`, then builds the internal app and public Babel in turn, checking assets and notices after each build. Finishes with `verify:browser` and `verify:browser-visual`. Stops at the first failure. Run renderer performance separately. |
 
 ### Layout fingerprint
 
@@ -46,8 +66,10 @@ On 27 Oct 2026 Francis asked for gates that stop raising differences he would no
 notice. The checks therefore treat a measure within 5% above its listed bound as
 within it, and a bound growing by at most 5% as no growth (`BOUND_TOLERANCE`,
 `tests/helpers/findings.mjs`). A fault at more places always counts. Tolerated
-changes are still reported: look at them in the real renderer and decide whether
-he would notice.
+changes remain in the raw audit for regression accounting, while accepted
+baseline observations are reported separately from open faults. Look at any
+new or beyond-bound result in the real renderer and decide whether he would
+notice.
 
 ### Motion rule
 
@@ -192,11 +214,13 @@ skip `npm ci`; the merge tests run with packages refused
 (`tests/helpers/refusePackages.mjs`). Runner images cache different Node.js 24
 releases and the corpus merge refuses shards measured on another one, so the
 `scope` job resolves one release per run and every shard and merge job
-installs exactly that release (`tests/ciShardNodeRelease.test.mjs`, which also
+installs exactly that release (`tests/ciChangeScope.test.mjs`, which also
 keeps each shard matrix, job name and merge at one shard count). Offline tests run as six shards balanced by the
-measured file weights in `scripts/ciTestShard.mjs`, and browser specs as three
+measured file weights in `scripts/ciTestShard.mjs`, and browser specs as six
 shards balanced by `ciSeconds` in `scripts/browserSuites.mjs`; both checks
-fail unless every file runs exactly once. GitHub's runners differ in CPU (an
+fail unless every file runs exactly once. The Library's specs have the three
+macOS shards: Linux runners have no graphics chip, and without one the first
+room takes about five times longer to draw. GitHub's runners differ in CPU (an
 older AMD EPYC 7763 audits the same shard about 1.5 times slower than a 9V45),
 so wall times vary between runs.
 

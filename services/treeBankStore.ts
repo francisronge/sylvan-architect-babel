@@ -1,3 +1,6 @@
+import { editableCopy, type Editable } from "./annotations.ts";
+import { syntaxCache, SYNTAX } from "./libraryVocabulary.ts";
+import { BOOKS, ROOMS, blankDetails, checkDetails, libraryShelf, numberGalleries, type Book, type Details } from "./libraryShelf.ts";
 import {
   prepareTreeBankSave,
   setTreeBankWorkKept,
@@ -14,6 +17,7 @@ import type { ParseBundle } from "../types.ts";
 import { canonicalJson, copyJsonData } from "../derivationalDatabase/jsonData.js";
 import { loadTreeBankBundleSnapshot } from "./treeBankSnapshot.js";
 import { assertBundleDisplayable } from "./analysisDisplay.ts";
+import { changedLibrary } from "./libraryStorage.ts";
 export type { TreeBankSaveInput } from "./treeBankRecords.ts";
 export interface TreeBankEntrySummary {
   id: string;
@@ -29,12 +33,69 @@ export interface TreeBankEntrySummary {
   /** Starred to keep. */
   kept: boolean;
   previewId?: string;
+  /** Identifies the validated work behind an open editor. Absent on version 1. */
+  workHash?: string;
   legacy: boolean;
 }
 export interface TreeBankIssue {
   id: string;
   message: string;
 }
+// Keep record addresses off the public summary and out of exported metadata.
+const references = new WeakMap<TreeBankEntrySummary, readonly string[]>();
+export const analysisKeys = (entry: TreeBankEntrySummary) => references.get(entry) ?? [];
+function writeRecords(tx: IDBTransaction, records: TreeBankRecord[], fail: (error: unknown) => void) {
+  const s = tx.objectStore("records");
+  for (const record of records) {
+    const r = s.get(record.id);
+    r.onsuccess = () => {
+      try {
+        if (r.result) {
+          if (canonicalJson(r.result) !== canonicalJson(record))
+            fail(new Error("Immutable content collision."));
+        } else s.add(record);
+      } catch (e) {
+        fail(e);
+      }
+    };
+  }
+}
+
+// Erasing a book or replacing its binding can leave an immutable record
+// unreferenced. Check every other binding while still holding the write lock.
+function pruneUnused(tx: IDBTransaction, work: TreeBankWork, remaining: TreeBankWork[]) {
+  if (
+    typeof work.previewId === "string" &&
+    !remaining.some((w) => w.previewId === work.previewId)
+  )
+    tx.objectStore("previews").delete(work.previewId);
+  // Malformed wrappers cannot prove that a content record is unreferenced.
+  if (
+    remaining.every(
+      (w) =>
+        Array.isArray(w.analysisIds) &&
+        w.analysisIds.every(
+          (key: unknown) => typeof key === "string",
+        ) &&
+        typeof w.contextId === "string",
+    ) &&
+    Array.isArray(work.analysisIds) &&
+    work.analysisIds.every(
+      (key: unknown) => typeof key === "string",
+    ) &&
+    typeof work.contextId === "string"
+  ) {
+    const used = new Set(
+      remaining.flatMap((w) => [...w.analysisIds, w.contextId]),
+    );
+    for (const key of [...work.analysisIds, work.contextId])
+      if (!used.has(key)) {
+        tx.objectStore("records").delete(key);
+        tx.objectStore(SYNTAX).delete(key);
+      }
+  }
+}
+
 const DATABASE = "sylvan-architect-babel";
 const STORE = "treeBank";
 const summary = (w: TreeBankWork): TreeBankEntrySummary => ({
@@ -49,6 +110,7 @@ const summary = (w: TreeBankWork): TreeBankEntrySummary => ({
   invalidAnalyses: w.invalidAnalyses ?? 0,
   kept: w.kept === true,
   previewId: w.previewId,
+  workHash: w.sha256,
   legacy: false,
 });
 const isObject = (value: unknown) =>
@@ -113,7 +175,7 @@ const jsonBytes = (value: unknown): string | undefined => {
     return undefined;
   }
 };
-type TreeBankTransaction<T> = (
+export type TreeBankTransaction<T> = (
   tx: IDBTransaction,
   set: (value: T) => void,
   fail: (error: unknown) => void,
@@ -194,6 +256,7 @@ export function createTreeBankStore(
     }
   };
   const changed = () => {
+    changedLibrary();
     emit();
     let sender: BroadcastChannel | undefined;
     try {
@@ -221,7 +284,7 @@ export function createTreeBankStore(
         reject(new Error("IndexedDB is unavailable."));
         return;
       }
-      const r = factory.open(databaseName, 2);
+      const r = factory.open(databaseName, 5);
       let blocked = false;
       r.onblocked = () => {
         blocked = true;
@@ -233,14 +296,17 @@ export function createTreeBankStore(
       };
       r.onerror = () =>
         reject(r.error || new Error("Failed to open Tree Bank."));
-      r.onupgradeneeded = () => {
+      r.onupgradeneeded = (event) => {
         const db = r.result;
         if (!db.objectStoreNames.contains(STORE))
           db.createObjectStore(STORE, { keyPath: "id" });
-        for (const name of ["records", "savedWorks", "previews"])
+        if (event.oldVersion < 5 && db.objectStoreNames.contains(ROOMS))
+          numberGalleries(r.transaction!.objectStore(ROOMS));
+        for (const name of ["records", "savedWorks", "previews", BOOKS, ROOMS, SYNTAX])
           if (!db.objectStoreNames.contains(name)) {
             const s = db.createObjectStore(name, { keyPath: "id" });
             if (name === "savedWorks") s.createIndex("updatedAt", "updatedAt");
+            if (name === BOOKS) s.createIndex("gallery", "gallery");
           }
       };
       r.onsuccess = () => {
@@ -275,7 +341,10 @@ export function createTreeBankStore(
   let listedLegacy = new Map<IDBValidKey, ListedEntry>();
   const listWork = async (w: any): Promise<ListedEntry> => {
     try {
-      return { entry: summary(await validateTreeBankWork(w)) };
+      const work = await validateTreeBankWork(w);
+      const entry = summary(work);
+      references.set(entry, work.analysisIds);
+      return { entry };
     } catch (e) {
       return {
         issue: {
@@ -344,31 +413,48 @@ export function createTreeBankStore(
     entries.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
     return { entries, issues };
   };
-  const saveTreeBankEntry = async (input: TreeBankSaveInput) => {
+  const save = async (input: TreeBankSaveInput, source?: {
+    entry: TreeBankEntrySummary; bundle: ParseBundle; analysisIndex?: number;
+  }) => {
     const prepared = await prepareTreeBankSave(input);
     await transaction<void>(
-      ["records", "savedWorks", "previews", STORE],
+      ["records", "savedWorks", "previews", STORE, ...(source ? [BOOKS] : [])],
       "readwrite",
       (tx, set, fail) => {
         const old = tx.objectStore(STORE).get(prepared.work.id);
         old.onsuccess = () => {
           if (old.result) fail(new Error("Saved work ID already exists."));
         };
-        const s = tx.objectStore("records");
-        for (const record of prepared.records) {
-          const r = s.get(record.id);
-          r.onsuccess = () => {
+        writeRecords(tx, prepared.records, fail);
+        tx.objectStore("savedWorks").add(prepared.work);
+        if (source) {
+          // Read the location under the same lock as the new binding. If
+          // the reader put the original away elsewhere, follow it there.
+          const books = tx.objectStore(BOOKS);
+          const { entry, analysisIndex } = source;
+          const original = tx.objectStore(entry.legacy ? STORE : "savedWorks").get(entry.id);
+          const note = books.get(entry.id);
+          note.onsuccess = () => {
             try {
-              if (r.result) {
-                if (canonicalJson(r.result) !== canonicalJson(record))
-                  fail(new Error("Immutable content collision."));
-              } else s.add(record);
-            } catch (e) {
-              fail(e);
+              const details = checkDetails(note.result ?? blankDetails(entry.id));
+              const work = original.result;
+              if (!work || details.removedAt)
+                throw new Error("The original is no longer in the library.");
+              // Compare the book the reader chose from, even when the new
+              // binding contains only one of its analyses.
+              if (entry.legacy ? canonicalJson(work.bundle) !== canonicalJson(source.bundle)
+                : work.sha256 !== entry.workHash)
+                throw new Error("The original changed. Open it again to make a copy.");
+              // Keep the reading visible even when the Catalogue shortens a long title.
+              const reading = analysisIndex === undefined ? "" : "Parse " + (analysisIndex + 1) + " · ";
+              const name = "Copy of " + reading + (details.title || input.sentence);
+              const title = name.length <= 240 ? name : name.slice(0,239).replace(/[\uD800-\uDBFF]$/, "") + "…";
+              books.add({...blankDetails(input.id), title, gallery: details.gallery});
+            } catch (error) {
+              fail(error);
             }
           };
         }
-        tx.objectStore("savedWorks").add(prepared.work);
         if (prepared.preview) {
           const previews = tx.objectStore("previews");
           const q = previews.get(prepared.preview.id);
@@ -389,39 +475,42 @@ export function createTreeBankStore(
     changed();
     return summary(prepared.work);
   };
-  const loadTreeBankEntry = async (id: string) => {
-    const data = await transaction<any>(
-      ["records", "savedWorks", STORE],
-      "readonly",
-      (tx, set) => {
-        const r = tx.objectStore("savedWorks").get(id);
-        r.onsuccess = () => {
-          if (!r.result) {
+  const saveTreeBankEntry = (input: TreeBankSaveInput) => save(input);
+  type Saved = { old?: any; work?: TreeBankWork; records: IDBRequest<TreeBankRecord>[] };
+  // Several books can point at the very same records. Read those bytes
+  // once per group, then validate each book independently after commit.
+  const readEntries = (ids: string[]) =>
+    transaction<Saved[]>(["records", "savedWorks", STORE], "readonly", (tx, set) => {
+      const reads = new Map<string, IDBRequest<TreeBankRecord>>();
+      set(ids.map(id => {
+        const row: Saved = { records: [] };
+        const request = tx.objectStore("savedWorks").get(id);
+        request.onsuccess = () => {
+          if (!request.result) {
             const old = tx.objectStore(STORE).get(id);
-            old.onsuccess = () => set({ old: old.result });
+            old.onsuccess = () => { row.old = old.result; };
             return;
           }
-          const work = r.result;
+          const work: TreeBankWork = request.result;
+          row.work = work;
           if (
             !Array.isArray(work.analysisIds) ||
-            work.analysisIds.some((key: unknown) => typeof key !== "string") ||
+            work.analysisIds.some(key => typeof key !== "string") ||
             typeof work.contextId !== "string"
-          ) {
-            set({ work, records: [] });
-            return;
-          }
-          const records: TreeBankRecord[] = [];
-          const ids = [
-            ...new Set<string>([...work.analysisIds, work.contextId]),
-          ];
-          set({ work, records });
-          for (const key of ids) {
-            const q = tx.objectStore("records").get(key);
-            q.onsuccess = () => records.push(q.result);
+          ) return;
+          for (const key of new Set([...work.analysisIds, work.contextId])) {
+            let record = reads.get(key);
+            if (!record) {
+              record = tx.objectStore("records").get(key);
+              reads.set(key, record);
+            }
+            row.records.push(record);
           }
         };
-      },
-    );
+        return row;
+      }));
+    });
+  const openEntry = async (data: Saved) => {
     if (data.old) {
       const entry = legacySummary(data.old);
       const bundle = loadTreeBankBundleSnapshot(data.old.bundle) as ParseBundle;
@@ -435,7 +524,7 @@ export function createTreeBankStore(
       };
     }
     if (!data.work) throw new Error("Saved Tree Bank entry was not found.");
-    const bundle = await restoreTreeBankBundle(data.work, data.records);
+    const bundle = await restoreTreeBankBundle(data.work, data.records.map(r => r.result));
     assertBundleDisplayable(bundle, data.work.sentence);
     return {
       entry: summary(data.work),
@@ -445,15 +534,38 @@ export function createTreeBankStore(
       abstractionMode: data.work.abstractionMode,
     };
   };
-  const removeTreeBankEntry = async (id: string) => {
+  const loadTreeBankEntry = async (id: string) => openEntry((await readEntries([id]))[0]);
+  const loadTreeBankBatch = async (ids: string[]) =>
+    Promise.allSettled((await readEntries(ids)).map(openEntry));
+  const removeTreeBankEntry = async (id: string, confirmed?: Book) => {
     await transaction<void>(
-      ["records", "savedWorks", "previews", STORE],
+      ["records", "savedWorks", "previews", STORE, BOOKS, SYNTAX],
       "readwrite",
-      (tx, set) => {
+      (tx, set, fail) => {
+        const books = tx.objectStore(BOOKS);
+        // Confirmation belongs to this removal and this copy's writing.
+        // A restore or a new note in another tab invalidates the old prompt.
+        if (confirmed?.removedAt !== undefined) {
+          const note = books.get(id);
+          note.onsuccess = () => {
+            const now: Details | undefined = note.result;
+            if (confirmed.id !== id || !now?.removedAt || now.removedAt !== confirmed.removedAt ||
+                now.title !== confirmed.title || now.note !== confirmed.note) {
+              fail(new Error("This book was restored or changed. Close this window and check the book again."));
+            }
+          };
+        }
+        books.delete(id);
         const s = tx.objectStore("savedWorks");
         const r = s.get(id);
         r.onsuccess = () => {
           const work = r.result;
+          // Restoring a backup can reuse both the address and removal
+          // timestamp. The prompt belongs to the work the reader saw.
+          if (confirmed && (confirmed.legacy ? !!work : !work || work.sha256 !== confirmed.workHash)) {
+            fail(new Error("This book changed. Close this window and check the book again."));
+            return;
+          }
           if (!work) {
             tx.objectStore(STORE).delete(id);
             return;
@@ -462,33 +574,7 @@ export function createTreeBankStore(
           others.onsuccess = () => {
             const remaining = others.result.filter((w) => w.id !== id);
             s.delete(id);
-            if (
-              typeof work.previewId === "string" &&
-              !remaining.some((w) => w.previewId === work.previewId)
-            )
-              tx.objectStore("previews").delete(work.previewId);
-            // Malformed wrappers cannot prove that a content record is unreferenced.
-            if (
-              remaining.every(
-                (w) =>
-                  Array.isArray(w.analysisIds) &&
-                  w.analysisIds.every(
-                    (key: unknown) => typeof key === "string",
-                  ) &&
-                  typeof w.contextId === "string",
-              ) &&
-              Array.isArray(work.analysisIds) &&
-              work.analysisIds.every(
-                (key: unknown) => typeof key === "string",
-              ) &&
-              typeof work.contextId === "string"
-            ) {
-              const used = new Set(
-                remaining.flatMap((w) => [...w.analysisIds, w.contextId]),
-              );
-              for (const key of [...work.analysisIds, work.contextId])
-                if (!used.has(key)) tx.objectStore("records").delete(key);
-            }
+            pruneUnused(tx, work, remaining);
           };
         };
         set(undefined);
@@ -556,10 +642,95 @@ export function createTreeBankStore(
       }
     };
   };
+  const copy = async (
+    edit: boolean,
+    original: string | Awaited<ReturnType<typeof loadTreeBankEntry>>, analysisIndex?: number,
+  ) => {
+    const {entry, bundle, view, replayStep, abstractionMode} =
+      typeof original === "string" ? await loadTreeBankEntry(original) : original;
+    const same = analysisIndex === undefined || analysisIndex === entry.activeParseIndex;
+    let contents = bundle;
+    if (analysisIndex !== undefined) {
+      if (!Number.isInteger(analysisIndex) || !bundle.analyses[analysisIndex])
+        throw new Error("This analysis is not in the original book.");
+      // Retain the selected derivation and its generation credit verbatim.
+      // The ambiguity note describes alternatives that aren't in this copy.
+      const { ambiguityNote, ...context } = bundle;
+      contents = { ...context, analyses: [bundle.analyses[analysisIndex]], ambiguityDetected: false };
+    }
+    const activeParseIndex = analysisIndex === undefined ? entry.activeParseIndex : 0;
+    let sentence = entry.sentence;
+    if (edit) {
+      const analyses = contents.analyses.map(parse => editableCopy(parse, sentence, contents.inputTokens));
+      const active = analyses[activeParseIndex].annotation;
+      sentence = active.sentence;
+      contents = { ...contents, analyses, sentence, ...(active.tokens ? {inputTokens: active.tokens} : {}) };
+    }
+    const now = new Date().toISOString();
+    return save({
+      id: crypto.randomUUID(), sentence, framework: entry.framework,
+      activeParseIndex, bundle: contents, view: edit ? "derivation" : view,
+      replayStep: edit ? Number.MAX_SAFE_INTEGER : same ? replayStep : null, abstractionMode: edit ? false : abstractionMode,
+      createdAt: now, updatedAt: now,
+      treeSnapshotDataUrl: !edit && same && entry.previewId ? await readTreeBankPreview(entry.previewId) : undefined,
+    }, { entry, bundle, analysisIndex });
+  };
+  type SavedBook = Awaited<ReturnType<typeof loadTreeBankEntry>>;
+  const copyTreeBankEntry = (original: string | SavedBook, index?: number) => copy(false, original, index);
+  const copyAndEdit = (original: string | SavedBook, index?: number) => copy(true, original, index);
+  const saveAnnotation = async (saved: SavedBook, index: number, edited: Editable, step: number): Promise<SavedBook> => {
+    const { entry, bundle } = saved;
+    if (!entry.workHash || !bundle.analyses[index]?.annotation || !edited.annotation)
+      throw new Error("Only annotated copies can be edited.");
+    const { sentence, tokens } = edited.annotation;
+    const { inputTokens: _old, ...context } = bundle;
+    const next = { ...context, sentence, ...(tokens ? {inputTokens: tokens} : {}),
+      analyses: bundle.analyses.map((parse, i) => i === index ? edited : parse) };
+    const prepared = await prepareTreeBankSave({
+      id: entry.id, createdAt: entry.createdAt, updatedAt: new Date(Math.max(Date.now(), Date.parse(entry.updatedAt))).toISOString(),
+      sentence, framework: entry.framework, activeParseIndex: index, bundle: next,
+      view: "derivation", replayStep: step, kept: entry.kept
+    });
+    await transaction<void>(["savedWorks", "records", "previews", BOOKS, SYNTAX], "readwrite", (tx, set, fail) => {
+      const works = tx.objectStore("savedWorks");
+      const books = tx.objectStore(BOOKS);
+      const old = works.get(entry.id);
+      const details = books.get(entry.id);
+      details.onsuccess = () => {
+        try {
+          const previous = old.result;
+          if (!previous || details.result?.removedAt) throw new Error("This copy is no longer on the shelf.");
+          if (previous.sha256 !== entry.workHash) throw new Error("This copy changed in another tab. Reopen it before editing.");
+          writeRecords(tx, prepared.records, fail);
+          works.put(prepared.work);
+          const title = details.result?.title;
+          const prefix = title?.match(/^Copy of (?:Parse [0-9]+ · )?/u)?.[0];
+          if (prefix && title === prefix + previous.sentence && previous.sentence !== sentence)
+            books.put({ ...details.result, title: (prefix + sentence).slice(0,240).replace(/[\uD800-\uDBFF]$/, "") });
+          const all = works.getAll();
+          all.onsuccess = () => pruneUnused(tx, previous, all.result);
+          set(undefined);
+        } catch (error) { fail(error); }
+      };
+    });
+    changed();
+    return {entry: summary(prepared.work), bundle: next, view: "derivation", replayStep: step, abstractionMode: false};
+  };
+  const backup = async (scope?: import('./libraryFiles.ts').Scope) =>
+    (await import('./libraryFiles.ts')).backup(transaction, legacySummary, scope);
+  const restore = async (text: string) => {
+    const result = await (await import('./libraryFiles.ts')).restore(transaction, legacySummary, text);
+    changed();
+    return result;
+  };
   return {
+    ...syntaxCache(transaction),
+    ...libraryShelf(transaction, changed, listTreeBankEntries),
+    backup, restore, copyTreeBankEntry, copyAndEdit, saveAnnotation,
     listTreeBankEntries,
     saveTreeBankEntry,
     loadTreeBankEntry,
+    loadTreeBankBatch,
     removeTreeBankEntry,
     setTreeBankEntryKept,
     readTreeBankPreview,
@@ -568,9 +739,12 @@ export function createTreeBankStore(
 }
 const store = createTreeBankStore();
 export const {
+  readSyntax, rememberSyntax,
+  library, editBooks, saveGallery, moveToNewGallery, removeGallery, backup, restore, copyTreeBankEntry, copyAndEdit, saveAnnotation,
   listTreeBankEntries,
   saveTreeBankEntry,
   loadTreeBankEntry,
+  loadTreeBankBatch,
   removeTreeBankEntry,
   setTreeBankEntryKept,
   readTreeBankPreview,

@@ -31,7 +31,7 @@ const startServer = async (env) => {
   const port = await freePort();
   const child = spawn(process.execPath, [serverEntry], {
     cwd: isolatedDirectory,
-    env: { PATH: process.env.PATH, PORT: String(port), ...env },
+    env: { PATH: process.env.PATH, PORT: String(port), BABEL_DIST_DIR: path.join(isolatedDirectory, 'dist'), ...env },
     stdio: ['ignore', 'pipe', 'pipe']
   });
   let output = '';

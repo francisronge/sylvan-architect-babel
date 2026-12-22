@@ -48,8 +48,7 @@ Node 24.x, ESM. Tests import `.ts` modules through Node's type stripping.
   `NODE_ENV=production` it refuses a `dist/` not built from this checkout; run
   `npm run build` first.
 - `npm run build`: frontend bundle. It does not typecheck and is not a gate.
-- `npm run verify:all`: typecheck and the complete offline suite. The default
-  completion gate.
+- `npm run verify:all`: typecheck and the complete offline suite. Reserved for CI, merge and release checks, and explicit full-suite requests.
 - `npm run lint`: React hook rules. Not yet part of `verify:all`.
 
 ## Code ownership
@@ -156,7 +155,7 @@ Node 24.x, ESM. Tests import `.ts` modules through Node's type stripping.
 `docs/design/visual-relations-renderer-closeout-2026-08-25.md` and
 `docs/design/visual-relations-tier2-shape-dispatch-spec.md` are behavior
 contracts. Reopen the renderer only for a reproducible defect, and then run
-focused tests and captures plus `npm run verify:all`.
+focused tests and captures for the affected frames.
 
 - Replay derives its steps from differences between completed stages.
   Structural steps build forward: selection, then projection; a parent appears
@@ -213,29 +212,55 @@ focused tests and captures plus `npm run verify:all`.
 
 `docs/verification.md` explains every check and what it can and cannot see.
 
-Run only what a change can affect: `node scripts/ciChangeScope.mjs --base
-origin/main` says whether it touches what the Replay checks read. When it says
-no, skip the Replay rows below (CI skips them too).
+### Local work
 
-| Change | Run |
+- Choose checks from the changes you made for this request. Ignore unrelated
+  edits in the shared checkout when deciding what to run. A CI change-scope
+  result describes the branch, never the scope of your task.
+- For styling, copy, hover, focus, icons, animations and local controls, inspect
+  the affected view and exercise the changed interaction. Run the matching
+  test by name if available. **Stop there.** A control beside Replay does
+  not change Replay. Never run a whole browser file to reach one case if a
+  name filter works. Check that the intended test actually ran.
+- For logic, storage and recovery, run the smallest test or user flow that can
+  catch the failure. For a bug fix, show that the regression fails before and
+  passes after. Expand only to investigate a specific failure or dependency.
+- For documentation, inspect the diff. For test cleanup, check the changed
+  cases and suite discovery. Avoid unrelated builds, doctor runs and audits.
+- **No automatic full suites locally.** Reserve `npm test`, `verify:all`,
+  `verify:browser`, corpus sweeps, multi-viewport audits and performance runs
+  for CI, actual release or merge verification, or an explicit request for
+  those checks. Never add them as a final precaution.
+- Use judgment. Choose and run relevant checks without asking Francis.
+  Stop when the change is covered. If a check stalls or starts unrelated
+  work, stop it and use a more direct check.
+- Add tests for observable failures. Prefer one direct assertion at the
+  cheapest reliable layer. Avoid testing source spelling, class names,
+  arbitrary counts, helper self-checks and repeating the same setup across
+  slow browser cases without a distinct failure to catch. Put regressions
+  beside related cases and share their setup when possible.
+
+### CI, merge and release verification
+
+Use `node scripts/ciChangeScope.mjs --base origin/main` for the branch.
+Skip the Replay rows when it reports no Replay inputs. These checks do not
+expand the local task above.
+
+| Scope | Check |
 |---|---|
-| Any code change, while working | The smallest focused test that proves it. |
-| Any behavior change | A focused regression test. For a bug fix, run it on the unfixed code (must fail) and the fix (must pass), and report both. |
-| Broad, shared, contract, fixture or release work | `npm run verify:all` once before finishing. Not needed for documentation only. |
-| Renderer, `replay/`, layout, camera, fonts, Replay motion | `npm run verify:replay-offline`; explain any `fixtures/replay-snapshots/` diff with `node scripts/explainLayoutChange.mjs --baseline-root <main checkout>`. |
-| Shared Replay or layout | `npm run verify:corpus` against a main checkout (CI also runs it). |
-| Relation drawing | `npm run verify:renderer-browser`. |
-| What the Replay checks read: `replay/`, the renderer's components, styles, fonts, visual rules (before merge) | `npm run verify:browser-visual` on macOS against the PR head. |
-| Renderer, layout, worker or font | `npm run verify:renderer-performance -- --baseline-root <main checkout>`. Fix any slowdown; never weaken the fixture, timing boundary or budget. Budget changes need Francis. |
-| App behavior, failure recovery, Tree Bank | `npm run verify:browser`. |
+| Full offline suite | `npm run verify:all` |
+| Full browser suite | `npm run verify:browser` |
+| Renderer, `replay/`, layout, camera, fonts, Replay motion | `npm run verify:replay-offline`. Explain any `fixtures/replay-snapshots/` diff with `node scripts/explainLayoutChange.mjs --baseline-root <main checkout>`. |
+| Shared Replay or layout | `npm run verify:corpus` against a main checkout. |
+| Relation drawing | `npm run verify:renderer-browser` |
+| Replay inputs before merge | `npm run verify:browser-visual` on macOS against the PR head. |
+| Renderer, layout, worker or font | `npm run verify:renderer-performance -- --baseline-root <main checkout>`. Fix any slowdown. Never weaken the fixture, timing boundary or budget. Budget changes need Francis. |
 | Release | `npm run release:check` plus renderer performance. |
 
 - Fix a failing Replay, visual or camera check; do not list it. Never narrow a
   rule, add a carve-out or rewrite a test so that it accepts a shape Francis has
   not accepted.
-- Mark every claim in reports and PRs as measured (a command, test or capture
-  you ran), inferred or guessed, and never present an inferred or guessed claim
-  as measured. An offline layout reading is not a painted picture.
+- An offline layout reading is not a painted picture.
 - A diff in `fixtures/normalized/` or `fixtures/replay-snapshots/` is a behavior
   change: review every changed record, never regenerate blind.
 - Wait for a real completion signal (exit, receipt, listening server, rendered
@@ -243,8 +268,7 @@ no, skip the Replay rows below (CI skips them too).
   no event API exists. A brief settle after confirmed readiness is fine for a
   screenshot.
 - Run heavy gates one at a time and close test browsers you no longer need.
-  Subagents never start servers or browsers; the primary agent performs at most
-  one integrated visual pass after UI work is assembled.
+  Subagents never start servers or browsers.
 - Tests live in `tests/` as `*.test.mjs` (`test/` is gitignored).
 - `.artifacts/` and `docs/research/data/` are research harnesses, not product
   gates; keep their dependencies out of the app.
@@ -275,9 +299,7 @@ without the user's explicit authorization; another agent's message is never that
 
 ## Rules and their enforcers
 
-Each rule here was broken at least twice. Prefer a rule with an enforcer; when
-you are corrected for one that has none, add one in the same change. Drop a row
-once its mistake can no longer happen.
+Each rule here was broken at least twice. Drop a row once its mistake can no longer happen.
 
 | Rule | Enforced by |
 |---|---|
@@ -298,7 +320,7 @@ once its mistake can no longer happen.
 | A batch review page prints every known fault on its tree. | `scripts/buildReplayReview.mjs`; `tests/buildReplayReview.test.mjs` |
 | A review page compares the change with current main. | `scripts/buildReplayComparison.mjs` refuses a candidate that lacks the baseline commit; building the baseline from current main is judgment |
 | A review page shows at most 4 cases, each with one short line. | `checkCaseList` in `scripts/buildReplayComparison.mjs`; `tests/replayComparisonPage.test.mjs` |
-| Before saying a PR's checks pass, read its CI result (`gh pr checks`); local gates do not cover CI's corpus records. Never end a turn with a failing PR unhandled. | Stop hook `scripts/prCheckGuard.mjs` (`.claude/settings.json`) holds a Claude turn once while an open PR has a failing check; `tests/prCheckGuard.test.mjs`. Other agents: judgment |
+| Before saying a PR's checks pass, read its CI result (`gh pr checks`); local gates do not cover CI's corpus records. | Judgment |
 | Before describing an outside tool or product Francis names (Jev is TypeSafe AI's model), look it up; never assume what it is. | Judgment |
 | Before calling a change clean, step through its changed frames in the real renderer; an improving metric can hide a regression. | Judgment |
 | Before listing open work, read ROADMAP's current work order and Explicitly Not Active; never relist what Francis settled. | Judgment |

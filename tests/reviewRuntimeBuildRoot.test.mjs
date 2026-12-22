@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdtemp, mkdir, writeFile, rm, realpath } from 'node:fs/promises';
+import { mkdtemp, mkdir, readFile, writeFile, rm, realpath } from 'node:fs/promises';
 import { writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -8,6 +8,33 @@ import { buildQualificationReviewRuntime } from '../scripts/buildContractQualifi
 import { build } from 'esbuild';
 import { sourceSnapshotPlugin } from '../scripts/inlineWorkerPlugin.mjs';
 import { createRuntimeProvenance, sha256, verifyRuntimeFreshness } from '../scripts/reviewRuntimeProvenance.mjs';
+
+test('the standalone builder includes the Library texture worker and the SVG font licences', async () => {
+  const entrySource = `
+    import { loadMaterials } from './components/library/scene/light.ts';
+    import { printFonts } from './components/library/printFonts.ts';
+    import './styles.css';
+    window.library = { loadMaterials, printFonts };
+  `;
+  const { js, metadata } = await buildQualificationReviewRuntime({ entrySource });
+  assert.ok(metadata.bundleInputs.includes('components/library/scene/grain.worker.ts'));
+  assert.ok(js.includes('createImageBitmap'));
+  for (const family of ['crimson-pro', 'quicksand', 'jetbrains-mono']) {
+    const licence = 'node_modules/@fontsource/' + family + '/LICENSE';
+    assert.ok(metadata.bundleInputs.includes(licence + '?raw'), family);
+    const text = await readFile(new URL('../' + licence, import.meta.url), 'utf8');
+    assert.ok(js.includes(text.split('\n')[0].trim()), family);
+  }
+});
+
+test('browser-disabled export dependencies stay in the bundle graph without claiming a source file', async () => {
+  const entrySource = "import { Output } from 'mediabunny'; import './styles.css'; window.Output = Output;";
+  const { metadata } = await buildQualificationReviewRuntime({ entrySource });
+  const disabled = metadata.bundleInputs.find(file => file.startsWith('(disabled):node_modules/mediabunny/'));
+  assert.ok(disabled);
+  assert.ok(!metadata.sources.some(source => source.path === disabled));
+  assert.equal((await verifyRuntimeFreshness(metadata, { root: path.join(import.meta.dirname, '..'), entrySource })).fresh, true);
+});
 
 test('comparison builds resolve Tailwind content in their own checkout', async () => {
   const scratch = await mkdtemp(path.join(os.tmpdir(), 'babel-build-root-'));

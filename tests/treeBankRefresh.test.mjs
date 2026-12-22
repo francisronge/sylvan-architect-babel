@@ -13,6 +13,7 @@ globalThis.window = window;
 const React = (await import('react')).default;
 const { createRoot } = await import('react-dom/client');
 const { useTreeBank } = await import('../hooks/useTreeBank.ts');
+const { editBooks, library } = await import('../services/treeBankStore.ts');
 
 const listeners = { addEventListener() {}, removeEventListener() {} };
 const container = { nodeType: 1, nodeName: 'DIV', tagName: 'DIV', namespaceURI: 'http://www.w3.org/1999/xhtml',
@@ -52,10 +53,19 @@ test('only the first listing shows the loading state; later refreshes keep the s
   await until(state => state.ids.length === 2, 'the second save');
   for (let focus = 0; focus < 3; focus++) window.dispatchEvent(new Event('focus'));
   await new Promise(resolve => setTimeout(resolve, 50));
-  bank.setPendingDelete({ id: renders.at(-1).ids[0] });
-  await until(state => state && bank.pendingDelete, 'the pending deletion');
+  const [deleted, kept] = bank.entries;
+  await editBooks([deleted.id], { removed: true });
+  await until(state => state.ids.length === 1 && bank.removed[0]?.id === deleted.id, 'the deletion');
+  // The confirmation is for the version shown in Recently deleted.
+  // An id alone cannot authorize erasing a restored or replaced book.
+  bank.setPendingDelete(bank.removed[0]);
+  await until(() => bank.pendingDelete?.id === deleted.id, 'the pending erasure');
   await bank.deletePending();
-  await until(state => state.ids.length === 1, 'the deletion');
+  await until(() => !bank.pendingDelete && !bank.removed.length, 'the erasure');
+  assert.equal(bank.deleteError, null);
+  const shelves = await library();
+  assert.deepEqual(shelves.entries.map(entry => entry.id), [kept.id]);
+  assert.deepEqual(shelves.removed, []);
   await new Promise(resolve => setTimeout(resolve, 50));
 
   const later = renders.slice(loaded);

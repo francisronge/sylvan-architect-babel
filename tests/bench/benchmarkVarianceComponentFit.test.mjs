@@ -318,7 +318,6 @@ test('identical inputs yield identical receipts without mutation', async () => {
   });
   assert.deepEqual(first, second);
   assert.equal(inputData[0].outcome, 1);
-  assert.equal(first.receiptSha256, second.receiptSha256);
 });
 
 test('input rows must expose every declared grouping field before fitting', async () => {

@@ -48,6 +48,10 @@ const sentenceExplanation = (error: GenerationError) => {
 
 export const describeFailure = (error: GenerationError): FailureCopy => {
   const code = error.code ?? '';
+  if (code === 'NETWORK_CAPACITY_REACHED') {
+    return { kind: 'siteLimit', headline: 'This network has reached its daily limit.',
+      explanation: 'You can still use your Tree Bank. Try a new sentence tomorrow.', actions: ['treeBank'] };
+  }
   if (code === 'RATE_LIMITED_DAILY') {
     return { kind: 'visitorLimit', headline: "That's all your trees for today.",
       explanation: "They're saved in your Tree Bank. You can grow more tomorrow.", actions: ['treeBank'] };

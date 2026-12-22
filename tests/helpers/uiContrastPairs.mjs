@@ -1,3 +1,5 @@
+import { LIBRARY_CONTRAST_PAIRS } from './libraryContrast.mjs';
+
 // Every text and control color of the app's own interface (not the tree
 // renderer), with the background it is painted on. `snippet` is the class text
 // in `file` that sets the color, so the table cannot drift from the code.
@@ -13,7 +15,6 @@ const FOOTER = [...SHELL, 'black/80'];
 const REPLAY_PANEL = ['#04140e', 'rgba(2,8,6,0.96)'];
 const TREE = ['#04140e'];
 const FAILURE = [...GLASS, 'rose-500/10'];
-const DIALOG = [...SHELL, 'black/80', 'black/60'];
 // The model menu paints its accent at 0x1f/255 alpha behind accent-colored text.
 const accent = color => ({ fg: `[${color}]`, bg: [...HEADER, `[${color}]/[${(0x1f / 255).toFixed(4)}]`] });
 
@@ -46,6 +47,7 @@ export const UI_CONTRAST_PAIRS = [
 
   // Workspace
   { where: 'Public: Tree Bank label, closed', file: 'components/workspace/TreeBankBranch.tsx', snippet: "'text-emerald-50/85 group-hover:text-white'", fg: 'emerald-50/85', bg: HEADER, min: TEXT },
+  { where: 'Public: parse progress in the library', file: 'components/workspace/TreeBankBranch.tsx', snippet: 'text-emerald-200 text-[11px] leading-none', fg: 'emerald-200', bg: HEADER, min: TEXT },
   { where: 'Public: title while the Tree Bank is open', file: 'components/workspace/BabelTitle.tsx', snippet: "'text-white/50'", fg: 'white/50', bg: HEADER, min: TEXT },
   { where: 'Public: "Press F for fullscreen" hint', file: 'publicApp/PublicApp.tsx', snippet: 'tracking-wide text-emerald-100/70', fg: 'emerald-100/70', bg: TREE, min: TEXT },
   { where: 'Parse selector, unselected', file: 'components/workspace/WorkspaceStates.tsx', snippet: "'text-white/60 hover:text-emerald-300'", fg: 'white/60', bg: [...SHELL, 'black/50'], min: TEXT },
@@ -108,22 +110,5 @@ export const UI_CONTRAST_PAIRS = [
   { where: 'Replay layout message', file: 'components/TreeVisualizer.tsx', snippet: 'text-center text-emerald-100', fg: 'emerald-100', bg: [...TREE, 'rgba(3,19,14,0.9)'], min: TEXT },
 
   // Tree Bank
-  { where: 'Tree Bank eyebrow "Saved Workspace"', file: 'components/TreeBankView.tsx', snippet: 'tracking-[0.5em] text-emerald-500/75', fg: 'emerald-500/75', bg: GLASS, min: TEXT },
-  { where: 'Tree Bank intro', file: 'components/TreeBankView.tsx', snippet: 'text-emerald-50/70 mt-3', fg: 'emerald-50/70', bg: GLASS, min: TEXT },
-  { where: 'Tree Bank invalid analysis tag', file: 'components/TreeBankView.tsx', snippet: 'border-amber-500/40 text-amber-300 bg-amber-500/10', fg: 'amber-300', bg: [...GLASS, 'amber-500/10'], min: TEXT },
-  { where: 'Tree Bank count', file: 'components/TreeBankView.tsx', snippet: 'uppercase tracking-widest text-emerald-400/80', fg: 'emerald-400/80', bg: GLASS, min: TEXT },
-  { where: 'Tree Bank loading', file: 'components/TreeBankView.tsx', snippet: 'text-emerald-200/80', fg: 'emerald-200/80', bg: GLASS, min: TEXT },
-  { where: 'Public: Tree Bank privacy link', file: 'publicApp/PublicApp.tsx', snippet: 'text-xs text-emerald-50/60 underline-offset-4', fg: 'emerald-50/60', bg: SHELL, min: TEXT },
-  { where: 'Tree Bank empty message', file: 'components/TreeBankView.tsx', snippet: 'text-emerald-50/60 max-w-xl', fg: 'emerald-50/60', bg: GLASS, min: TEXT },
-  { where: 'Saved tree framework label', file: 'components/TreeBankView.tsx', snippet: 'tracking-[0.35em] text-emerald-400/70', fg: 'emerald-400/70', bg: GLASS, min: TEXT },
-  { where: 'Saved tree date', file: 'components/TreeBankView.tsx', snippet: 'font-black text-emerald-500/75 shrink-0', fg: 'emerald-500/75', bg: GLASS, min: TEXT },
-  { where: 'Saved tree parse chip', file: 'components/TreeBankView.tsx', snippet: 'text-emerald-300/80 bg-emerald-500/10', fg: 'emerald-300/80', bg: [...GLASS, 'emerald-500/10'], min: TEXT },
-  { where: 'Saved tree view chip / Cancel', file: 'components/TreeBankView.tsx', snippet: 'border-white/15 text-white/70 bg-white/5', fg: 'white/70', bg: [...GLASS, 'white/5'], min: TEXT },
-  { where: 'Saved tree Open / Load more', file: 'components/TreeBankView.tsx', snippet: 'bg-emerald-500/15 text-emerald-300', fg: 'emerald-300', bg: [...GLASS, 'emerald-500/15'], min: TEXT },
-  { where: 'Saved tree Delete', file: 'components/TreeBankView.tsx', snippet: 'bg-rose-500/10 text-rose-300', fg: 'rose-300', bg: [...GLASS, 'rose-500/10'], min: TEXT },
-  { where: 'Tree Bank "Showing …"', file: 'components/TreeBankView.tsx', snippet: 'tracking-[0.2em] text-emerald-500/85', fg: 'emerald-500/85', bg: SHELL, min: TEXT },
-  { where: 'Saved tree without preview', file: 'components/TreeBankPreview.tsx', snippet: 'text-emerald-400/65', fg: 'emerald-400/65', bg: ['#020806'], min: TEXT },
-  { where: 'Delete dialog text', file: 'components/TreeBankView.tsx', snippet: 'text-emerald-50/80 leading-relaxed', fg: 'emerald-50/80', bg: DIALOG, min: TEXT },
-  { where: 'Delete dialog Delete', file: 'components/TreeBankView.tsx', snippet: 'bg-rose-500/20 text-rose-200', fg: 'rose-200', bg: [...DIALOG, 'rose-500/20'], min: TEXT },
-
+  ...LIBRARY_CONTRAST_PAIRS,
 ];

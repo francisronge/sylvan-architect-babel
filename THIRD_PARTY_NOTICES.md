@@ -8,10 +8,31 @@ replace the licenses or rights described below.
 `npm run build` writes the app's notices into `dist`. `THIRD_PARTY_NOTICES.txt`
 names every package whose code the app bundle and its Replay workers include,
 with the license text copied from each installed package.
-`assets/OFL-1.1.txt` sits beside the bundled Crimson Pro, JetBrains Mono and
-Quicksand font files, names each file, and carries each family's copyright
-notice and the SIL Open Font License 1.1. `scripts/thirdPartyNoticesPlugin.mjs`
+`assets/OFL-1.1.txt` sits beside the bundled Crimson Pro, EB Garamond,
+JetBrains Mono, Quicksand and Tiro Devanagari Hindi font files, names each
+file, and carries each family's copyright notice and the SIL Open Font
+License 1.1. `scripts/thirdPartyNoticesPlugin.mjs`
 generates both, and `npm run release:verify-assets` checks a finished build.
+
+Mediabunny supplies the MP4 container for video exports under the Mozilla
+Public License 2.0. The code notice links to the matching npm release, which
+includes the TypeScript source in `src/`.
+
+## Library of Babel
+
+The Library uses these assets released under
+[CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/).
+
+- The leather, wood and floor textures adapt luminance and surface detail
+  from Poly Haven's [Brown Leather](https://polyhaven.com/a/brown_leather)
+  by Rob Tuytel, [Dark Wood](https://polyhaven.com/a/dark_wood) by Dario
+  Barresi, Dimitrios Savva and Rico Cilliers, and
+  [Herringbone Parquet](https://polyhaven.com/a/herringbone_parquet) by
+  Jenelle van Heerden and Sergej Majboroda.
+- The traveller and reading hands adapt body, hand, skin, skeleton and skinning
+  weight data from [MakeHuman](https://github.com/makehumancommunity/makehuman/tree/a8bc2d5)
+  and its CC0 system assets. The 2020 release credits Data Collection AB,
+  Joel Palmius and Jonas Hauquier.
 
 ## Relation Orchard Bundles
 

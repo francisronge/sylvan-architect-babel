@@ -2,8 +2,10 @@ import React from 'react';
 import ReactDOM from 'react-dom/client';
 
 import PublicApp from './PublicApp';
+import { Entry } from '../components/library/Entry';
 import RootErrorBoundary from '../components/RootErrorBoundary';
 import '../styles.css';
+import '../components/library/library.css';
 
 const rootElement = document.getElementById('root');
 if (!rootElement) {
@@ -16,7 +18,7 @@ if (!unsupported?.length) {
   ReactDOM.createRoot(rootElement).render(
     <React.StrictMode>
       <RootErrorBoundary>
-        <PublicApp />
+        <Entry>{library=><PublicApp startInLibrary={library}/>}</Entry>
       </RootErrorBoundary>
     </React.StrictMode>
   );

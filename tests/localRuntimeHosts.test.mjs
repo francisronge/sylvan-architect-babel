@@ -44,7 +44,7 @@ const listen = async (t, handler) => {
 
 const startExpress = async (t, env) => {
   const child = spawn(process.execPath, [serverEntry], {
-    env: { PATH: process.env.PATH, PORT: '0', ...env },
+    env: { PATH: process.env.PATH, PORT: '0', BABEL_DIST_DIR: path.join(os.tmpdir(), 'babel-no-dist'), ...env },
     stdio: ['ignore', 'pipe', 'pipe']
   });
   const exited = once(child, 'exit');

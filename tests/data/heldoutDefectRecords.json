@@ -1,6 +1,6 @@
 {
  "opus-h1-014-a1": {
-  "description": "Steps 113-114 and the Canopy painted the operator-variable link counter 32 on the words of the moved wh-phrase: Which₃₂ cake₃₂. Test input for tests/heldoutLabelDefects.test.mjs.",
+  "description": "Steps 113-114 and the Canopy painted the operator-variable link counter 32 on the words of the moved wh-phrase: Which₃₂ cake₃₂. Test input for tests/heldoutClaims.test.mjs.",
   "provenance": {"model":"anthropic:claude-opus-5-5","effort":"high","harness":"qualification:anthropic","source":"anthropic-qualification/heldout-20261029/runs/h1-014-en-wh-movement/attempts/parse/bundle.json, analysis 0","extraction":"Exact saved derivationStages and inputTokens."},
   "sentence": "Which cake did Hana say that her brother thought the children had eaten?",
   "inputTokens": ["Which","cake","did","Hana","say","that","her","brother","thought","the","children","had","eaten"],
@@ -26,7 +26,7 @@
   ]
  },
  "sol-h1-070-a1": {
-  "description": "From step 56 the relative trace rop showed i twice: its theta letter and the operator-variable binding letter, which the allocator gives the same chain. Test input for tests/heldoutLabelDefects.test.mjs.",
+  "description": "From step 56 the relative trace rop showed i twice: its theta letter and the operator-variable binding letter, which the allocator gives the same chain. Test input for tests/heldoutClaims.test.mjs.",
   "provenance": {"model":"openai:gpt-6.1-sol","effort":"high","harness":"qualification:codex","source":"codex-qualification/heldout-20261029/runs/h1-070-ja-relative/attempts/parse/bundle.json, analysis 0","extraction":"Exact saved derivationStages and inputTokens."},
   "sentence": "昨日駅の前で会った女の人が、来週から私の会社で働くそうだ。",
   "inputTokens": ["昨日","駅","の","前","で","会っ","た","女","の","人","が","来週","から","私","の","会社","で","働く","そう","だ"],
@@ -38,7 +38,7 @@
   ]
  },
  "sol-h1-070-a2": {
-  "description": "The second analysis of the same run, with the same doubled letter on rop from step 56. Test input for tests/heldoutLabelDefects.test.mjs.",
+  "description": "The second analysis of the same run, with the same doubled letter on rop from step 56. Test input for tests/heldoutClaims.test.mjs.",
   "provenance": {"model":"openai:gpt-6.1-sol","effort":"high","harness":"qualification:codex","source":"codex-qualification/heldout-20261029/runs/h1-070-ja-relative/attempts/parse/bundle.json, analysis 1","extraction":"Exact saved derivationStages and inputTokens."},
   "sentence": "昨日駅の前で会った女の人が、来週から私の会社で働くそうだ。",
   "inputTokens": ["昨日","駅","の","前","で","会っ","た","女","の","人","が","来週","から","私","の","会社","で","働く","そう","だ"],
@@ -50,7 +50,7 @@
   ]
  },
  "sol-h1-038-a1": {
-  "description": "Steps 37-38 painted two identical Agent theta plaques on higherVbar: the stage-2 theta claim and the stage-4 chain claim restating thetaRole Agent for the trace of the same chain. Test input for tests/heldoutLabelDefects.test.mjs.",
+  "description": "Steps 37-38 painted two identical Agent theta plaques on higherVbar: the stage-2 theta claim and the stage-4 chain claim restating thetaRole Agent for the trace of the same chain. Test input for tests/heldoutClaims.test.mjs.",
   "provenance": {"model":"openai:gpt-6.1-sol","effort":"high","harness":"qualification:codex","source":"codex-qualification/heldout-20261029/runs/h1-038-mr-ergative/attempts/parse/bundle.json, analysis 0","extraction":"Exact saved derivationStages and inputTokens."},
   "sentence": "सीताने काल दोन पत्रे लिहिली.",
   "inputTokens": ["सीताने","काल","दोन","पत्रे","लिहिली"],
@@ -62,7 +62,7 @@
   ]
  },
  "opus-h1-030-a1": {
-  "description": "The leaf i1 labelled I with the word i painted only i: the category label was dropped because the label equals the word apart from case. Test input for tests/heldoutLabelDefects.test.mjs.",
+  "description": "The leaf i1 labelled I with the word i painted only i: the category label was dropped because the label equals the word apart from case. Test input for tests/heldoutClaims.test.mjs.",
   "provenance": {"model":"anthropic:claude-opus-5-5","effort":"high","harness":"qualification:anthropic","source":"anthropic-qualification/heldout-20261029/runs/h1-030-mi-actor-emphatic/attempts/parse/bundle.json, analysis 0","extraction":"Exact saved derivationStages and inputTokens."},
   "sentence": "Nā Hēmi te whare i hanga.",
   "inputTokens": ["Nā","Hēmi","te","whare","i","hanga"],
@@ -75,7 +75,7 @@
   ]
  },
  "opus-h1-093-a1": {
-  "description": "The word inw of Erg1 spells the token \"in w\". The spelling conversion added its single-leaf association only to the final stage, so Replay reported REALIZATION_MISSING_OWNER and activated it at an unrelated relation moment. authoredPayload is the exact model output the conversion reads. Test input for tests/heldoutLabelDefects.test.mjs.",
+  "description": "The word inw of Erg1 spells the token \"in w\". The spelling conversion added its single-leaf association only to the final stage, so Replay reported REALIZATION_MISSING_OWNER and activated it at an unrelated relation moment. authoredPayload is the exact model output the conversion reads. Test input for tests/heldoutClaims.test.mjs.",
   "provenance": {"model":"anthropic:claude-opus-5-5","effort":"high","harness":"qualification:anthropic","source":"anthropic-qualification/heldout-20261029/runs/h1-093-yua-aspect/attempts/parse/bundle.json, analysis 0","extraction":"Exact saved derivationStages and inputTokens. authoredPayload is the parsed output.txt of the same run."},
   "sentence": "Tin wilaj le peek'o'.",
   "inputTokens": ["T","in w","il","aj","le","peek'","o'"],
@@ -101,7 +101,7 @@
   ]}
  },
  "sol-c1-013-a1": {
-  "description": "Stage 3 (wil agrees with jan and licenses its Case) was recovered twice, as a Case claim and as an agreement claim carrying the same Case. Both drew the same nominative plaque, and from frame 24 one jumped onto the other. Test input for tests/heldoutLabelDefects.test.mjs.",
+  "description": "Stage 3 (wil agrees with jan and licenses its Case) was recovered twice, as a Case claim and as an agreement claim carrying the same Case. Both drew the same nominative plaque, and from frame 24 one jumped onto the other. Test input for tests/heldoutClaims.test.mjs.",
   "provenance": {"model":"openai:gpt-6.1-sol","effort":"high","harness":"qualification:codex","source":"codex-qualification/confirm-20261030/runs/c1-013-nl-verb-cluster/attempts/parse/bundle.json, analysis 0","extraction":"Exact saved derivationStages and inputTokens."},
   "sentence": "Ik weet dat Jan het boek wil kopen.",
   "inputTokens": ["Ik","weet","dat","Jan","het","boek","wil","kopen"],
@@ -121,7 +121,7 @@
   ]
  },
  "sol-c1-028-a1": {
-  "description": "Stage 2 relation 4 (head movement of látta from V to v) drew no trajectory: MOVEMENT_CONTEXT_UNRESOLVED. In bare labels the fused landing v+V heads v over a VP that the same stage first joined with the locative adjunct, and the head-landing check required that complement to exist before the stage. Test input for tests/heldoutLabelDefects.test.mjs.",
+  "description": "Stage 2 relation 4 (head movement of látta from V to v) drew no trajectory: MOVEMENT_CONTEXT_UNRESOLVED. In bare labels the fused landing v+V heads v over a VP that the same stage first joined with the locative adjunct, and the head-landing check required that complement to exist before the stage. Test input for tests/heldoutClaims.test.mjs.",
   "provenance": {"model":"openai:gpt-6.1-sol","effort":"medium","harness":"qualification:codex","source":"codex-qualification/confirm-20261030-medium/runs/c1-028-hu-focus/attempts/parse/bundle.json, analysis 0","extraction":"Exact saved derivationStages and inputTokens."},
   "sentence": "Pétert látta Anna a moziban.",
   "inputTokens": ["Pétert","látta","Anna","a","moziban"],
@@ -133,7 +133,7 @@
   ]
  },
  "sol-c1-028-a2": {
-  "description": "The second analysis of the same run, with the same undrawn V-to-v head movement at stage 2 relation 4. Test input for tests/heldoutLabelDefects.test.mjs.",
+  "description": "The second analysis of the same run, with the same undrawn V-to-v head movement at stage 2 relation 4. Test input for tests/heldoutClaims.test.mjs.",
   "provenance": {"model":"openai:gpt-6.1-sol","effort":"medium","harness":"qualification:codex","source":"codex-qualification/confirm-20261030-medium/runs/c1-028-hu-focus/attempts/parse/bundle.json, analysis 1","extraction":"Exact saved derivationStages and inputTokens."},
   "sentence": "Pétert látta Anna a moziban.",
   "inputTokens": ["Pétert","látta","Anna","a","moziban"],

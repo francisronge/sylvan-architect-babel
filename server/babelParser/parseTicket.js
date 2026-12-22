@@ -54,10 +54,12 @@ export const readParseTicket = (providerKey, ticket) => {
     return null;
   }
   if (!fields || typeof fields !== 'object' || fields.v !== PARSE_TICKET_VERSION) return null;
-  const { v: _version, ...rest } = fields;
+  const { v: _version, browser, ...rest } = fields;
+  // Only an opaque daily counter, never the cookie or network address.
+  if (browser !== undefined && (typeof browser !== 'string' || !/^[a-f0-9]{32}$/.test(browser))) return null;
   const names = Object.keys(rest);
   // Only the ticket's own field names count; an inherited object member is not one.
   if (names.length !== Object.keys(FIELDS).length
     || !names.every(name => Object.hasOwn(FIELDS, name) && FIELDS[name](rest[name]))) return null;
-  return rest;
+  return browser === undefined ? rest : { ...rest, browser };
 };

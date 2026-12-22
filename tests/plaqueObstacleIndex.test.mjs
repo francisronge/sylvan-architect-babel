@@ -1,7 +1,22 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { preparePlaqueObstacleIndex, preparePlaqueOverlapIndex, preparePlaqueColumnIntervals, plaqueColumnContains, plaqueColumnCovers, plaquesOverlap } from '../replay/relations/plaqueObstacleIndex.ts';
-import { uniquePlaqueObstacles } from '../replay/relations/plaquePlacement.ts';
+import {
+  preparePlaqueObstacleIndex,
+  preparePlaqueOverlapIndex,
+  preparePlaqueColumnIntervals,
+  plaqueColumnContains,
+  plaqueColumnCovers,
+  plaquesOverlap
+} from '../replay/relations/plaqueObstacleIndex.ts';
+import { uniquePlaqueObstacles, plaqueBranchObstacles } from '../replay/relations/plaquePlacement.ts';
+import { boundedObstacleIndex, verticalObstacleIndex } from '../replay/verticalObstacleIndex.ts';
+import { composeWorkspaceObstacleBuffer, workspaceObstacleBuffer } from '../replay/workspaceObstacleBuffer.ts';
+import {
+  createWorkspaceContourPairPreparer,
+  prepareWorkspaceContourPair,
+  workspaceContourPairCollision
+} from '../replay/workspaceContourPairs.ts';
+import { currentForkBranchCollision } from '../replay/workspaceForkClearance.ts';
 
 test('the obstacle index preserves exact collision decisions, including unbounded stems and touching edges', () => {
   const obstacles = Array.from({ length: 240 }, (_, i) => ({
@@ -107,11 +122,6 @@ test('numeric obstacle buckets preserve the exact union for fractional and excep
   assert.equal(actual.length, expected.length);
   actual.forEach((box, index) => assert.strictEqual(box, expected[index], 'first occurrence identity and ordering stay exact'));
 });
-
-
-
-
-
 
 test('prepared column intervals retain strict gaps, touching endpoints and unbounded stems', () => {
   const obstacles = [
@@ -256,4 +266,162 @@ test('sampled-curve deduplication preserves value equality and observes later cu
   assert.deepEqual(uniquePlaqueObstacles(samples),[a,padded,samples[4]]);
   curve.control1.x=2;
   assert.deepEqual(uniquePlaqueObstacles(samples),[a,b,padded,samples[4]]);
+});
+
+test('vertical broad phase retains exact collision order across interleaved short and spanning obstacles', () => {
+  let seed = 731;
+  const random = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 2**32);
+  const boxes = Array.from({length: 320}, (_, id) => ({id, y: Math.floor(random()*4000)-2000, height: random()*500}));
+  boxes.splice(3,0,{id:'spanning', y:-4000,height:8000});
+  const query=verticalObstacleIndex(boxes);
+  for(let i=0;i<60;i++) {
+    const box={y:random()*6000-3000,height:random()*80};
+    const expected=boxes.filter(other => Math.min(box.y+box.height,other.y+other.height)-Math.max(box.y,other.y)>1e-6);
+    const actual=[];
+    query(box,other=>{if(Math.min(box.y+box.height,other.y+other.height)-Math.max(box.y,other.y)>1e-6)actual.push(other);return false;});
+    assert.deepEqual(actual,expected);
+    let first;
+    const found=query(box,other=>{if(Math.min(box.y+box.height,other.y+other.height)-Math.max(box.y,other.y)>1e-6){first=other;return true;}return false;});
+    assert.equal(found,expected.length>0);assert.equal(first,expected[0]);
+  }
+});
+test('touching boundaries, huge coordinates and nonfinite entries retain the original predicate result', () => {
+  const boxes=[{y:0,height:1},{y:1,height:2},{y:1e20,height:30000},{y:NaN,height:1},{y:-Infinity,height:Infinity},{y:Infinity,height:1},{y:-0,height:0}];
+  const query=verticalObstacleIndex(boxes);
+  for(const box of boxes) {
+    const exact=other=>Math.min(box.y+box.height,other.y+other.height)-Math.max(box.y,other.y)>0;
+    const found=[];query(box,other=>{if(exact(other))found.push(other);return false;});
+    assert.deepEqual(found,boxes.filter(exact));
+  }
+  assert.equal(verticalObstacleIndex([])({y:0,height:1},()=>true),false);
+});
+
+const random = (seed => () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 2**32))(977);
+// Rows and columns that touch, nest and coincide, with a few nonfinite values.
+const grid = () => Array.from({ length: 400 }, (_, id) => ({ id, x: Math.floor(random() * 60) * 25 - 700 + (random() < 0.3 ? random() / 2 : 0),
+  y: Math.floor(random() * 30) * 40 - 600,
+  width: Math.floor(random() * 6) * 25, height: Math.floor(random() * 4) * 40 + (random() < 0.1 ? 1e-7 : 0) }))
+  .concat([{ id: 'nan-x', x: NaN, y: 0, width: 10, height: 10 }, { id: 'wide', x: -Infinity, y: -50, width: Infinity, height: 100 },
+    { id: 'huge', x: 2 ** 52, y: 0, width: 1, height: 1 }, { id: 'zero', x: -0, y: -0, width: 0, height: 40 }]);
+
+test('an overlap-only query visits exactly the positively overlapping obstacles, in order', () => {
+  const boxes = grid(), vertical = verticalObstacleIndex(boxes), both = verticalObstacleIndex(boxes, { overlapOnly: true });
+  for (const box of [...boxes.slice(0, 120), { x: NaN, y: 0, width: 10, height: 10 }, { x: -Infinity, y: -40, width: Infinity, height: 80 }]) {
+    for (const epsilon of [0, 1e-6]) {
+      const accepts = other => Math.min(box.x + box.width, other.x + other.width) - Math.max(box.x, other.x) > epsilon
+        && Math.min(box.y + box.height, other.y + other.height) - Math.max(box.y, other.y) > epsilon;
+      const visits = query => { const found = []; query(box, other => { if (accepts(other)) found.push(other); return false; }); return found; };
+      assert.deepEqual(visits(both), visits(vertical));
+      let first;
+      assert.equal(both(box, other => accepts(other) && (first = other, true)), visits(vertical).length > 0);
+      assert.equal(first, visits(vertical)[0]);
+    }
+  }
+});
+
+test('a bounded query skips only the ranges its own bound excludes', () => {
+  const boxes = grid(), index = boundedObstacleIndex(boxes);
+  for (const box of boxes.slice(0, 150)) {
+    // The forbidden-shift test: an interval that contains or touches zero.
+    const touches = other => !(Math.min(box.y + box.height, other.y + other.height) <= Math.max(box.y, other.y))
+      && other.x - box.x - box.width <= 0 && other.x + other.width - box.x >= 0;
+    const found = [];
+    index(box, other => { if (touches(other)) found.push(other); return false; },
+      (left, right) => !(left - box.x - box.width > 0 || right - box.x < 0));
+    assert.deepEqual(found, boxes.filter(other => !(box.y + box.height <= other.y || box.y >= other.y + other.height) && touches(other)));
+  }
+});
+
+// Reference translation: every rectangle and curve point gains the offset.
+const point = (p, dx, dy) => ({ x: p.x + dx, y: p.y + dy });
+const translateWorkspaceObstacles = (rectangles, dx, dy) => rectangles.map(rect => ({ ...rect, x: rect.x + dx, y: rect.y + dy,
+  ...(rect.curve ? { curve: { source: point(rect.curve.source, dx, dy), control1: point(rect.curve.control1, dx, dy),
+    control2: point(rect.curve.control2, dx, dy), target: point(rect.curve.target, dx, dy) } } : {}) }));
+
+test('nested buffered contours preserve exact ordered translation, metadata, curves and signed zero', () => {
+  const own = [{ x: -0, y: -0, width: 20, height: 12, terminalStemNodeId: 'word',
+    connectorInk: { x: 1, y: 2, width: 3, height: 4 }, blocksConnectors: false }];
+  let expected = own, actual = workspaceObstacleBuffer(own);
+  for (const [x, y] of [[1 / 3, -0], [2 ** 53, 220], [-(2 ** 53), 1 / 7], [-0, -0]]) {
+    const branches = plaqueBranchObstacles({ x: 0, y: 0 }, { x, y }, true);
+    expected = [...own, ...translateWorkspaceObstacles(expected, x, y), ...branches];
+    actual = composeWorkspaceObstacleBuffer(own, [{ obstacles: actual, x, y }], branches);
+  }
+  assert.deepEqual(actual.rectangles(), expected);
+  assert.equal(actual.rectangle(0), actual.rectangle(0));
+  assert.equal(actual.rectangles(), actual.rectangles());
+  assert.equal(actual.rectangle(1).connectorInk, own[0].connectorInk);
+  const curveRects = actual.rectangles().filter(rect => rect.curve);
+  assert.equal(curveRects[0].curve, curveRects[1].curve);
+});
+
+test('buffered pair separation and exact first witnesses match object contours across translated candidates', () => {
+  const prepare = createWorkspaceContourPairPreparer();
+  const own = [{ x: -25, y: -15, width: 50, height: 20 }];
+  const branches = plaqueBranchObstacles({ x: 0, y: 0 }, { x: 120, y: 220 }, true);
+  const left = composeWorkspaceObstacleBuffer(own, [], branches);
+  for (const x of [-100, -0, 0, 1 / 3, 100, 2 ** 53]) {
+    const right = composeWorkspaceObstacleBuffer([], [{ obstacles: left, x, y: 0 }], []);
+    const actual = prepare(left, right), expected = prepareWorkspaceContourPair(left.rectangles(), right.rectangles());
+    assert.ok(Object.is(actual.separation, expected.separation));
+    for (const dx of [-400, -100, -0, 0, 1 / 7, 100, 400])
+      assert.deepEqual(workspaceContourPairCollision(actual, dx), workspaceContourPairCollision(expected, dx));
+  }
+});
+
+test('finite and nonfinite exceptional bounds preserve the original pair fallback and fork contact order', () => {
+  const prepare = createWorkspaceContourPairPreparer();
+  for (const y of [-0, NaN, Infinity, -Infinity, Number.MAX_VALUE]) {
+    const a = [{ x: -5, y, width: 20, height: y === Number.MAX_VALUE ? y : 10 }];
+    const b = [{ x: -10, y: 0, width: 40, height: 20 }];
+    const actual = prepare(workspaceObstacleBuffer(a), workspaceObstacleBuffer(b));
+    const expected = prepareWorkspaceContourPair(a, b);
+    assert.ok(Object.is(actual.separation, expected.separation));
+    assert.deepEqual(workspaceContourPairCollision(actual, 0), workspaceContourPairCollision(expected, 0));
+  }
+  const parent = { x: 0, y: 0 };
+  const children = [{ point: { x: -150, y: 212 }, obstacles: [] },
+    { point: { x: 150, y: 212 }, obstacles: [{ x: -400, y: -190, width: 350, height: 170 }] }];
+  const expected = currentForkBranchCollision(parent, children);
+  assert.ok(expected);
+  assert.deepEqual(currentForkBranchCollision(parent, children.map(child => ({ ...child,
+    obstacles: workspaceObstacleBuffer(child.obstacles) }))), expected);
+});
+
+test('clear bounds queries do not materialize descendant rectangles, and later compositions retain earlier buffers', () => {
+  const base = workspaceObstacleBuffer([{ x: 0, y: 0, width: 10, height: 10 }]);
+  const left = composeWorkspaceObstacleBuffer([], [{ obstacles: base, x: 0, y: 0 }], []);
+  const right = composeWorkspaceObstacleBuffer([], [{ obstacles: base, x: 100, y: 0 }], []);
+  let materializations = 0;
+  for (const buffer of [left, right]) {
+    const original = buffer.rectangle.bind(buffer);
+    buffer.rectangle = index => { materializations++; return original(index); };
+  }
+  assert.equal(workspaceContourPairCollision(createWorkspaceContourPairPreparer()(left, right), 0), undefined);
+  assert.equal(currentForkBranchCollision({ x: 0, y: 0 }, [
+    { point: { x: -100, y: 220 }, obstacles: left }, { point: { x: 100, y: 220 }, obstacles: right }
+  ]), undefined);
+  assert.equal(materializations, 0);
+  const nested = composeWorkspaceObstacleBuffer([], [{ obstacles: left, x: 50, y: 70 }], []);
+  assert.deepEqual(nested.rectangle(0), { x: 50, y: 70, width: 10, height: 10 });
+  assert.deepEqual(left.rectangle(0), { x: 0, y: 0, width: 10, height: 10 });
+});
+
+test('translated native curves are deferred until contact and remain shared by their sampled bounds', () => {
+  const branches = plaqueBranchObstacles({ x: 0, y: 0 }, { x: 100, y: 220 }, true);
+  const base = workspaceObstacleBuffer(branches);
+  let resolved = 0;
+  const original = base.curve.bind(base);
+  base.curve = index => { resolved++; return original(index); };
+  const first = composeWorkspaceObstacleBuffer([], [{ obstacles: base, x: 1 / 3, y: 1 / 7 }], []);
+  const nested = composeWorkspaceObstacleBuffer([], [{ obstacles: first, x: 2 ** 53, y: 220 }], []);
+  const remote = workspaceObstacleBuffer([{ x: 0, y: -100, width: 10, height: 10 }]);
+  assert.equal(workspaceContourPairCollision(createWorkspaceContourPairPreparer()(nested, remote), 0), undefined);
+  assert.equal(resolved, 0);
+  const expected = translateWorkspaceObstacles(translateWorkspaceObstacles(branches, 1 / 3, 1 / 7), 2 ** 53, 220);
+  assert.deepEqual(nested.rectangle(0), expected[0]);
+  assert.ok(resolved > 0);
+  assert.equal(nested.rectangle(0).curve, nested.rectangle(1).curve);
+  assert.deepEqual(nested.rectangles(), expected);
+  assert.deepEqual(first.rectangles(), translateWorkspaceObstacles(branches, 1 / 3, 1 / 7));
 });

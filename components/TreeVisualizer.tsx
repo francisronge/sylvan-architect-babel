@@ -32,6 +32,8 @@ import { applyRelationEmphasis } from './renderer/relationInteraction.ts';
 import { updateSyntaxReveal } from './renderer/syntaxReveal.ts';
 import { canopyPlacesInReplayFrame, selectCanopyReplayFrame } from './renderer/frameTreeLayout.ts';
 import { drawTreeFrame } from './renderer/treeFrame.ts';
+import { paintTreeNotes } from './annotations/noteInk';
+import type { Annotation } from '../services/annotations.ts';
 import ReplayPanel, { type ReplayKeep } from './ReplayPanel';
 import ReplayGrowthMark from './ReplayGrowthMark';
 import { replayGrowthLevel } from '../replay/replayPanel.ts';
@@ -52,15 +54,23 @@ export type { TreeCameraState } from './renderer/cameraState.ts';
 
 export interface TreeVisualizerProps {
   preparedReplay?: PreparedReplay;
+  annotation?: Annotation;
+  editingCopy?: boolean;
+  /** A selection in the editor can be inspected with the same camera as a pinch. */
+  inspectRef?: React.RefObject<((point: {x:number;y:number}, scale:number, event:Event) => void) | null>;
   manualCameraState?: React.RefObject<TreeCameraState | null>;
   data: SyntaxNode;
   animated?: boolean;
   /** Reviewers can choose the first frame before starting playback. */
   autoPlay?: boolean;
+  /** Pause in place while a workspace control covers the tree. Closing it leaves Replay paused. */
+  pausePlayback?: boolean;
   /** Open a demonstration at one authored relation; ordinary Replay starts at frame one. */
   initialReplayMoment?: { stageIndex: number; relationIndex: number };
   /** Restore a saved position against the current compiled Replay length. */
   initialReplayStep?: number;
+  /** Offscreen prints share the SVG with Replay and have no hover or lighting layer. */
+  printTarget?: 'paper' | 'export';
   onReplayStepChange?: (step: number) => void;
   derivationStages?: DerivationStage[];
   abstractionMode?: boolean;
@@ -70,6 +80,7 @@ export interface TreeVisualizerProps {
   sentenceCheck?: SentenceCheck;
   /** Public Babel's star, shown in the Replay controls. */
   keep?: ReplayKeep;
+  editControls?: React.ReactNode;
 }
 
 type RelationMoment = {
@@ -81,8 +92,10 @@ const TreeVisualizer: React.FC<TreeVisualizerProps> = ({
   data,
   animated = false,
   autoPlay = true,
+  pausePlayback = false,
   initialReplayMoment,
   initialReplayStep,
+  printTarget,
   onReplayStepChange,
   derivationStages,
   abstractionMode = false,
@@ -90,14 +103,25 @@ const TreeVisualizer: React.FC<TreeVisualizerProps> = ({
   inputTokens,
   sentenceCheck,
   preparedReplay,
+  annotation,
+  editingCopy = false,
+  inspectRef,
   manualCameraState,
-  keep
+  keep, editControls
 }) => {
   const reportViewError = useViewErrorHandler();
   const treeDirection = useTreeDirection(sentence);
   const svgRef = useRef<SVGSVGElement>(null);
   // An active D3 gesture must dispatch to the current frame's handler after a redraw.
   const zoomBehavior = useMemo(() => d3.zoom<SVGSVGElement, unknown>().scaleExtent([...CAMERA_ZOOM.userZoomExtent]), []);
+  useLayoutEffect(() => {
+    if (!editingCopy) return;
+    // Two quick taps select and dismiss a label. D3 otherwise consumes the
+    // second tap as a zoom before the editor can receive the click.
+    const distance = zoomBehavior.tapDistance();
+    zoomBehavior.tapDistance(0);
+    return () => { zoomBehavior.tapDistance(distance); };
+  }, [editingCopy, zoomBehavior]);
   const containerRef = useRef<HTMLDivElement>(null);
   const replayHeaderRef = useRef<HTMLDivElement>(null);
   const replayPanelRef = useRef<HTMLDivElement>(null);
@@ -255,6 +279,7 @@ const TreeVisualizer: React.FC<TreeVisualizerProps> = ({
     if (!layoutsReplay) return null;
     if (!committedDerivationFrame) {
       return {
+        id: '__derivation_workspace_root__',
         label: DERIVATION_WORKSPACE_ROOT_LABEL,
         replayOrigin: { kind: 'workspace' },
         children: []
@@ -541,26 +566,30 @@ const TreeVisualizer: React.FC<TreeVisualizerProps> = ({
   }, []);
 
   useEffect(() => {
-    if (!layoutReady || !animated || !isAutoPlaying || isScrubbing || playbackSteps.length === 0) {
+    if (!animated || !isAutoPlaying || playbackSteps.length === 0) {
       return;
     }
 
-    if (activeStepIndex >= playbackSteps.length - 1) {
+    if (pausePlayback || activeStepIndex >= playbackSteps.length - 1) {
       setIsAutoPlaying(false);
       return;
     }
 
+    if (!layoutReady || isScrubbing) return;
     const timer = window.setTimeout(() => {
       setActiveStepIndex((index) => Math.min(index + 1, playbackSteps.length - 1));
     }, STEP_DELAY_MS);
 
     return () => window.clearTimeout(timer);
-  }, [layoutReady, activeStepIndex, animated, isAutoPlaying, isScrubbing, playbackSteps]);
+  }, [layoutReady, activeStepIndex, animated, isAutoPlaying, isScrubbing, pausePlayback, playbackSteps]);
 
   useEffect(() => {
     if (!isScrubbing) return;
 
     const clearScrubState = () => setIsScrubbing(false);
+    // WebKit can blur the range itself as a drag starts. Only losing the
+    // window or ending the gesture should release the knob.
+    window.addEventListener('blur', clearScrubState);
     window.addEventListener('pointerup', clearScrubState);
     window.addEventListener('pointercancel', clearScrubState);
     window.addEventListener('mouseup', clearScrubState);
@@ -568,6 +597,7 @@ const TreeVisualizer: React.FC<TreeVisualizerProps> = ({
     window.addEventListener('touchcancel', clearScrubState);
 
     return () => {
+      window.removeEventListener('blur', clearScrubState);
       window.removeEventListener('pointerup', clearScrubState);
       window.removeEventListener('pointercancel', clearScrubState);
       window.removeEventListener('mouseup', clearScrubState);
@@ -686,12 +716,16 @@ const TreeVisualizer: React.FC<TreeVisualizerProps> = ({
         playedRelationIndices,
         activeRelationMoment,
         acceptedCompositionIsTreeFirst,
+        // The Library prints a single frame while the reader is walking.
+        // Its labels already have SVG measurements from this font pass.
+        measurePlaqueText: printTarget === 'paper' ? measurePlaqueText : undefined,
         stepLabelRuns: animated ? () => treeLabelRunsForStep({
           replayDerivationFrames, derivationReplayPlan, relationRenderPlan, committedDerivationVisualLinks,
           movementChainIndexCatalogue, playbackSteps: layoutPlaybackSteps
         }, activeStepIndex, measureCategoryText, { includeRelationIndices: true }) : undefined
       }, camera: { zoomBehavior, cameraAnimationRef, manualCameraRef, data, derivationStagesSignature, autoCameraRef, fitRevision }, lifecycle: {
         svgRef,
+        printTarget,
         containerRef,
         reportViewError,
         openingSelectionRef,
@@ -710,6 +744,7 @@ const TreeVisualizer: React.FC<TreeVisualizerProps> = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- deliberately keyed; see above.
   }, [
     layoutReady,
+    printTarget,
     showsSentenceCheck,
     outOfOrderNodeIds,
     replayCoordinates,
@@ -748,6 +783,29 @@ const TreeVisualizer: React.FC<TreeVisualizerProps> = ({
     usesDerivationFrames,
     relationRenderPlan
   ]);
+
+  React.useImperativeHandle(inspectRef, () => (point, scale, event) => {
+    const svg = svgRef.current;
+    if (!svg) return;
+    const rect = svg.getBoundingClientRect();
+    const top = (replayHeaderRef.current?.getBoundingClientRect().bottom ?? rect.top) - rect.top;
+    const bottom = (replayPanelRef.current?.getBoundingClientRect().top ?? rect.bottom) - rect.top;
+    const [min, max] = zoomBehavior.scaleExtent();
+    const transform = d3.zoomIdentity.translate(rect.width/2, (top+bottom)/2)
+      .scale(Math.max(min, Math.min(max, scale))).translate(-point.x, -point.y);
+    // d3-zoom takes an optional fourth argument for the initiating event.
+    // Pass it through so a later frame treats this as the reader's own zoom.
+    const move: (...args: [...Parameters<typeof zoomBehavior.transform>, Event?]) => void = zoomBehavior.transform;
+    move(d3.select(svg), transform, undefined, event);
+  }, [zoomBehavior]);
+
+  // The D3 frame owns its contents. Put notes in its camera group after
+  // every redraw so Replay, paper and exported images use the same ink.
+  useEffect(() => {
+    const svg = svgRef.current;
+    if (!svg || !annotation || !layoutReady) return;
+    return paintTreeNotes(svg, annotation, currentReplayStep);
+  }, [annotation, currentReplayStep, layoutReady]);
 
   // Hover emphasis is applied directly to the mounted relation elements.
   // Keeping it out of the D3 render effect preserves the user's exact zoom
@@ -950,7 +1008,7 @@ const TreeVisualizer: React.FC<TreeVisualizerProps> = ({
           onPause={() => setIsAutoPlaying(false)}
           onScrubbingChange={setIsScrubbing}
           onStepChange={setActiveStepIndex}
-          keep={keep}
+          keep={keep} editControls={editControls}
         />
       )}
       {!layoutReady && <div className="absolute inset-0 z-20 flex items-center justify-center bg-[#03130e]/90">
@@ -962,6 +1020,7 @@ const TreeVisualizer: React.FC<TreeVisualizerProps> = ({
       <svg
         ref={svgRef}
         data-babel-tree="true"
+        onDoubleClickCapture={editingCopy ? event => event.stopPropagation() : undefined}
         data-babel-hovered-relation-stage-index={hoveredRelationMoment?.stageIndex}
         data-babel-hovered-relation-index={hoveredRelationMoment?.relationIndex}
         className="cursor-grab active:cursor-grabbing w-full h-full block"

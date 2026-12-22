@@ -5,7 +5,7 @@ export interface SyntaxNode {
   tokenIndex?: number;
   silent?: boolean;
   surfaceSpan?: [number, number];
-  id?: string; // Optional ID for D3 indexing
+  id: string; // Every authored and derived syntax node has a stable D3 identity.
   aliasIds?: string[];
   lineageId?: string;
   /** Derived display ownership; excluded when projecting the authored syntax contract. */
@@ -246,6 +246,8 @@ export interface SentenceCheck {
 }
 
 export interface ParseResult {
+  /** Browser-local annotated copies only. Never part of a provider request. */
+  annotation?: import('./services/annotations.ts').Edition;
   /** Present when one authored root covers every pronounced input token. */
   tree?: SyntaxNode;
   /** The complete, expanded final workspace; roots are not syntactically merged. */

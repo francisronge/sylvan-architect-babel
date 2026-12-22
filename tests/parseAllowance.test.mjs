@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { parseVisitor } from '../server/parseVisitor.js';
 import {
   AllowanceUnavailableError,
   createMemoryCounterStore,
@@ -108,10 +109,32 @@ test('the shared store is read from either pair of names, and deployed servers d
   assert.equal(readCounterStore({ UPSTASH_REDIS_REST_URL: 'https://r', UPSTASH_REDIS_REST_TOKEN: 't' }).shared, true);
   assert.equal(readCounterStore({ KV_REST_API_URL: 'https://r', KV_REST_API_TOKEN: 't' }).shared, true);
   assert.equal(readCounterStore({ KV_REST_API_URL: 'https://r' }), null, 'a URL without its token is no store');
-  assert.deepEqual(readParseAllowanceLimits({}, { deployed: true }), { perVisitorPerDay: 5, totalPerDay: 100, perVisitorPerMinute: 30 });
-  assert.deepEqual(readParseAllowanceLimits({}, { deployed: false }), { perVisitorPerDay: 1200, totalPerDay: Infinity, perVisitorPerMinute: 30 });
-  assert.deepEqual(readParseAllowanceLimits({ BABEL_PARSE_DAILY_LIMIT_PER_IP: '3', BABEL_PARSE_DAILY_LIMIT_TOTAL: '50' }, { deployed: true }),
-    { perVisitorPerDay: 3, totalPerDay: 50, perVisitorPerMinute: 30 });
+  assert.deepEqual(readParseAllowanceLimits({}, { deployed: true }), { perVisitorPerDay: 5, perNetworkPerDay: 100, totalPerDay: 100, perVisitorPerMinute: 30 });
+  assert.deepEqual(readParseAllowanceLimits({}, { deployed: false }), { perVisitorPerDay: 1200, perNetworkPerDay: Infinity, totalPerDay: Infinity, perVisitorPerMinute: 30 });
+  assert.deepEqual(readParseAllowanceLimits({ BABEL_PARSE_DAILY_LIMIT_PER_IP: '3', BABEL_PARSE_DAILY_LIMIT_PER_NETWORK: '25', BABEL_PARSE_DAILY_LIMIT_TOTAL: '50' }, { deployed: true }),
+    { perVisitorPerDay: 3, perNetworkPerDay: 25, totalPerDay: 50, perVisitorPerMinute: 30 });
+});
+
+test('one class can start examples behind one campus address until the site cap', async t => {
+  const prior = process.env.OPENAI_API_KEY;
+  process.env.OPENAI_API_KEY = 'test-key';
+  t.after(() => { if (prior === undefined) delete process.env.OPENAI_API_KEY; else process.env.OPENAI_API_KEY = prior; });
+  let time = Date.UTC(2026, 10, 5, 23, 55);
+  const now = () => time, campus = '203.0.113.8';
+  const allowance = createParseAllowance({ store: createMemoryCounterStore({ now }), now, ...readParseAllowanceLimits({}, { deployed: true }) });
+  const visit = cookie => parseVisitor({ body: { start: true }, headers: { 'x-babel-allowance': 'browser', cookie } }, campus, true, time);
+  const newCookie = () => visit().cookie.split(';')[0];
+  const cookies = Array.from({ length: 30 }, newCookie);
+  const students = cookies.map(cookie => visit(cookie).browser);
+  assert.equal(new Set(students).size, 30);
+  assert.ok(visit(cookies[0] + 'a').cookie, 'the server refuses a changed cookie');
+  const examples = await Promise.all(students.flatMap(browser => [allowance.admitParse(campus, browser), allowance.admitParse(campus, browser)]));
+  assert.ok(examples.every(result => result.ok));
+  assert.ok((await allowance.admitParse(campus, visit(newCookie()).browser)).ok, 'a shared campus address is not capped below the site total');
+  assert.ok((await allowance.admitParse('203.0.113.9', students[0])).ok);
+  time += 5 * 60_000;
+  assert.ok(visit(cookies[0]).cookie, 'yesterday’s cookie expires at midnight UTC');
+  assert.ok((await allowance.admitParse(campus, visit(newCookie()).browser)).ok);
 });
 
 test('a failed admission spends nothing, so a visitor keeps every parse after the store recovers', async () => {

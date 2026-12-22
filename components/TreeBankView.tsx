@@ -1,162 +1,80 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
-import { Archive, Clock3, FolderOpen, RotateCcw, Trash2 } from 'lucide-react';
+import { lazy, Suspense, useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { Arrival } from './library/Arrival';
+import { Trash2 } from 'lucide-react';
 import type { TreeBankEntrySummary } from '../services/treeBankStore.ts';
-import TreeBankPreview from './TreeBankPreview';
+import type { Book, Gallery } from '../services/libraryShelf.ts';
+import type { LibraryExitGuard, LibraryLookup, LibraryVisit } from '../hooks/useTreeBank';
 
-// Each card is a blurred glass panel, so mounting a whole large library is
-// expensive, particularly on mobile. Cards render one page at a time.
-const TREE_BANK_PAGE_SIZE = 24;
+const Library = lazy(async () => {
+  // On a phone the illustration is only in view as the far leaf turns.
+  // Bring the right print in with the code, before even a slash search
+  // can expose the page. Neither print travels with the sentence box.
+  const folded = window.innerWidth <= 550 && window.innerWidth < window.innerHeight;
+  const full = () => import('./library/frontispiece');
+  const small = () => import('./library/foldedFrontispiece');
+  // A corrupt or unavailable illustration must not lock anyone out of their saves.
+  const art = folded ? small().catch(full) : full().catch(small);
+  const [{ default: Room }, illustration] = await Promise.all([
+    import('./library/Library'), art.catch(() => undefined),
+  ]);
+  return { default: (props: TreeBankViewProps & { initialSearch?: string }) =>
+    <Room {...props} illustration={illustration}/> };
+});
 
-const formatTreeBankDate = (iso: string): string => {
-  const parsed = new Date(iso);
-  if (Number.isNaN(parsed.getTime())) return 'Unknown timestamp';
-  return parsed.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
-};
-
-interface TreeBankViewProps {
-  entries: TreeBankEntrySummary[];
-  /** True only until the first listing; later refreshes keep the cards mounted. */
+export interface TreeBankViewProps {
+  exitGuard?: LibraryExitGuard;
+  lookup?: LibraryVisit;
+  entries: Book[];
+  removed?: Book[];
+  galleries?: Gallery[];
   loading: boolean;
   error: string | null;
   opening: boolean;
-  onOpen: (entry: TreeBankEntrySummary) => Promise<void>;
-  onDelete: (entry: TreeBankEntrySummary) => void;
-  /** What an empty Tree Bank tells the user to do. */
+  generating?: boolean;
+  onOpen: (entry: TreeBankEntrySummary, from?: LibraryLookup) => Promise<void>;
+  onDelete: (entry: Book) => void;
   emptyHint?: string;
-  /** Shown below the saved trees, such as public Babel's privacy link. */
   footer?: ReactNode;
 }
 
-export function TreeBankView({ entries, loading, error, opening, onOpen, onDelete,
-  emptyHint = 'Parse a sentence in the Arboretum, then use "Save to Tree Bank" in the header.', footer }: TreeBankViewProps) {
-  const [visibleCount, setVisibleCount] = useState(TREE_BANK_PAGE_SIZE);
-  const hiddenCount = Math.max(0, entries.length - visibleCount);
-  return (
-  <div className="absolute inset-0 z-20 overflow-y-auto px-4 py-6 md:px-12 md:py-12">
-    <div className="max-w-7xl mx-auto space-y-8 pb-24">
-      <div className="glass-dark rounded-[2.5rem] p-8 md:p-10">
-        <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-          <div>
-            <p className="text-[9px] font-black uppercase tracking-[0.5em] text-emerald-500/75">Saved Workspace</p>
-            <h2 className="serif text-4xl text-white tracking-tight mt-2">Tree Bank</h2>
-            <p className="text-emerald-50/70 mt-3 max-w-2xl">
-              Re-open any saved sentence with its full generated artifacts, or prune entries you no longer need.
-            </p>
-          </div>
-          <div className="flex items-center gap-3 text-[10px] font-black uppercase tracking-widest text-emerald-400/80">
-            <Archive size={14} />
-            {entries.length} {entries.length === 1 ? 'Saved Tree' : 'Saved Trees'}
-          </div>
-        </div>
-        {error && (
-          <div role="alert" className="mt-6 rounded-2xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-rose-300 text-sm">
-            {error}
-          </div>
-        )}
-      </div>
+// While the library chunk is in flight, accept the same shortcut and
+// let the browser edit real text (including paste and composition).
+function OpeningLibrary({query,change,entries}:{entries:Book[]|undefined;query?:string;change:(value?:string)=>void}) {
+  useEffect(()=>{
+    function key(event:KeyboardEvent) {
+      if(event.key!=='/'||event.defaultPrevented||event.isComposing||event.ctrlKey||event.altKey||event.metaKey)return;
+      if(event.target instanceof Element&&event.target.closest('dialog,input,textarea,[contenteditable]'))return;
+      event.preventDefault();
+      change('');
+    }
+    window.addEventListener('keydown',key);
+    return ()=>window.removeEventListener('keydown',key);
+  },[change]);
+  return <div className="library-loading">
+    <Arrival entries={entries}/>
+    {query!==undefined&&<input type="search" aria-label="Find a tree" autoFocus dir="auto" autoComplete="off"
+      placeholder="Find a tree" spellCheck="false" value={query} onChange={e=>change(e.target.value)}
+      onKeyDown={e=>{
+        if(e.key==='Escape'&&!e.nativeEvent.isComposing){e.preventDefault();change(query?'':undefined);}
+      }}/>}
+  </div>;
+}
 
-      {loading ? (
-        <div className="glass-dark rounded-[2.5rem] p-12 flex flex-col items-center justify-center gap-4 text-emerald-200/80">
-          <RotateCcw size={22} className="animate-spin" />
-          <p className="text-sm uppercase tracking-[0.25em] font-black">Loading Tree Bank</p>
-        </div>
-      ) : entries.length === 0 ? (
-        <div className="glass-dark rounded-[2.5rem] p-14 text-center">
-          <div className="w-16 h-16 mx-auto mb-6 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-400">
-            <Archive size={28} />
-          </div>
-          <p className="serif italic text-2xl text-white mb-2">No saved trees yet</p>
-          {emptyHint && (
-            <p className="text-emerald-50/60 max-w-xl mx-auto">
-              {emptyHint}
-            </p>
-          )}
-        </div>
-      ) : (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-          {entries.slice(0, visibleCount).map((entry) => {
-            const stageCount = entry.stageCount;
-
-            return (
-              <div
-                key={entry.id}
-                className="glass-dark rounded-[2.2rem] p-8 border border-white/10 hover:border-emerald-500/40 transition-all"
-              >
-                <div className="flex items-start justify-between gap-4">
-                  <div className="min-w-0">
-                    <p className="text-[9px] font-black uppercase tracking-[0.35em] text-emerald-400/70">
-                      {entry.framework === 'xbar' ? 'X-Bar Theory' : 'Minimalist Program'}
-                    </p>
-                    <p className="mt-3 serif italic text-2xl leading-tight text-white break-words">"{entry.sentence}"</p>
-                  </div>
-                  <div className="text-[9px] uppercase tracking-[0.2em] font-black text-emerald-500/75 shrink-0 flex items-center gap-2">
-                    <Clock3 size={12} />
-                    {formatTreeBankDate(entry.updatedAt)}
-                  </div>
-                </div>
-
-                <div className="mt-6 flex flex-wrap gap-2 text-[9px] font-black uppercase tracking-[0.18em]">
-                  <span className="px-3 py-1.5 rounded-full border border-emerald-500/25 text-emerald-300/80 bg-emerald-500/10">
-                    {entry.analysisCount} {entry.analysisCount === 1 ? 'Parse' : 'Parses'}
-                  </span>
-                  <span className="px-3 py-1.5 rounded-full border border-white/15 text-white/70 bg-white/5">
-                    {stageCount} {stageCount === 1 ? 'Stage' : 'Stages'}
-                  </span>
-                  {entry.invalidAnalyses > 0 && (
-                    <span className="px-3 py-1.5 rounded-full border border-amber-500/40 text-amber-300 bg-amber-500/10">
-                      {entry.analysisCount === 1 ? 'Invalid analysis' : `${entry.invalidAnalyses} Invalid`}
-                    </span>
-                  )}
-                </div>
-
-                <div className="mt-6 rounded-[1.4rem] border border-white/10 bg-[#020806] overflow-hidden h-56">
-                  <TreeBankPreview previewId={entry.previewId} sentence={entry.sentence} />
-                </div>
-
-                <div className="mt-7 flex items-center gap-3">
-                  <button
-                    onClick={() => void onOpen(entry)}
-                    disabled={opening}
-                    className="flex items-center gap-2 px-5 py-2.5 rounded-xl border border-emerald-500/50 bg-emerald-500/15 text-emerald-300 hover:bg-emerald-500/20 transition-all text-[10px] font-black uppercase tracking-widest"
-                  >
-                    <FolderOpen size={13} />
-                    Open Tree
-                  </button>
-                  <button
-                    onClick={() => onDelete(entry)}
-                    className="flex items-center gap-2 px-5 py-2.5 rounded-xl border border-rose-500/40 bg-rose-500/10 text-rose-300 hover:bg-rose-500/20 transition-all text-[10px] font-black uppercase tracking-widest"
-                  >
-                    <Trash2 size={13} />
-                    Delete
-                  </button>
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      )}
-
-      {!loading && hiddenCount > 0 && (
-        <div className="flex flex-col items-center gap-3">
-          <p className="text-[10px] font-black uppercase tracking-[0.2em] text-emerald-500/85">
-            Showing {entries.length - hiddenCount} of {entries.length} Saved Trees
-          </p>
-          <button
-            onClick={() => setVisibleCount(count => count + TREE_BANK_PAGE_SIZE)}
-            className="px-5 py-2.5 rounded-xl border border-emerald-500/50 bg-emerald-500/15 text-emerald-300 hover:bg-emerald-500/20 transition-all text-[10px] font-black uppercase tracking-widest"
-          >
-            Show {Math.min(hiddenCount, TREE_BANK_PAGE_SIZE)} More
-          </button>
-        </div>
-      )}
-      {footer}
-    </div>
-  </div>
-  );
+export function TreeBankView(props: TreeBankViewProps) {
+  // The bookmark belongs to this visit, even if the library chunk is
+  // still arriving when the Replay screen hands it back.
+  const [lookup]=useState(props.lookup);
+  const [query,setQuery]=useState<string>();
+  return <div className="library-shell">
+    <Suspense fallback={<OpeningLibrary query={query} change={setQuery} entries={props.loading?undefined:props.entries}/>}>
+      <Library {...props} lookup={lookup} initialSearch={query}/>
+    </Suspense>
+  </div>;
 }
 
 interface TreeBankDeleteDialogProps {
-  entry: TreeBankEntrySummary;
+  error?: string | null;
+  entry: Book;
   onConfirm: () => Promise<void>;
   onCancel: () => void;
 }
@@ -164,9 +82,10 @@ interface TreeBankDeleteDialogProps {
 // A modal dialog: the rest of the page is inert while it is open, Escape
 // cancels, and focus starts on Cancel and returns to the control that opened it.
 // The transparent dialog only hosts the overlay, which keeps its own look.
-export function TreeBankDeleteDialog({ entry, onConfirm, onCancel }: TreeBankDeleteDialogProps) {
+export function TreeBankDeleteDialog({ entry, error, onConfirm, onCancel }: TreeBankDeleteDialogProps) {
   const dialog = useRef<HTMLDialogElement>(null);
   const cancel = useRef<HTMLButtonElement>(null);
+  const [busy, setBusy] = useState(false);
   const titleId = useId();
   const descriptionId = useId();
   useEffect(() => {
@@ -179,33 +98,32 @@ export function TreeBankDeleteDialog({ entry, onConfirm, onCancel }: TreeBankDel
       if (previouslyFocused instanceof HTMLElement && previouslyFocused.isConnected) previouslyFocused.focus();
     };
   }, []);
+  async function erase() {
+    if (busy) return;
+    setBusy(true);
+    try { await onConfirm(); }
+    finally { setBusy(false); }
+  }
   return (
-  <dialog ref={dialog} aria-labelledby={titleId} aria-describedby={descriptionId}
-    onCancel={event => { event.preventDefault(); onCancel(); }}
+  <dialog ref={dialog} aria-busy={busy} aria-labelledby={titleId} aria-describedby={descriptionId}
+    onCancel={event => { event.preventDefault(); if (!busy) onCancel(); }}
     className="fixed inset-0 m-0 h-full max-h-none w-full max-w-none overflow-visible border-0 bg-transparent p-0 backdrop:bg-transparent">
   <div className="absolute inset-0 z-[60] bg-black/80 backdrop-blur-sm flex items-center justify-center px-6">
-    <div className="glass-dark rounded-[2rem] p-8 w-full max-w-xl border border-emerald-500/40 shadow-[0_0_30px_rgba(16,185,129,0.14)]">
-      <h3 id={titleId} className="serif text-3xl text-white mt-1 mb-4">Delete saved tree?</h3>
-      <p id={descriptionId} className="text-emerald-50/80 leading-relaxed">
-        This will permanently remove <span className="italic">"{entry.sentence}"</span> from Tree Bank.
-      </p>
-      <div className="mt-7 flex items-center gap-3">
-        <button
-          onClick={onConfirm}
-          className="flex items-center gap-2 px-5 py-2.5 rounded-xl border border-rose-500/50 bg-rose-500/20 text-rose-200 hover:bg-rose-500/30 transition-all text-[10px] font-black uppercase tracking-widest"
-        >
-          <Trash2 size={13} />
-          Delete Tree
-        </button>
-        <button
-          ref={cancel}
-          onClick={onCancel}
-          className="px-5 py-2.5 rounded-xl border border-white/15 bg-white/5 text-white/70 hover:text-emerald-300 hover:border-emerald-500/40 transition-all text-[10px] font-black uppercase tracking-widest"
-        >
-          Cancel
-        </button>
+    <section className="library-confirm">
+      <h3 id={titleId}>Permanently erase this tree?</h3>
+      <div className="library-confirm-text">
+        {entry.title&&<strong dir="auto">{entry.title}</strong>}
+        <p id={descriptionId}>
+          This will permanently remove <span className="italic">"{entry.sentence}"</span> from Tree Bank. This cannot be undone.
+        </p>
+        {entry.note&&<blockquote dir="auto">{entry.note}</blockquote>}
       </div>
-    </div>
+      {error&&<p role="alert">{error}</p>}
+      <footer>
+        <button ref={cancel} onClick={onCancel} disabled={busy}>Cancel</button>
+        <button onClick={erase} disabled={busy}><Trash2 size={15}/>Erase permanently</button>
+      </footer>
+    </section>
   </div>
   </dialog>
   );

@@ -8,13 +8,12 @@ import { nearbyPlaqueReach, PLAQUE_GAP, plaqueAnchorPoint, plaqueIdentity, plaqu
 import { buildRenderableDerivationCanvasData } from '../replay/replayCanvas.ts';
 import { buildReplayPlaqueSchedule, buildStageLayoutGroups, measureStagePlaqueSpace } from '../replay/stageCamera.ts';
 import { indexHierarchyNodesByIdAndAliases } from '../replay/replayCanvas.ts';
-import { loadFixtureAnalyses } from './helpers/replayInvariantCorpus.mjs';
+import { fixtureRecord } from './helpers/replayInvariantCorpus.mjs';
 import { prepareVisualRecord, TEXT_METRICS, VIEWPORTS } from './helpers/visualFrames.mjs';
 
 // Feature plaques use the bundled JetBrains Mono: a 0.6em advance, 1.02em ascent and 0.3em descent.
 const measurePlaqueText = (text, style) => ({ width: [...text].length * (style.fontSize * 0.6 + style.letterSpacing),
   ascent: style.fontSize * 1.02, descent: style.fontSize * 0.3 });
-const fixtures = new Map(loadFixtureAnalyses().records.map(({ id, record }) => [id, record]));
 const inputFor = record => {
   const replay = prepareReplay({ ...structuredClone(record), includePlayback: true }), steps = replay.playbackSteps;
   return { replay, input: { steps, stageIndex: 0, plan: replay.relationRenderPlan,
@@ -43,7 +42,7 @@ const remote = [
 ];
 
 for (const [id, name, matches] of remote) test(`${name} takes a nearby pocket clear of every other final pocket (${id})`, () => {
-  const prepared = inputFor(fixtures.get(id)), schedule = buildReplayPlaqueSchedule(prepared.input);
+  const prepared = inputFor(fixtureRecord(id)), schedule = buildReplayPlaqueSchedule(prepared.input);
   const pockets = pocketsOf(prepared, schedule, matches);
   assert(pockets.length > 1, 'the plaque is shown');
   for (const { stepIndex, reach } of pockets) assert(reach <= 1 + 1e-6, `frame ${stepIndex + 1} keeps it within reach (${reach.toFixed(3)})`);
@@ -57,7 +56,7 @@ for (const [id, name, matches] of remote) test(`${name} takes a nearby pocket cl
 });
 
 test('a stage that a remote run spans is delivered early only once that run is settled', () => {
-  const [id, , matches] = remote[1], prepared = inputFor(fixtures.get(id));
+  const [id, , matches] = remote[1], prepared = inputFor(fixtureRecord(id));
   const first = pocketsOf(prepared, buildReplayPlaqueSchedule(prepared.input), matches)[0];
   const measuring = measurePlaqueLayoutJob(prepared.input);
   let next = measuring.next();
@@ -77,7 +76,7 @@ test('a stage that a remote run spans is delivered early only once that run is s
 // With the audit's measured fonts, diverse-recovery #7 releases stage 0 while a later remote
 // run is still undecided: stages enter the schedule only once no undecided run covers them.
 test('no stage or step delivered early changes when later remote runs are decided', () => {
-  const record = fixtures.get('replay-regressions/diverse-recovery.json#/examples/7/analysis');
+  const record = fixtureRecord('replay-regressions/diverse-recovery.json#/examples/7/analysis');
   const { prepared, direction, protectedNodeIds, treeLabelRuns } = prepareVisualRecord(record);
   const steps = prepared.playbackSteps, stages = prepared.replayDerivationFrames;
   const key = layout => JSON.stringify([...layout ?? []]);
@@ -95,7 +94,7 @@ test('no stage or step delivered early changes when later remote runs are decide
 // Mandarin relative (zoom 0.07): its theme grid, brought near its verb, touched
 // the arrow from 我 that passes above it.
 test('a plaque brought near keeps the full gap from every movement trajectory', () => {
-  const record = fixtures.get('replay-regressions/visual-human-catalog.json#/cases/6/analyses/0');
+  const record = fixtureRecord('replay-regressions/visual-human-catalog.json#/cases/6/analyses/0');
   const { prepared, direction, protectedNodeIds, treeLabelRuns } = prepareVisualRecord(record);
   const steps = prepared.playbackSteps, stages = prepared.replayDerivationFrames;
   const input = { plan: prepared.relationRenderPlan, protectedNodeIds, treeLabelRuns, ...TEXT_METRICS, steps, stageIndex: 0,

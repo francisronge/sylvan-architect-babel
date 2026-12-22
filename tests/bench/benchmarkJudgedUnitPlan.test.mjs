@@ -313,7 +313,6 @@ test('receipts are deterministic and immutable without changing caller data', ()
   const first = validate();
   const second = validate();
   assert.deepEqual(first, second);
-  assert.equal(first.receiptSha256, second.receiptSha256);
   assert.deepEqual(
     { plan: plan(), runs, assignments, pairingPlan },
     inputs

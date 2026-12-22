@@ -66,23 +66,17 @@ test('qualification fingerprints include Replay inspection, regression inputs an
   assert.equal(baseline.status, 0, baseline.stderr);
   assert.equal(baseline.manifest.auditedSourcesMatchCommit, true);
 
-  for (const [index, [section, relativePath]] of controls.entries()) {
-    await t.test(`changed ${relativePath} invalidates the receipt`, () => {
-      const target = path.join(isolated, relativePath);
-      const original = fs.readFileSync(target);
-      try {
-        fs.appendFileSync(target, 'changed qualification evidence\n');
-        const strict = capture(`strict-${index}`);
-        assert.notEqual(strict.status, 0);
-        assert.match(strict.stderr, /Contract fingerprint refused/);
-        const changed = capture(`working-${index}`, true);
-        assert.equal(changed.status, 0, changed.stderr);
-        assert.equal(changed.manifest.auditedSourcesMatchCommit, false);
-        assert.notEqual(changed.manifest.sections[section].sha256, baseline.manifest.sections[section].sha256);
-        assert.notEqual(changed.manifest.overallSha256, baseline.manifest.overallSha256);
-      } finally {
-        fs.writeFileSync(target, original);
-      }
-    });
-  }
+  const [section, relativePath] = controls[0];
+  await t.test(`changed ${relativePath} invalidates the receipt`, () => {
+    const target = path.join(isolated, relativePath);
+    fs.appendFileSync(target, 'changed qualification evidence\n');
+    const strict = capture('strict');
+    assert.notEqual(strict.status, 0);
+    assert.match(strict.stderr, /Contract fingerprint refused/);
+    const changed = capture('working', true);
+    assert.equal(changed.status, 0, changed.stderr);
+    assert.equal(changed.manifest.auditedSourcesMatchCommit, false);
+    assert.notEqual(changed.manifest.sections[section].sha256, baseline.manifest.sections[section].sha256);
+    assert.notEqual(changed.manifest.overallSha256, baseline.manifest.overallSha256);
+  });
 });

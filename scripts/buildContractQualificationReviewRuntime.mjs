@@ -45,9 +45,13 @@ export const buildQualificationReviewRuntime = async ({ root = repoRoot, entrySo
       : { entryPoints: ['contractQualification/reviewApp.tsx'] }),
     bundle: true, write: false, outfile: 'review.js', format: 'iife',
     jsx: 'automatic', minify: true, metafile: true,
-    define: { 'process.env.NODE_ENV': '"production"' },
+    define: { 'process.env.NODE_ENV': '"production"', 'import.meta.env.DEV': 'false' },
     loader: { '.woff': 'dataurl', '.woff2': 'dataurl' },
     plugins: [inlineWorkerPlugin({ onInputs: inputs => inputs.forEach(input => workerInputs.add(input)), onSource: recordSource }), { name: 'production-styles', setup(builder) {
+      // Vite's ?raw imports supply the actual font licences for standalone SVGs.
+      builder.onLoad({ filter: /[\\/]@fontsource[\\/][^\\/]+[\\/]LICENSE$/ }, async ({ path: file, suffix }) => {
+        if (suffix === '?raw') return { contents: await fs.readFile(file, 'utf8'), loader: 'text' };
+      });
       builder.onLoad({ filter: /styles\.css$/ }, async ({ path: file }) => {
         const css = await fs.readFile(file, 'utf8');
         recordSource(file, css);

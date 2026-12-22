@@ -1,11 +1,18 @@
 import assert from 'node:assert/strict';
-import test from 'node:test';
+import test, { describe } from 'node:test';
 import { prepareReplay } from '../replay/prepareReplay.ts';
 import { readCategoryLabel } from '../replay/categoryLabel.ts';
 import { recoverMovementEvidence } from '../replay/relations/movementEvidence.ts';
 import { dispatchRelationClaims } from '../replay/relations/tier2RelationDispatch.ts';
 import { compileRelationRenderPlan } from '../replay/relations/renderPlanCompiler.ts';
+import * as invariants from './helpers/replayInvariants.mjs';
 import { checkNoEarlyReveal, checkStableConstruction } from './helpers/replayInvariants.mjs';
+import {
+  readDerivationStructuralMovement,
+  readStageDisplacements
+} from '../replay/relations/structuralMovement.ts';
+import { checkMovementUnrendered } from './helpers/replayContractWarnings.mjs';
+import { withStructuralMovement } from './helpers/structuralMovementSwitch.mjs';
 
 const head = (id, label, lineageId, children = []) => ({ id, label, lineageId, children });
 const recover = input => recoverMovementEvidence(input.relation, input.currentForest, input.priorForest);
@@ -242,11 +249,6 @@ test('an open endpoint field cannot borrow head-adjunction evidence from changed
   }
 });
 
-test('structural head adjunction does not rescue malformed registered movement claims', () => {
-  const input = displacedAssembly(); input.relation.relation = 'Head movement';
-  assert(!dispatch(input).facets.some(facet => facet.recipe.id === 'movement.path'));
-});
-
 test('intact head assemblies compare authored fields independently of JSON property order', () => {
   const input = displacedAssembly();
   const reorder = value => Array.isArray(value) ? value.map(reorder) : value && typeof value === 'object'
@@ -418,4 +420,157 @@ test('a compound complex label must still name its host category', () => {
     assert(steps[moment].replayVisibleNodeIds.includes('highComplex'), label);
     assert.deepEqual([checkNoEarlyReveal(prepared), checkStableConstruction(prepared)].flat(), [], label);
   }
+});
+
+// Saved negative inversion (spellout-night 13-en-negative-inversion, stage 8,
+// "Never have I seen such a mess."): the finite T complex, the auxiliary
+// adjoined to tense, moves to C. The complex carries no lineage of its own;
+// each member does, so structure read two displacements and the claim, which
+// names both, stayed a copy without an arrow.
+const leaf = (id, label, word, extra = {}) => ({ id, label, ...(word === undefined ? {} : { word }), children: [], ...extra });
+const stage = (workspaceForest, relations = []) => ({ statement: 'State', stageRecord: 'Record', relations, workspaceForest });
+const predicate = () => ({ id: 'perfect', label: 'Perf', children: [leaf('haveLow', 'Perf', 'have', { lineageId: 'aux', silent: true }),
+  { id: 'vp', label: 'V', children: [leaf('seen', 'V', 'seen'), leaf('mess', 'N', 'mess')] }] });
+const finite = (silent, lineage) => ({ id: 'finiteHead', label: 'T', ...(silent ? { silent: true } : {}), children: [
+  leaf('haveT', 'Perf', 'have', { lineageId: 'aux', ...(silent ? { silent: true } : {}) }),
+  leaf('tense', 'T', undefined, { silent: true, ...(lineage ? { lineageId: 'tns' } : {}) })] });
+const clause = (silent, lineage) => ({ id: 'tp', label: 'T', children: [leaf('subject', 'D', 'I'),
+  { id: 'tbar', label: 'T', children: [finite(silent, lineage), predicate()] }] });
+// The stage before: the auxiliary still stands in Perf and T is bare tense.
+const start = () => { const tree = before(), tbar = tree[0].children[1].children[1].children[1];
+  tbar.children[0] = leaf('tense', 'T', undefined, { silent: true });
+  tbar.children[1].children[0] = leaf('haveLow', 'Perf', 'have', { lineageId: 'aux' });
+  return tree; };
+const before = () => [{ id: 'cp', label: 'C', children: [leaf('never', 'Adv', 'Never'), { id: 'cbar', label: 'C', children: [
+  leaf('complementizer', 'C', undefined, { silent: true }), clause(false, false)] }] }];
+const after = () => [{ id: 'cp', label: 'C', children: [leaf('never', 'Adv', 'Never'), { id: 'cbar', label: 'C', children: [
+  { id: 'invertedHead', label: 'C', children: [{ id: 'raisedFiniteHead', label: 'T', children: [
+    leaf('haveC', 'Perf', 'have', { lineageId: 'aux' }), leaf('tenseC', 'T', undefined, { lineageId: 'tns', silent: true })] },
+  leaf('complementizer', 'C', undefined, { silent: true })] }, clause(true, true)] }] }];
+const claim = { relation: 'inversión negativa', anchors: { cabeza: 'invertedHead', complejo: 'raisedFiniteHead', auxiliarAlto: 'haveC',
+  tiempoAlto: 'tenseC', origen: 'finiteHead', auxiliarBajo: 'haveT', tiempoBajo: 'tense' },
+  priorAnchors: { origen: 'finiteHead', auxiliar: 'haveT', tiempo: 'tense' } };
+const adjoin = { relation: 'v-a-t', anchors: { alto: 'haveT', bajo: 'haveLow', complejo: 'finiteHead' } };
+const stages = (relation = claim) => [stage(start()), stage(before(), [adjoin]), stage(after(), [relation])];
+const paths = (input, value) => withStructuralMovement(value, () => compileRelationRenderPlan(input)).frames[2].items
+  .filter(item => item.kind === 'trajectory' && item.relationRef.stageIndex === 2).map(item => `${item.sourceNodeId}->${item.targetNodeId}`);
+
+test('a head complex whose members all move into one new complex of its category moves as one head', () => {
+  const ownership = readDerivationStructuralMovement(stages())[2];
+  assert.deepEqual(ownership.displacements.map(d => `${d.sourceNodeId}->${d.targetNodeId} ${d.trajectoryKind}`), ['finiteHead->raisedFiniteHead head']);
+  assert.deepEqual([...ownership.owners], [[0, 0]]);
+  assert.deepEqual(paths(stages(), '0'), [], 'wording alone draws no arrow');
+  assert.deepEqual(paths(stages()), ['finiteHead->raisedFiniteHead']);
+  const authored = { sentence: 'Never have I seen mess', derivationStages: stages() };
+  const replay = prepareReplay({ ...structuredClone(authored), includePlayback: true });
+  assert.deepEqual([...invariants.checkMovementShownAsMovement(replay, authored), ...invariants.checkNoEarlyReveal(replay),
+    ...checkMovementUnrendered(replay, authored)], []);
+});
+
+test('members that move apart, or into a complex of another category, are not one complex', () => {
+  // The tense copy lands outside the new complex: two separate displacements remain.
+  const split = after();
+  const inverted = split[0].children[1].children[0];
+  inverted.children[0].children = [inverted.children[0].children[0], leaf('extra', 'Perf', undefined, { silent: true })];
+  split[0].children[1].children.push(leaf('tenseC', 'T', undefined, { lineageId: 'tns', silent: true }));
+  const read = forest => readDerivationStructuralMovement([...stages().slice(0, 2), stage(forest, [claim])])[2];
+  assert.ok(!read(split).displacements.some(d => d.sourceNodeId === 'finiteHead'));
+  const other = after();
+  other[0].children[1].children[0].children[0].label = 'Asp';
+  assert.ok(!read(other).displacements.some(d => d.sourceNodeId === 'finiteHead'));
+});
+
+test('the copy check counts a carried head as moved only when a path reaches a node containing it', () => {
+  // Saved German V2 (spellout-night 23-de-v2-object-fronting, stage 7): the
+  // T complex declares its lineage at its first copy and moves to C carrying
+  // the auxiliary; its one arrow already ends at the complex.
+  const authored = { sentence: 'Never have I seen mess', derivationStages: stages() };
+  const drawn = prepareReplay({ ...structuredClone(authored), includePlayback: true });
+  assert.deepEqual(checkMovementUnrendered(drawn, authored), []);
+  // Switched off, structure draws nothing: the carried auxiliary is reported.
+  const plain = withStructuralMovement('0', () => prepareReplay({ ...structuredClone(authored), includePlayback: true }));
+  assert.deepEqual(checkMovementUnrendered(plain, authored).filter(finding => finding.subject === '2:0')
+    .map(finding => finding.subtype), ['COPY_WITHOUT_PATH']);
+});
+
+describe('Retained heads', () => {
+  // Saved English past-affix lowering (spellout-v3-product t-en-possessive.sol,
+  // stage 4, "Mia's brother laughed."): the past affix leaves I and joins the
+  // verb head that already holds the root, beside it. Its labels are prose
+  // ("Past affix", "V root"), so no notation names the landing a head, and no
+  // new parent holds it: the copy appeared without an arrow.
+
+  const clause = (inflection, verbHead) => [{ id: 'clause', label: 'IP', children: [
+    { id: 'subject', label: 'DP', children: [leaf('mia', 'D', 'Mia')] },
+    { id: 'ibar', label: 'I′', children: [{ id: 'inflection', label: 'I [+finite, +past]', children: [inflection] },
+      { id: 'vp', label: 'VP', children: [{ id: 'vbar', label: 'V′', children: [{ id: 'verbHead', label: 'V', children: verbHead }] }] }] }] }];
+  const root = () => leaf('laughRoot', 'V root', 'laugh');
+  const before = () => clause(leaf('pastBase', 'Past affix', '-ed', { lineageId: 'past' }), [root()]);
+  const after = () => clause(leaf('pastTrace', 't_I', undefined, { lineageId: 'past', silent: true }),
+    [root(), leaf('pastLowered', 'Past affix', '-ed', { lineageId: 'past' })]);
+  // The saved claim's own fields; wording reads none of them as movement.
+  const claim = { relation: 'Past-affix lowering', anchors: { host: 'verbHead', loweredAffix: 'pastLowered', sourceTrace: 'pastTrace' },
+    priorAnchors: { sourceAffix: 'pastBase', targetHead: 'verbHead' }, values: { operation: 'PF affix lowering from I to V', tense: 'past' } };
+  const stages = () => [stage(before()), stage(after(), [claim])];
+  const paths = value => withStructuralMovement(value, () => compileRelationRenderPlan(stages())).frames[1].items
+    .filter(item => item.kind === 'trajectory' && item.relationRef.stageIndex === 1).map(item => `${item.sourceNodeId}->${item.targetNodeId}`);
+
+  test('a head joining a kept head beside its unchanged contents reads as head movement', () => {
+    const [displacement] = readStageDisplacements(before(), after()).displacements;
+    assert.deepEqual([displacement.sourceNodeId, displacement.targetNodeId, displacement.trajectoryKind], ['pastTrace', 'pastLowered', 'head']);
+    assert.deepEqual(paths('0'), [], 'wording alone draws no arrow');
+    assert.deepEqual(paths(), ['pastTrace->pastLowered']);
+    const authored = { sentence: "Mia laugh -ed", derivationStages: stages() };
+    const replay = prepareReplay({ ...structuredClone(authored), includePlayback: true });
+    assert.deepEqual([...invariants.checkMovementShownAsMovement(replay, authored), ...invariants.checkNoEarlyReveal(replay),
+      ...checkMovementUnrendered(replay, authored)], []);
+  });
+
+  test('a receiving head whose contents change, or a phrase-level receiver, does not read as a head landing', () => {
+    const changed = after();
+    changed[0].children[1].children[1].children[0].children[0].children[0].word = 'laughs';
+    assert.notEqual(readStageDisplacements(before(), changed).displacements[0]?.trajectoryKind, 'head');
+    const phrase = after(), host = phrase[0].children[1].children[1].children[0].children[0];
+    host.label = 'VP';
+    const earlier = before(); earlier[0].children[1].children[1].children[0].children[0].label = 'VP';
+    assert.notEqual(readStageDisplacements(earlier, phrase).displacements[0]?.trajectoryKind, 'head');
+    // In a forest of bare labels, V may be the phrase: this notation proves no
+    // head, and the reading stays the one main already gives.
+    const bare = tree => JSON.parse(JSON.stringify(tree).replaceAll('"IP"', '"I"').replaceAll('"I′"', '"I"').replaceAll('"VP"', '"V"')
+      .replaceAll('"V′"', '"V"').replaceAll('"DP"', '"D"'));
+    assert.notEqual(readStageDisplacements(bare(before()), bare(after())).displacements[0]?.trajectoryKind, 'head');
+  });
+});
+
+describe('Complex heads labelled by their host word', () => {
+  // Opus n3-37 (Dutch cross-serial verbs, claude-final-review opus-parts,
+  // stage 3): heads carry category labels, but each projection and the verb
+  // cluster carry the head's word. zwemmen adjoins to helpen, forming
+  // [helpen [V helpen] [V zwemmen]].
+  const leaf = (id, label, word, lineageId, silent) => ({ id, label, word, ...(lineageId ? { lineageId } : {}), ...(silent ? { silent } : {}), children: [] });
+  const swimPhrase = silent => ({ id: 'zwP', label: 'zwemmen', children: [leaf('marie', 'D', 'Marie'), leaf('zwemmen', 'V', 'zwemmen', 'L_zw', silent)] });
+  const stage = (workspaceForest, relations = []) => ({ statement: 'State', stageRecord: 'Authored state.', relations, workspaceForest });
+  const relation = { relation: 'headMovement', anchors: { source: 'zwemmen', landing: 'zwemmen2', host: 'helpen' } };
+  const stages = (clusterLabel = 'helpen') => [
+    stage([{ id: 'helP', label: 'helpen', children: [swimPhrase(false), leaf('helpen', 'V', 'helpen', 'L_help')] }]),
+    stage([{ id: 'helP', label: 'helpen', children: [swimPhrase(true), { id: 'cluster', label: clusterLabel, lineageId: 'L_cluster',
+      children: [leaf('helpen', 'V', 'helpen', 'L_help'), leaf('zwemmen2', 'V', 'zwemmen', 'L_zw')] }] }], [relation])
+  ];
+  const recover = derivation => recoverMovementEvidence(relation, derivation[1].workspaceForest, derivation[0].workspaceForest);
+
+  test('a complex labelled by its host\'s word is that host\'s head complex', () => {
+    const { movement, failure } = recover(stages());
+    assert.equal(failure, undefined);
+    assert.deepEqual([movement?.sourceNodeId, movement?.targetNodeId, movement?.trajectoryKind], ['zwemmen', 'zwemmen2', 'head']);
+    assert.deepEqual(movement.context, [{ key: 'host', nodeId: 'helpen', kind: 'head-landing' }]);
+    const record = { sentence: 'Marie helpen zwemmen', derivationStages: stages() };
+    const replay = prepareReplay({ ...structuredClone(record), includePlayback: true });
+    assert.deepEqual(checkMovementUnrendered(replay, record), []);
+    assert.ok(replay.relationRenderPlan.frames[1].items.some(item => item.kind === 'trajectory'
+      && item.sourceNodeId === 'zwemmen' && item.targetNodeId === 'zwemmen2'));
+  });
+
+  test('a parent bearing another word names no host', () => {
+    assert.notEqual(recover(stages('zwemmen')).movement?.trajectoryKind, 'head');
+  });
 });

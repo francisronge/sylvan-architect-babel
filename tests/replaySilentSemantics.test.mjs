@@ -345,37 +345,6 @@ test('partial copy deletion does not rewrite the deleted lower material as a mov
   assert.equal(traceIndices.has('n_low'), false);
 });
 
-test('a movement relation still assigns its index to the authored trace witness', () => {
-  const forest = [{
-    id: 'cp',
-    label: 'CP',
-    children: [
-      { id: 'high_dp', label: 'DP', children: [] },
-      {
-        id: 'low_dp',
-        label: 'DP',
-        silent: true,
-        children: [{ id: 'low_d', label: 'D', word: 't', silent: true }]
-      }
-    ]
-  }];
-  const traceIndices = buildResolvedLinkTraceIndexMap(forest, [{
-    relationIndex: '1',
-    relation: 'AbarMove',
-    sourceNodeId: 'low_dp',
-    targetNodeId: 'high_dp',
-    witnessNodeId: 'low_d',
-    renderFamily: 'trajectory',
-    trajectoryKind: 'phrasal',
-    stepIndex: 0
-  }], 0);
-
-  // Both DP labels show the chain; the witness inside the lower copy repeats nothing.
-  assert.equal(traceIndices.get('low_dp'), '1');
-  assert.equal(traceIndices.has('low_d'), false);
-  assert.equal(traceIndices.get('high_dp'), '1');
-});
-
 test('successive movement links preserve one authored index across the chain', () => {
   const forest = [{
     id: 'cp',

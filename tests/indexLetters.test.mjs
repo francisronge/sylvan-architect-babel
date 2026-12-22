@@ -11,7 +11,7 @@ import { bindRelationPlanFrame } from '../replay/relations/geometryBinding.ts';
 import { isPlanItemRevealed, planItemOwnsRelationMoment, planItemRelationRefs } from '../replay/relations/renderPlan.ts';
 import { indexHierarchyNodesByIdAndAliases } from '../replay/replayCanvas.ts';
 import { treeLabelRunsForStep } from '../replay/treeLabelRuns.ts';
-import { loadFixtureAnalyses } from './helpers/replayInvariantCorpus.mjs';
+import { fixtureRecord } from './helpers/replayInvariantCorpus.mjs';
 import { checkOneLetterPerLabel, frameStructure } from './helpers/replayInvariants.mjs';
 import { createSvgDom, descendants, select } from './helpers/svgDom.mjs';
 
@@ -157,8 +157,7 @@ test('a later restatement shares the binding path a movement relation drew, with
 test('a binding restated by another facet keeps its path, and the active claim holds the shared letter', () => {
   // A relative operator's movement chain earns operator binding; the next
   // relation restates it with binder and bound-trace roles (binding.dependency).
-  const record = loadFixtureAnalyses().records
-    .find(entry => entry.id === 'replay-regressions/workspace-historical-continuity.json#/cases/3').record;
+  const record = fixtureRecord('replay-regressions/workspace-historical-continuity.json#/cases/3');
   const replay = prepareReplay({ ...structuredClone(record), includePlayback: true });
   for (const [relationIndex, family] of [[1, 'scope.operator-variable'], [2, 'binding.dependency']]) {
     const current = moment(replay, 1, relationIndex);

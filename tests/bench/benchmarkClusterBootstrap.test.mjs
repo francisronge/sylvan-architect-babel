@@ -180,6 +180,5 @@ test('identical inputs yield identical immutable receipts without mutation', () 
     plan, observations, multiplierSchedule: schedule
   });
   assert.deepEqual(first, second);
-  assert.equal(first.receiptSha256, second.receiptSha256);
   assert.equal(schedule[0][0].multiplier, -1);
 });

@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-
 import { prepareReplay } from '../replay/prepareReplay.ts';
 import { recoverMovementEvidence } from '../replay/relations/movementEvidence.ts';
 import { checkMovementUnrendered } from './helpers/replayContractWarnings.mjs';
+import { compileRelationRenderPlan } from '../replay/relations/renderPlanCompiler.ts';
+import { dispatchRelationClaims } from '../replay/relations/tier2RelationDispatch.ts';
 
 const node = (id, label, children = [], extra = {}) => ({ id, label, children, ...extra });
 const word = (id, label, text, extra = {}) => node(id, label, [], { word: text, ...extra });
@@ -164,7 +165,7 @@ test('a government claim citing the head beside a hop an earlier claim draws ass
 });
 
 // Alone, the claim's own structure proves the hop, as it does without the head
-// field; the head it cites stays context (tests/keptLandingAttractingHead.test.mjs).
+// field; the head it cites stays context (tests/movementFirstCopyIdentity.test.mjs).
 test('without the earlier movement claim the government claim draws the hop its structure proves', () => {
   const record = government(false), replay = prepareReplay({ ...structuredClone(record), includePlayback: true });
   assert.deepEqual(replay.relationRenderPlan.frames[1].items.filter(item => item.kind === 'trajectory')
@@ -220,4 +221,236 @@ test('a chain inventory whose new hop no claim draws, or that lists a copy twice
     assert.ok(movementCodes(moment(replay, 1, relationIndex)).some(text => text.startsWith('MOVEMENT_ENDPOINTS_UNRESOLVED')));
     assert.ok(checkMovementUnrendered(replay, twice).some(found => found.subject === `1:${relationIndex}`));
   }
+});
+
+const leaf = (id, label, word = id, extra = {}) => ({ id, label, word, ...extra });
+const forests = {
+  theta: [{ id: 'vp', label: 'VP', children: [leaf('subject', 'DP'), { id: 'vbar', label: "V'", children: [
+    leaf('v', 'V'), leaf('object', 'DP'), leaf('pp', 'PP')] }] }],
+  feature: [{ id: 'cp', label: 'CP', children: [leaf('who', 'DP'), { id: 'cbar', label: "C'", children: [
+    leaf('c', 'C'), { id: 'ip', label: 'IP', children: [leaf('subject', 'NP'), leaf('infl', 'I')] }] }] }],
+  caseGovernment: [{ id: 'clause', label: 'IP', children: [leaf('subject', 'DP', 'Mia'), { id: 'ibar', label: 'I′', children: [
+    { id: 'inflection', label: 'I⁰', silent: true },
+    { id: 'vp', label: 'VP', children: [leaf('verb', 'V', 'read'), leaf('object', 'NP', 'books')] }] }] }],
+  control: [{ id: 'tp', label: 'TP', children: [leaf('mia', 'DP', 'Mia'), { id: 'vp', label: 'VP', children: [
+    leaf('tried', 'V', 'tried'), { id: 'cp', label: 'CP', children: [
+      leaf('pro', 'DP', 'PRO', { silent: true }), leaf('leave', 'VP', 'to leave')] }] }] }]
+};
+const drawn = (forest, relation) => compileRelationRenderPlan([{ statement: '', stageRecord: '', relations: [relation], workspaceForest: forests[forest] }])
+  .frames[0].items.filter(item => item.kind !== 'fallback').map(item => item.kind);
+
+// Each reading this branch adds drew these negated claims on 0cef8c7, which main
+// leaves neutral. A word of the name or of a value from the existing denial list
+// (`DENIED_OR_UNSET`) keeps them neutral; `concord mismatch` stays neutral because
+// concord does not head its name, and since 29 Oct 2026 also because mismatch is
+// a denial word.
+const negated = [
+  ['theta', { relation: 'no theta assignment', anchors: { assigner: 'v', argument: ['object'] }, values: { argument: ['Theme'] } }],
+  ['theta', { relation: 'no theta assignment', anchors: { predicate: 'v', agent: 'subject', theme: 'object' }, values: { roles: ['Agent', 'Theme'] } }],
+  ['feature', { relation: 'failed spec-head agreement', anchors: { head: 'infl', specifier: 'subject' }, values: { person: '3', number: 'sg' } }],
+  ['feature', { relation: 'failed spec-head agreement', anchors: { head: 'c', specifier: 'who' }, values: { feature: '+wh' } }],
+  ['feature', { relation: 'concord mismatch', anchors: { controller: 'subject', target: 'infl' }, values: { number: 'sg' } }],
+  ['feature', { relation: 'no feature checking', anchors: { head: 'c', specifier: 'who' }, values: { feature: '+wh' } }],
+  ['theta', { relation: 'theta assignment not established', anchors: { assigner: 'v', argument: ['object'] }, values: { argument: ['Theme'] } }],
+  ['theta', { relation: 'theta assignment not established', anchors: { predicate: 'v', agent: 'subject', theme: 'object' }, values: { roles: ['Agent', 'Theme'] } }]
+];
+
+test('a negated claim stays neutral under every reading this branch adds', () => {
+  for (const [forest, relation] of negated) assert.deepEqual(drawn(forest, relation), [], relation.relation);
+});
+
+test('a denying value keeps the added readings neutral, as a denying name does', () => {
+  for (const [forest, relation] of [
+    ['theta', { relation: 'theta-marking', anchors: { assigner: 'v', recipient: 'object' }, values: { role: 'Theme', status: 'failed' } }],
+    ['theta', { relation: 'UnregisteredAnalysis', anchors: { assigner: 'v', argument: ['object'] }, values: { argument: ['Theme'], status: 'failed' } }],
+    ['feature', { relation: 'spec-head agreement', anchors: { head: 'infl', specifier: 'subject' }, values: { person: '3', number: 'sg', status: 'failed' } }],
+    ['feature', { relation: 'spec-head agreement', anchors: { head: 'c', specifier: 'who' }, values: { feature: '+wh', checked: 'no' } }],
+    ['feature', { relation: 'failed concord', anchors: { controller: 'subject', target: 'infl' }, values: { number: 'sg' } }],
+    ['caseGovernment', { relation: 'no government and Case licensing', anchors: { governor: 'verb', governee: 'object' }, values: { case: 'accusative' } }],
+    ['control', { relation: 'control', anchors: { controller: 'mia', controllee: 'pro' }, values: { status: 'failed' } }]
+  ]) assert.deepEqual(drawn(forest, relation), [], `${relation.relation} ${JSON.stringify(relation.values)}`);
+});
+
+test('the same claims stated positively still draw', () => {
+  for (const [forest, relation] of [
+    ['theta', { relation: 'theta assignment', anchors: { predicate: 'v', agent: 'subject', theme: 'object' }, values: { roles: ['Agent', 'Theme'] } }],
+    ['theta', { relation: 'theta-marking', anchors: { assigner: 'v', recipient: 'object' }, values: { role: 'Theme' } }],
+    ['feature', { relation: 'spec-head agreement', anchors: { head: 'infl', specifier: 'subject' }, values: { person: '3', number: 'sg' } }],
+    ['feature', { relation: 'feature checking', anchors: { head: 'c', specifier: 'who' }, values: { feature: '+wh' } }],
+    ['feature', { relation: 'subject-verb concord', anchors: { controller: 'subject', target: 'infl' }, values: { number: 'sg' } }],
+    ['caseGovernment', { relation: 'government and Case licensing', anchors: { governor: 'verb', governee: 'object' }, values: { case: 'accusative' } }],
+    ['control', { relation: 'control', anchors: { controller: 'mia', controllee: 'pro' } }]
+  ]) assert.notDeepEqual(drawn(forest, relation), [], relation.relation);
+});
+
+// Each word added to the denial list on 29 Oct 2026 drew its claim on main.
+const agreement = { head: 'infl', specifier: 'subject' }, whChecking = { head: 'c', specifier: 'who' };
+const deniedByAddedWord = [
+  ['mismatch', ['feature', { relation: 'spec-head agreement mismatch', anchors: agreement, values: { person: '3', number: 'sg' } }]],
+  ['mismatches', ['feature', { relation: 'spec-head agreement', anchors: agreement, values: { person: '3', number: 'sg', note: 'person mismatches' } }]],
+  ['mismatched', ['feature', { relation: 'mismatched spec-head agreement', anchors: whChecking, values: { feature: '+wh' } }]],
+  ['violation', ['theta', { relation: 'theta assignment violation', anchors: { predicate: 'v', agent: 'subject', theme: 'object' }, values: { roles: ['Agent', 'Theme'] } }]],
+  ['violations', ['theta', { relation: 'theta-marking', anchors: { assigner: 'v', recipient: 'object' }, values: { role: 'Theme', note: 'theta criterion violations' } }]],
+  ['violated', ['feature', { relation: 'spec-head agreement', anchors: agreement, values: { person: '3', number: 'sg', status: 'violated' } }]],
+  ['violates', ['feature', { relation: 'feature checking', anchors: whChecking, values: { feature: '+wh', note: 'violates the wh-criterion' } }]],
+  ['never', ['theta', { relation: 'theta assignment never established', anchors: { assigner: 'v', argument: ['object'] }, values: { argument: ['Theme'] } }]],
+  ['lack', ['feature', { relation: 'lack of feature checking', anchors: whChecking, values: { feature: '+wh' } }]],
+  ['lacks', ['control', { relation: 'control', anchors: { controller: 'mia', controllee: 'pro' }, values: { status: 'PRO lacks a controller' } }]],
+  ['lacking', ['caseGovernment', { relation: 'lacking government and Case licensing', anchors: { governor: 'verb', governee: 'object' }, values: { case: 'accusative' } }]],
+  ['unchecked', ['feature', { relation: 'feature checking', anchors: whChecking, values: { feature: '+wh', note: 'the feature remains unchecked' } }]]
+];
+// The same claim without its denying wording: the name loses the word and the
+// value stating it is dropped.
+const withoutDenial = ([forest, relation]) => [forest, {
+  ...relation,
+  relation: relation.relation.replace(/^(?:mismatched |lack of |lacking )|(?: mismatch| violation| never established)$/u, ''),
+  values: Object.fromEntries(Object.entries(relation.values).filter(([key]) => key !== 'status' && key !== 'note'))
+}];
+const describe = ([forest, relation]) => `${forest}: ${relation.relation} ${JSON.stringify(relation.values)}`;
+
+test('each added denial word keeps its claim neutral', () => {
+  assert.deepEqual(deniedByAddedWord.filter(([, claim]) => drawn(...claim).length).map(([word]) => word), []);
+});
+
+test('the same claims without the added word draw, as do claims with near positive words', () => {
+  const positive = [
+    ...deniedByAddedWord.map(([, claim]) => withoutDenial(claim)),
+    ['feature', { relation: 'spec-head agreement', anchors: agreement, values: { person: '3', number: 'sg', note: 'person checked' } }],
+    ['feature', { relation: 'feature checking', anchors: whChecking, values: { feature: '+wh', note: 'the feature is checked' } }],
+    ['feature', { relation: 'matching spec-head agreement', anchors: agreement, values: { person: '3', number: 'sg' } }],
+    ['feature', { relation: 'spec-head agreement matched', anchors: agreement, values: { person: '3', number: 'sg' } }]
+  ];
+  assert.deepEqual(positive.filter(claim => !drawn(...claim).length).map(describe), []);
+});
+
+const forest = [
+  { id: 'negative', label: 'Neg', word: 'なかっ' },
+  { id: 'condition', label: 'T[past]', word: 'た' },
+  { id: 'topic', label: 'DP', children: [{ id: 'noun', label: 'N', word: 'books' }] },
+  { id: 'pronoun', label: 'D[pronominal]', silent: true },
+  { id: 'topicHead', label: 'Top', silent: true },
+  { id: 'quantifier', label: 'Q', word: 'all' },
+  { id: 'finite', label: 'I', silent: true }
+];
+const dispatch = (relation, currentForest = forest) => dispatchRelationClaims({
+  relation, currentForest, stageIndex: 0, relationIndex: 0
+});
+const items = (relation, workspaceForest = forest) => compileRelationRenderPlan([
+  { statement: '', stageRecord: '', workspaceForest, relations: [relation] }
+]).frames[0].items;
+const facet = (relation, kind, currentForest) => dispatch(relation, currentForest).facets.find(f => f.recipe.id === kind);
+const allomorph = {
+  relation: 'contextual negative allomorphy',
+  anchors: { conditioner: 'condition', negative: 'negative' },
+  values: { inputAssociation: 'なかっ corresponds collectively to なか and っ', realization: 'ない → なかっ before past た' }
+};
+
+test('an allomorphy claim names one lexical host and keeps its conditional form literal', () => {
+  const original = structuredClone(allomorph), drawn = items(allomorph);
+  const plate = drawn.find(i => i.tier2FacetId === 'pf.structured');
+  assert.deepEqual(plate.anchorNodeIds, ['negative']);
+  assert.deepEqual(plate.rows, [{ label: 'realization', value: original.values.realization }]);
+  assert(!drawn.some(i => i.tier2FacetId === 'pf.rewrite'), 'a single current host does not establish two rewrite occurrences');
+  assert.deepEqual(facet(allomorph, 'pf.structured').evaluation.consumedEvidence, [
+    { field: 'anchors', key: 'negative', itemIndices: [0] }, { field: 'values', key: 'realization', itemIndices: [0] }
+  ]);
+  const neutral = drawn.find(i => i.kind === 'fallback').relationRef;
+  assert.deepEqual(neutral.anchors, { conditioner: 'condition' });
+  assert.deepEqual(neutral.values, { inputAssociation: original.values.inputAssociation });
+  assert.deepEqual(allomorph, original);
+});
+
+test('named realization hosts are independent of language, IDs and field order', () => {
+  const r = { relation: 'conditioned adjectival allomorphy',
+    anchors: { adjectival: 'form', conditioner: 'environment' }, values: { realization: 'A → B in this environment' } };
+  const f = [{ id: 'environment', label: 'D', word: 'the' }, { id: 'form', label: 'A', word: 'B' }];
+  assert.deepEqual(items(r, f).find(i => i.tier2FacetId === 'pf.structured').anchorNodeIds, ['form']);
+  assert(!facet({ ...r, relation: 'an observation about adjectival forms' }, 'pf.structured', f));
+});
+
+test('a named allomorph is not inferred from a missing, silent, nonlexical or ambiguous host', () => {
+  for (const changed of [
+    forest.filter(n => n.id !== 'negative'), [...forest, { id: 'negative', label: 'Neg', word: 'x' }],
+    forest.map(n => n.id === 'negative' ? { ...n, silent: true } : n),
+    forest.map(n => n.id === 'negative' ? { id: n.id, label: 'NegP', children: [{ id: 'inner', label: 'Neg', word: 'x' }] } : n),
+    forest.map(n => n.id === 'negative' ? { id: n.id, label: 'Neg' } : n)
+  ]) assert(!facet(allomorph, 'pf.structured', changed));
+  for (const r of [
+    { ...allomorph, anchors: { conditioner: 'condition' } },
+    { ...allomorph, anchors: { ...allomorph.anchors, verb: 'condition' } },
+    { ...allomorph, anchors: { ...allomorph.anchors, negative: ['negative', 'condition'] } },
+    ...['failed', 'blocked', 'pending', 'not established'].map(status => ({ ...allomorph, values: { ...allomorph.values, status } })),
+    ...['No', 'Possible', 'Failed', 'Required'].map(prefix => ({ ...allomorph, relation: `${prefix} ${allomorph.relation}` }))
+  ]) assert(!items(r).some(i => i.tier2FacetId === 'pf.structured'
+    && i.anchorNodeIds.includes('negative')), JSON.stringify(r));
+});
+
+const topicReference = {
+  relation: 'Topic–subject anaphoric dependency',
+  anchors: { pronominalSubject: 'pronoun', topic: 'topic', topicHead: 'topicHead' },
+  values: { dependency: 'base-generated topic identifies a distinct null subject', agreementCompatibility: 'feminine singular' }
+};
+
+test('explicit anaphoric reference uses coindices without asserting a binding path or copy chain', () => {
+  for (const r of [topicReference, {
+    relation: 'Syntactic topic-resumption dependency',
+    anchors: { quantifier: 'quantifier', resumptive: 'pronoun', topic: 'topic', topicLicensor: 'topicHead' },
+    values: { construction: 'clitic left dislocation', interpretation: 'the pronoun denotes the topic referent' }
+  }]) {
+    const original = structuredClone(r), drawn = items(r);
+    const index = drawn.find(i => i.familyId === 'coreference.coindex');
+    assert.deepEqual(index.nodeIds, ['topic', 'pronoun']);
+    assert(!drawn.some(i => ['binding.dependency', 'identity.occurrences'].includes(i.tier2FacetId)));
+    assert.deepEqual(r, original);
+    assert.deepEqual(drawn.find(i => i.kind === 'fallback').relationRef.values, r.values);
+    assert.equal(facet(r, 'coreference.coindex').evaluation.consumedEvidence.length, 2);
+  }
+});
+
+test('reference roles alone, denied associations and competing referents earn no coindex', () => {
+  for (const r of [
+    { ...topicReference, relation: 'Topic and subject configuration' },
+    ...['No', 'Possible', 'Failed', 'Pending'].map(prefix => ({ ...topicReference, relation: `${prefix} ${topicReference.relation}` })),
+    { ...topicReference, values: { status: 'failed' } },
+    { ...topicReference, anchors: { ...topicReference.anchors, antecedent: 'noun' } },
+    { ...topicReference, anchors: { ...topicReference.anchors, pronoun: 'noun' } },
+    { ...topicReference, anchors: { topic: 'topic', pronominalSubject: 'missing' } },
+    { ...topicReference, anchors: { topic: 'topic', pronominalSubject: 'topic' } }
+  ]) assert(!facet(r, 'coreference.coindex'), JSON.stringify(r));
+  assert(!facet(topicReference, 'coreference.coindex', forest.map(n => n.id === 'pronoun' ? { ...n, label: 'T' } : n)));
+});
+
+test('a qualified subject owns its features without turning default agreement into successful agreement', () => {
+  const r = { relation: 'Default finite agreement', anchors: { finiteHead: 'finite', quirkySubject: 'topic' },
+    values: { agreementStatus: 'default; the dative DP is not a nominative agreement controller',
+      finiteFeatures: 'present, third-person singular', subjectFeatures: 'dative plural' } };
+  const drawn = items(r);
+  assert.deepEqual(drawn.filter(i => i.tier2FacetId === 'plaque.structured').map(i => [i.anchorNodeIds, i.rows]), [
+    [['finite'], [{ label: 'finiteFeatures', value: 'present, third-person singular' }]],
+    [['topic'], [{ label: 'subjectFeatures', value: 'dative plural' }]]
+  ]);
+  assert(!drawn.some(i => i.kind === 'directed-path'));
+  const residual = drawn.find(i => i.kind === 'fallback').relationRef;
+  assert.deepEqual(residual.values, { agreementStatus: r.values.agreementStatus });
+  for (const anchors of [{ finiteHead: 'finite', lowerSubject: 'topic' },
+    { ...r.anchors, subject: 'pronoun' }, { finiteHead: 'finite', quirkySubject: 'missing' }]) {
+    assert(!items({ ...r, anchors }).some(i => i.tier2FacetId === 'plaque.structured'
+      && i.rows.some(row => row.label === 'subjectFeatures')));
+  }
+});
+
+test('a named object-clitic claim associates its pronominal features independently of the theta role', () => {
+  const r = { relation: 'Object-clitic licensing', anchors: { inflectedVerb: 'negative', pronominalArgument: 'pronoun' },
+    values: { objectFeatures: 'third person feminine singular', implementation: 'the suffix licenses a silent pronoun' } };
+  const plate = items(r).find(i => i.tier2FacetId === 'plaque.structured');
+  assert.deepEqual(plate.anchorNodeIds, ['pronoun']);
+  assert.deepEqual(plate.rows, [{ label: 'objectFeatures', value: r.values.objectFeatures }]);
+  assert(!items(r).some(i => i.kind === 'directed-path'));
+  for (const changed of [
+    { ...r, relation: 'argument licensing' }, { ...r, relation: 'No object-clitic licensing' },
+    { ...r, relation: 'Possible object-clitic licensing' },
+    { ...r, anchors: { ...r.anchors, resumptiveClitic: 'noun' } },
+    { ...r, anchors: { ...r.anchors, pronominalArgument: 'missing' } }
+  ]) assert(!items(changed).some(i => i.tier2FacetId === 'plaque.structured'
+    && i.rows.some(row => row.label === 'objectFeatures')));
 });

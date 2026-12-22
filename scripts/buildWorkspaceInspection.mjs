@@ -21,7 +21,7 @@ const result = await build({
   entryPoints: ['contractQualification/WorkspaceInspection.tsx'],
   bundle: true, write: false, outfile: 'inspection.js', format: 'iife',
   jsx: 'automatic', minify: true,
-  define: { 'process.env.NODE_ENV': '"production"' },
+  define: { 'process.env.NODE_ENV': '"production"', 'import.meta.env.DEV': 'false' },
   loader: { '.woff': 'dataurl', '.woff2': 'dataurl' },
   plugins: [inlineWorkerPlugin(), { name: 'production-styles', setup(builder) {
     builder.onLoad({ filter: /styles\.css$/ }, async ({ path: file }) => {

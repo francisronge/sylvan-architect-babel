@@ -59,7 +59,8 @@ export type BoundDomainEllipse = {
   cy: number;
   rx: number;
   ry: number;
-  outcome: 'licensed' | 'failed';
+  /** Absent when the authored binding claim supplied no judgment. */
+  outcome?: 'licensed' | 'failed';
   itemIndex: number;
 };
 

@@ -54,8 +54,8 @@ const translated = (rect: PlaqueRect, x: number, y: number): PlaqueRect => ({
 });
 const collision = (a: PlaqueRect, b: PlaqueRect) => Math.min(a.x + a.width, b.x + b.width) > Math.max(a.x, b.x) + 1e-6
   && Math.min(a.y + a.height, b.y + b.height) > Math.max(a.y, b.y) + 1e-6
-  && (!a.curve || cubicIntersectsRect(a.curve, b, a.curvePadding))
-  && (!b.curve || cubicIntersectsRect(b.curve, a, b.curvePadding));
+  && (!a.curve || cubicIntersectsRect(a.curve, b, a.curvePadding ?? 0))
+  && (!b.curve || cubicIntersectsRect(b.curve, a, b.curvePadding ?? 0));
 /** Whether some pair of the two box lists can satisfy `collision`: it requires
  * `min(right) > max(left) + 1e-6` on both axes, which no pair meets when the
  * lists' extents fail it. NaN extents never rule a pair out. */
@@ -64,7 +64,9 @@ const mayCollide = (a: readonly PlaqueRect[], b: readonly PlaqueRect[]) => {
   return !(Math.min(left.right, right.right) <= Math.max(left.left, right.left) + 1e-6
     || Math.min(left.bottom, right.bottom) <= Math.max(left.top, right.top) + 1e-6);
 };
-const median = (values: readonly number[]) => [...values].sort((a, b) => a - b)[Math.floor(values.length / 2)];
+const median = (values: readonly number[]): number => values.length
+  ? [...values].sort((a, b) => a - b)[Math.floor(values.length / 2)] ?? 0
+  : 0;
 // Contour obstacle lists are immutable; a serial names each one in exact keys.
 const serials = new WeakMap<readonly PlaqueRect[], number>();
 let nextSerial = 0;

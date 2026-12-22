@@ -30,7 +30,7 @@ export const EmptyWorkspace: React.FC = () => (
 );
 
 /** One button per analysis when the model returned more than one. */
-export const ParseChoices: React.FC<{ count: number; active: number; onChoose: (index: number) => void }> = ({ count, active, onChoose }) => (
+export const ParseChoices: React.FC<{ count: number; active: number; names?: (string | undefined)[]; onChoose: (index: number) => void }> = ({ count, active, names, onChoose }) => (
   <div data-babel-tree-controls="top" className="absolute top-6 left-1/2 -translate-x-1/2 z-40 flex flex-col items-center gap-2">
     <div className="flex max-w-[min(92vw,64rem)] flex-wrap items-center justify-center gap-2 p-1 rounded-2xl border border-white/10 bg-black/50 backdrop-blur-lg shadow-2xl">
       {Array.from({ length: count }, (_, parseIndex) => (
@@ -44,7 +44,7 @@ export const ParseChoices: React.FC<{ count: number; active: number; onChoose: (
               : 'text-white/60 hover:text-emerald-300'
           }`}
         >
-          Parse {parseIndex + 1}
+          {names?.[parseIndex] || 'Parse ' + (parseIndex + 1)}
         </button>
       ))}
     </div>

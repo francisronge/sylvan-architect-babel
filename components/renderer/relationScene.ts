@@ -9,6 +9,7 @@ import {
   type Rect
 } from '../../replay/relations/overlayGeometry.ts';
 import { drawnPlaque, projectPlaqueLayout } from '../../replay/relations/plaquePlacement.ts';
+import type { PlaqueTextMeasure } from '../../replay/relations/plaqueTextLayout.ts';
 import { projectVisibleAnchorSetOrganization } from '../../replay/relations/relationFrame.ts';
 import type { RelationRenderPlan } from '../../replay/relations/renderPlan.ts';
 import { scopeDomainPaint } from '../../replay/relations/scopeDomainPaint.ts';
@@ -62,6 +63,7 @@ interface RelationSceneContext {
   getReplayRenderedTerminalText: (d: HierNode) => string;
   getReplayRenderedCategoryLines: (d: HierNode) => string[];
   measureCategoryText: (text: string) => number;
+  measurePlaqueText?: PlaqueTextMeasure;
   replayPlaqueLayout: ReturnType<typeof projectPlaqueLayout>;
   replayVisibleNodeIdSet: Set<string> | null;
   playedRelationIndices: Set<number> | null;
@@ -100,6 +102,7 @@ export function paintRelationScene({
   getReplayRenderedTerminalText,
   getReplayRenderedCategoryLines,
   measureCategoryText,
+  measurePlaqueText,
   replayPlaqueLayout,
   replayVisibleNodeIdSet,
   playedRelationIndices,
@@ -268,10 +271,11 @@ export function paintRelationScene({
       relationNameFor: ref => ref.stageIndex === activeDerivationFrameIndex ? stageRelations?.[ref.relationIndex]?.relation : undefined,
       ...(badgeObstacles ? { badgeObstacles } : {})
     };
-    const boundFrame = withPlaqueTextMeasure(svg, measurePlaqueText => bindRelationPlanFrame(
+    const bind = (measureText: PlaqueTextMeasure) => bindRelationPlanFrame(
       displayedRelationPlan, activeDerivationFrameIndex, framePositionFor,
-      { ...bindOptions, plaqueTextLayout: { measureText: measurePlaqueText } }
-    ));
+      { ...bindOptions, plaqueTextLayout: { measureText } }
+    );
+    const boundFrame = measurePlaqueText ? bind(measurePlaqueText) : withPlaqueTextMeasure(svg, bind);
     const fallbackPlacement = createFallbackPlacement({ fallbackMeasurements, boundFrame, markerScale, badgeGap, frameMaxNodeY, animated, usesDerivationFrames, g, direction: treeDirection,
       placeAnchorSetBadges: fittedScale => bindAnchorSetBadges(displayedRelationPlan, activeDerivationFrameIndex, framePositionFor,
         { ...bindOptions, markerScale: fittedScale }) });

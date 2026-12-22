@@ -3,6 +3,33 @@ import path from 'node:path';
 import { channel } from 'node:diagnostics_channel';
 import { qualificationTransportError } from './telemetry.js';
 
+// Diagnostics can overlap during the qualification suite. Keep one process
+// hook for all live journals so concurrent runs do not accumulate listeners or
+// trigger Node's MaxListeners warning. Hooks are removed again when the last
+// journal closes.
+const activeJournals = new Set();
+let processHooks;
+
+const ensureProcessHooks = () => {
+  if (processHooks) return;
+  const uncaught = error => {
+    for (const journal of activeJournals) journal.uncaught(error);
+  };
+  const exiting = code => {
+    for (const journal of activeJournals) journal.exiting(code);
+  };
+  processHooks = { uncaught, exiting };
+  process.on('uncaughtExceptionMonitor', uncaught);
+  process.on('exit', exiting);
+};
+
+const releaseProcessHooks = () => {
+  if (activeJournals.size || !processHooks) return;
+  process.removeListener('uncaughtExceptionMonitor', processHooks.uncaught);
+  process.removeListener('exit', processHooks.exiting);
+  processHooks = undefined;
+};
+
 // A request-local journal survives a killed runner. It records transport metadata,
 // never request headers, bodies, credentials, arbitrary errors or SSE text.
 export const createTransportDiagnostics = ({ directory, endpoint, client, snapshot,
@@ -51,10 +78,12 @@ export const createTransportDiagnostics = ({ directory, endpoint, client, snapsh
       if (requests.has(request)) append(type, qualificationTransportError(error));
     });
   }
-  const uncaught = error => append('uncaught-exception', qualificationTransportError(error));
-  const exiting = code => { if (!disposed) { checkpoint('process-exit'); append('exit-status', { code, transportStatus: result }); } };
-  process.on('uncaughtExceptionMonitor', uncaught);
-  process.on('exit', exiting);
+  const journal = {
+    uncaught(error) { if (!disposed) append('uncaught-exception', qualificationTransportError(error)); },
+    exiting(code) { if (!disposed) { checkpoint('process-exit'); append('exit-status', { code, transportStatus: result }); } }
+  };
+  ensureProcessHooks();
+  activeJournals.add(journal);
   append('diagnostics-start', { schemaVersion: 1, endpoint: target.origin + target.pathname, client,
     proxyEnvironmentPresent: ['HTTP_PROXY', 'HTTPS_PROXY', 'ALL_PROXY', 'NO_PROXY'].some(k => Boolean(process.env[k])),
     proxyPolicy: 'dedicated Undici Agent; no environment proxy agent',
@@ -76,10 +105,10 @@ export const createTransportDiagnostics = ({ directory, endpoint, client, snapsh
       disposed = true;
       clearInterval(heartbeat);
       subscriptions.forEach(unsubscribe => unsubscribe());
-      process.removeListener('uncaughtExceptionMonitor', uncaught);
-      process.removeListener('exit', exiting);
       checkpoint('diagnostics-final');
       append('diagnostics-close', { transportStatus: result });
+      activeJournals.delete(journal);
+      releaseProcessHooks();
     }
   };
 };

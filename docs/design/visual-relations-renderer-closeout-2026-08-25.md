@@ -36,7 +36,7 @@ Drawing paint is owned by the renderer in
 [`relation-visuals.css`](../../components/renderer/relation-visuals.css). The app
 imports it and the Tier-2 review build includes it. Both Orchard pages link the
 research site's exact copy, which `npm run orchard:build` refreshes and
-`tests/relationVisualStyles.test.mjs` compares byte for byte.
+`tests/orchardAppParity.test.mjs` compares byte for byte.
 A card's Replay chrome (header, panel, canvas) is the app's own as well: the
 build writes `replay-chrome.css`, the app's `styles.css` and Tailwind utilities
 confined to a card mount, which `tests/orchardAppParity.test.mjs` rebuilds and

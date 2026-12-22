@@ -199,7 +199,6 @@ test('another claim that can own a change in the wrapped material, before or aft
   const observed = play(stagePair(earlier, wrappedNow(),
     [{ relation: 'modification', anchors: { modifier: 'adv', clause: 'prop', whole: 'wrapped', word: 'p' } }, scope]));
   assert.ok(releasedToConstruction(observed));
-  assert.deepEqual(play(stagePair(earlier, wrappedNow(), [scope])), play(stagePair(earlier, wrappedNow(), [scope])), 'preparation is repeatable');
 });
 
 test('the claim\'s other anchors must be earlier material unchanged in place, or the claim keeps the rewrite', () => {

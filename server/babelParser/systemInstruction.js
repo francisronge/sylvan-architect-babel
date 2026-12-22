@@ -47,8 +47,8 @@ Stages
 Build the derivation forward. Each stage records the complete syntactic workspace after the operations described in stageRecord.${completeStructure(framework)} The last stage contains the completed analysis of the input.
 An occurrence moves only from a position that an earlier stage already shows. Several operations may share a stage. Babel replays a stage's relations in the order they are listed; if the analysis needs an order that this cannot show, record the intermediate workspace as a separate stage rather than describing it only in prose. An unchanged workspace needs a sentence-specific reason within the analysis for the new stage.
 Each stage has these five required fields, written in this order:
-- statement: a nonblank string naming what the stage establishes.
-- stageRecord: a nonblank prose string explaining the operations, their order, and why the resulting state follows within the analysis. ${stageRecordFocus(framework)} Do not mention node ids, field names or how the JSON encodes the analysis.
+- statement: a nonblank, concise stage caption naming what the stage establishes. It is the short heading for this stage, so do not use it as the full explanation.
+- stageRecord: a nonblank prose string giving the fuller explanation of the operations, their order, and why the resulting state follows within the analysis. ${stageRecordFocus(framework)} It is the stage detail shown beneath the caption. Do not mention node ids, field names or how the JSON encodes the analysis.
 - relations: an array of relations introduced or changed in this stage. Record each relation once, in the stage where it is established; list it again in a later stage only if the analysis changes it.
 - workspace: an array of node ids naming the root of every currently active syntax tree or separate syntax object after these operations.
 - nodes: the syntax this stage introduces or changes, written as trees, defined below.

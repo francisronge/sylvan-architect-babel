@@ -2,10 +2,24 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import * as d3 from 'd3';
 import { applyVizIds, getNodeId } from '../replay/displayIdentity.ts';
-import { collectTreeInkMeasurements, createTreeBranchInk, createTreeInkCache, treeInkObstacles, prepareTreeInkSubtrees } from '../replay/treeInkGeometry.ts';
+import {
+  collectTreeInkMeasurements,
+  createTreeBranchInk,
+  createTreeInkCache,
+  treeInkObstacles,
+  prepareTreeInkSubtrees
+} from '../replay/treeInkGeometry.ts';
 import { visibleComponentNodes } from '../replay/visibleComponent.ts';
 import { plaqueTreeObstacles } from '../replay/relations/plaquePlacement.ts';
-import { REPLAY_GENERATED_TERMINAL_GLYPHS, formatIndexedSurfaceForDisplayValue } from '../replay/replaySurfaceNotation.ts';
+import {
+  REPLAY_GENERATED_TERMINAL_GLYPHS,
+  formatIndexedSurfaceForDisplayValue
+} from '../replay/replaySurfaceNotation.ts';
+import { categoryTextLayout } from '../replay/categoryTextLayout.ts';
+import { treeInkMetricKey } from '../replay/treeInkMetricKey.ts';
+import { buildStageCoordinateReservations } from '../replay/stageCoordinates.ts';
+import { createTreeInkTextMeasure } from '../components/treeInkTextMeasure.ts';
+import { TERMINAL_FONT, TERMINAL_INDEX_FONT } from '../replay/rendererMetrics.ts';
 
 const widths = text => [...text].length * 20;
 const metrics = (text, style) => ({ width: widths(text), left: 0, right: widths(text),
@@ -189,4 +203,157 @@ test('a glyph wider than the old word reserve keeps that entire conservative env
   const key = `${getNodeId(current[1])}:terminal`;
   assert.deepEqual(after.find(rect => rect.connectorAttachment === key), old.find(rect => rect.connectorAttachment === key));
   assert.equal(after.find(rect => rect.terminalStemNodeId).height, 130);
+});
+
+const measureCategoryText = text => [...text].length * 45;
+const measureTreeInk = (text, style) => ({ width: [...text].length * 20,
+  left: -2, right: [...text].length * 20 + 2,
+  ascent: style.startsWith('category') ? 32 : 40,
+  descent: style.endsWith('index') ? 32 : 12,
+  fontAscent: 44, fontDescent: 16 });
+const forest = () => {
+  const canvas = { id: 'workspace', label: '', replayOrigin: { kind: 'workspace' }, children: [
+    { id: 'left', label: 'AAA BBB CCC', word: 'word' },
+    { id: 'right', label: 'T (past, finite, agreement)', word: 'traces₁' }
+  ] };
+  const steps = [{ replayFrameIndex: 0, replayStageStepIndex: 0, replayKind: 'macro', operation: 'Stage',
+    replayCanvasData: canvas, replayVisibleNodeIds: ['left', 'right'] }];
+  return { canvas, steps };
+};
+const textKey = (text, style) => JSON.stringify([text, style]);
+
+for (const direction of ['ltr', 'rtl']) test(`${direction}: equal painted ink reuses geometry after collecting all worker probes`, () => {
+  const { canvas, steps } = forest(), saved = JSON.stringify(steps), size = [500, 500];
+  const plan = (measureInk, measureWidth = measureCategoryText) => buildStageCoordinateReservations(
+    steps, 0, size, () => size, direction, measureWidth, measureInk).get(canvas);
+  const painted = plan(measureTreeInk), widths = new Map(), glyphs = new Map();
+  const collectWidths = text => { const width = measureCategoryText(text); widths.set(text, width); return width; };
+  const collectGlyphs = (text, style) => {
+    const metrics = measureTreeInk(text, style); glyphs.set(textKey(text, style), metrics); return metrics;
+  };
+  assert.equal(plan(collectGlyphs, collectWidths), painted, 'matching metric values share the reserved maps');
+  const requiredWidth = text => { assert(widths.has(text), `missing category probe ${text}`); return widths.get(text); };
+  const requiredGlyph = (text, style) => {
+    assert(glyphs.has(textKey(text, style)), `missing glyph probe ${textKey(text, style)}`);
+    return glyphs.get(textKey(text, style));
+  };
+  for (const node of [canvas, ...canvas.children]) {
+    assert.deepEqual(collectTreeInkMeasurements(node.label, node.word, requiredWidth, requiredGlyph),
+      collectTreeInkMeasurements(node.label, node.word, measureCategoryText, measureTreeInk));
+  }
+  assert.equal(new Set([...glyphs.keys()].map(key => JSON.parse(key)[1])).size, 4, 'both glyph and index styles reach the worker');
+  assert.notEqual(plan((text, style) => ({ ...measureTreeInk(text, style), left: -22 })), painted,
+    'equal text advances with different glyph edges must invalidate the planner');
+  assert.notEqual(plan((text, style) => ({ ...measureTreeInk(text, style), fontAscent: 100 })), painted,
+    'terminal vertical font metrics must invalidate the planner');
+  assert.notEqual(plan((text, style) => ({ ...measureTreeInk(text, style), descent: style.endsWith('index') ? 100 : 12 })), painted,
+    'shifted index ink must invalidate the planner');
+  assert.equal(JSON.stringify(steps), saved);
+});
+
+test('ink memoization includes category wrapping and immutable callback identity', () => {
+  const { steps, canvas } = forest(), calls = [];
+  const measure = (text, style) => { calls.push(textKey(text, style)); return measureTreeInk(text, style); };
+  const first = treeInkMetricKey(steps, measureCategoryText, measure), count = calls.length;
+  assert.equal(treeInkMetricKey(steps, measureCategoryText, measure), first);
+  assert.equal(calls.length, count, 'the same font state does not repeat collection');
+  const narrow = text => [...text].length * 5;
+  const second = treeInkMetricKey(steps, narrow, measure);
+  assert.notEqual(second, first);
+  for (const node of canvas.children) for (const line of categoryTextLayout(node.label, narrow).lines) {
+    assert(calls.slice(count).includes(textKey(line, 'category')), `new wrapping must collect ${line}`);
+  }
+  assert.notEqual(treeInkMetricKey([{ replayCanvasData: { label: 'new label', word: 'another' } }], narrow, measure), second);
+});
+
+test('missing optional metrics preserve the conservative fallback and stay distinct from absent measurement', () => {
+  const { steps } = forest();
+  const fallback = treeInkMetricKey(steps, measureCategoryText);
+  const unknown = treeInkMetricKey(steps, measureCategoryText, () => undefined);
+  assert.notEqual(unknown, fallback, 'a supplied collector must still run its fallback probes');
+  assert.equal(unknown, treeInkMetricKey(steps, measureCategoryText, () => undefined));
+});
+
+function documentStub(fail = false) {
+  const probes = [], nodes = [];
+  let removed = 0, appended = 0;
+  const canvas = { measureText: text => ({width: text.length * 10,
+    actualBoundingBoxLeft: -2, actualBoundingBoxRight: text.length * 10 + 3,
+    actualBoundingBoxAscent: 40, actualBoundingBoxDescent: 7,
+    fontBoundingBoxAscent: 56, fontBoundingBoxDescent: 14}) };
+  const doc = {
+    body: {appendChild(node) {appended++;}},
+    createElement: () => ({getContext: () => canvas}),
+    createElementNS: (_, tag) => {
+      const attributes = new Map(), node = {style: {}, children: [],
+        appendChild(child) {this.children.push(child);},
+        setAttribute(key, value) {attributes.set(key, value);},
+        removeAttribute(key) {attributes.delete(key);},
+        remove() {removed++;},
+        getBBox() {
+          probes.push({font:node.style.font, attributes:new Map(attributes)});
+          if (fail) throw new Error('unavailable SVG');
+          return attributes.has('baseline-shift') ? {x:1,y:-20,width:35,height:47} : {x:0,y:-16,width:40,height:36};
+        }
+      };
+      nodes.push([tag,node]);
+      return node;
+    }
+  };
+  return {doc,canvas,probes,nodes,counts:() => ({removed,appended})};
+}
+
+test('base text metrics use the renderer font and preserve glyph overhang', () => {
+  const state = documentStub(), measure = createTreeInkTextMeasure(state.doc);
+  assert.deepEqual(measure('word','terminal'), {width:40,left:2,right:43,ascent:40,descent:7,fontAscent:56,fontDescent:14});
+  assert.equal(state.canvas.font, TERMINAL_FONT);
+  assert.equal(state.canvas.textBaseline,'alphabetic');
+  assert.equal(state.canvas.textAlign,'left');
+});
+
+test('index metrics union native subscript and explicit theta baselines once then remove the SVG', () => {
+  const state = documentStub(), measure = createTreeInkTextMeasure(state.doc);
+  assert.deepEqual(measure('ijk','terminal-index'),
+    {width:40,left:0,right:40,ascent:20,descent:27,fontAscent:20,fontDescent:27});
+  assert.equal(state.probes[0].font, TERMINAL_INDEX_FONT);
+  assert.equal(state.probes[0].attributes.get('baseline-shift'),'sub');
+  assert.equal(state.probes[1].attributes.get('dy'),'14');
+  assert(!state.probes[1].attributes.has('baseline-shift'));
+  assert.equal(state.nodes.find(([tag]) => tag === 'text')[1].style.font, TERMINAL_FONT);
+  measure('ijk','terminal-index');
+  assert.deepEqual(state.counts(),{removed:1,appended:1});
+  assert.equal(state.probes.length,2);
+});
+
+test('failed native measurement removes the probe and reports unavailable metrics', () => {
+  const state = documentStub(true), measure = createTreeInkTextMeasure(state.doc);
+  assert.equal(measure('i','category-index'),undefined);
+  assert.deepEqual(state.counts(),{removed:1,appended:1});
+  assert.equal(createTreeInkTextMeasure(undefined)('word','terminal'),undefined);
+});
+
+const width=t=>t.length*25;
+function scene(){const root=d3.hierarchy({id:'root',label:'N',children:[{id:'book:1',label:'Book',word:'Book'}]});applyVizIds(root);root.each(n=>{n.x=0;n.y=n.depth*200;});return root.descendants();}
+const runs=new Map([['root',[{kind:'category',text:'N',lines:['N'],indices:[]}]],['book:1',[{kind:'terminal',text:'Book₁₀',indices:[{text:'猫',mode:'identity'}]}]]]);
+const metric=r=>r.kind==='category'?{x:-22,y:-60,width:44,height:60}:{x:-106,y:56,width:216,height:83};
+test('full styled measurement extends the old horizontal reserve for inline and arbitrary styled indices',()=>{
+ const nodes=scene(),before=plaqueTreeObstacles(nodes,width,true),after=treeInkObstacles(nodes,width,undefined,true,runs,metric);
+ const old=before.find(r=>r.connectorAttachment==='book:1:terminal'),actual=after.find(r=>r.connectorAttachment==='book:1:terminal');
+ assert(actual.x<old.x);assert(actual.x+actual.width>old.x+old.width);
+ assert.deepEqual(actual,{x:-106,y:256,width:216,height:83,connectorAttachment:'book:1:terminal'});
+ assert.deepEqual(plaqueTreeObstacles(nodes,width,true),before);
+});
+test('missing map, descriptor variant or metric retains the complete prior footprint for that node',()=>{
+ const nodes=scene(),old=plaqueTreeObstacles(nodes,width,true);
+ for(const [map,measure]of [[undefined,metric],[new Map(),metric],[runs,()=>undefined],[runs,()=>({x:0,y:0,width:NaN,height:1})]])assert.deepEqual(treeInkObstacles(nodes,width,undefined,true,map,measure),old);
+ const multiple=new Map(runs);multiple.set('book:1',[...runs.get('book:1'),{kind:'terminal',text:'other',indices:[]}]);
+ const actual=treeInkObstacles(nodes,width,undefined,true,multiple,r=>r.text==='other'?undefined:metric(r));
+ for(const oldRect of old.filter(r=>r.connectorAttachment==='book:1:terminal'||r.terminalStemNodeId==='book:1'))assert(actual.some(r=>JSON.stringify(r)===JSON.stringify(oldRect)));
+});
+test('variant union keeps both visible labels and only changes the exact owned stem',()=>{
+ const nodes=scene(),foreign={...nodes[1],data:{...nodes[1].data,id:'foreign'},__vizId:'foreign'};nodes.push(foreign);
+ const map=new Map(runs);map.set('book:1',[...runs.get('book:1'),{kind:'terminal',text:'earlier',indices:[]}]);
+ const actual=treeInkObstacles(nodes,width,undefined,true,map,r=>r.text==='earlier'?{x:-120,y:45,width:260,height:100}:metric(r));
+ const terminal=actual.filter(r=>r.connectorAttachment==='book:1:terminal');assert.equal(terminal.length,2);assert(terminal.every(r=>r.x===-120&&r.width===260));
+ const before=plaqueTreeObstacles(nodes,width,true);assert.deepEqual(actual.find(r=>r.terminalStemNodeId===getNodeId(foreign)),before.find(r=>r.terminalStemNodeId===getNodeId(foreign)));
 });

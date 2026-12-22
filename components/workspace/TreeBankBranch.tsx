@@ -2,6 +2,7 @@ import React from 'react';
 
 interface TreeBankBranchProps {
   open: boolean;
+  progress?: string;
   count: number;
   onToggle: () => void;
 }
@@ -49,12 +50,12 @@ const Grove: React.FC<{ count: number; open: boolean }> = ({ count, open }) => {
  * label set like the title. The count is in the spoken label; the Tree Bank
  * screen shows the rest.
  */
-const TreeBankBranch: React.FC<TreeBankBranchProps> = ({ open, count, onToggle }) => (
+const TreeBankBranch: React.FC<TreeBankBranchProps> = ({ open, count, onToggle, progress }) => (
   <button
     type="button"
     onClick={onToggle}
     aria-current={open ? 'page' : undefined}
-    aria-label={open ? 'Tree Bank, open' : `Tree Bank, ${count} saved`}
+    aria-label={progress ? `Tree Bank, ${progress}` : open ? 'Tree Bank, open' : `Tree Bank, ${count} saved`}
     className="tree-bank-branch group flex items-center gap-1.5 md:gap-2 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/60 focus-visible:ring-offset-4 focus-visible:ring-offset-black"
   >
     <Grove count={count} open={open} />
@@ -62,8 +63,9 @@ const TreeBankBranch: React.FC<TreeBankBranchProps> = ({ open, count, onToggle }
       <span className={`text-lg md:text-xl font-bold tracking-tighter serif leading-tight transition-colors ${open ? 'text-white' : 'text-emerald-50/85 group-hover:text-white'}`}>
         Tree Bank
       </span>
-      {/* The subtitle's line box, so "Tree Bank" sits on the title's line. */}
-      <span aria-hidden="true" className="h-[6px] md:h-[7px]" />
+      <span className="relative h-[6px] md:h-[7px] w-full">
+        {progress && <span role="status" className="absolute left-0 top-0 whitespace-nowrap text-emerald-200 text-[11px] leading-none">{progress}</span>}
+      </span>
     </span>
   </button>
 );

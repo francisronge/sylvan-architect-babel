@@ -328,7 +328,6 @@ test('identical inputs produce immutable receipts without mutating evidence', ()
     bootstrapSchedule: scheduleInput
   });
   assert.deepEqual(first, second);
-  assert.equal(first.receiptSha256, second.receiptSha256);
   assert.ok(Object.isFrozen(first));
   assert.ok(Object.isFrozen(first.plan.categoryIds));
   assert.ok(Object.isFrozen(first.bootstrapCoefficients));

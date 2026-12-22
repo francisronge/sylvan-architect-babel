@@ -1,0 +1,167 @@
+/* Keep the frame line in its normal place. On phones the extra header
+   height reserves room for the counter in Replay's existing camera fit. */
+[data-bough] { container-type: inline-size; }
+[data-bough] .babel-replay-header { z-index: 42; }
+[data-bough] :is([data-babel-tree], [data-babel-replay-panel]) { transition: opacity .19s ease-out; }
+[data-bough] .tree-canvas-bg:not(:has([data-babel-rendered-step])) [data-babel-replay-panel],
+[data-bough="open"] :is([data-babel-tree], [data-babel-replay-panel]) {
+  visibility: hidden;
+  opacity: 0;
+}
+
+.parse-bough {
+  --center: max(50%, 584px);
+  --bar-top: 12px;
+  --span: min(540px, 100%, 200cqw - 1188px);
+  position: absolute;
+  inset: 0;
+  /* Cover even a fading timeline (z-40), leaving only the frame line above. */
+  z-index: 41;
+  isolation: isolate;
+  overflow: hidden;
+  border-radius: 3rem;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+  color: #ecfdf5;
+  font-family: "Crimson Pro", serif;
+}
+[data-bough="open"] .parse-bough {
+  pointer-events: auto;
+  background: linear-gradient(to bottom, #04140e, #020806);
+}
+.parse-bough::before, .parse-bough::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity .24s;
+}
+.parse-bough::before {
+  background: url(./bough-forest.webp) center bottom / 100% 100% no-repeat;
+  mask-image: linear-gradient(180deg, transparent, #0004 20%, #000e 47%, #000 62%);
+}
+.parse-bough::after {
+  z-index: -1;
+  background: radial-gradient(ellipse 37% 23% at 54% 62%, #66ffce28, transparent);
+}
+[data-bough="open"] .parse-bough::before, [data-bough="open"] .parse-bough::after { opacity: 1; }
+
+.bough-bar, .bough-bar button, .bough-counter span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.bough-bar {
+  position: absolute;
+  left: var(--center);
+  top: var(--bar-top);
+  transform: translateX(-50%);
+  z-index: 1;
+  height: 44px;
+  border-radius: 26px;
+  background: linear-gradient(180deg, #102e24f7, #081c16fa);
+  border: 1px solid #265044;
+  box-shadow: inset 0 1px 0 #ffffff08, 0 4px 15px #0004;
+  pointer-events: auto;
+  white-space: nowrap;
+}
+.parse-bough button {
+  padding: 0;
+  height: 44px;
+  width: 44px;
+  color: #b1e8d4;
+  border-radius: 50%;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+.bough-bar button:disabled { opacity: .3; cursor: default; }
+.bough-bar button:enabled:hover { background: #ffffff09; }
+.bough-bar button:focus-visible { outline: 2px solid #bffadc; outline-offset: -4px; }
+.bough-bar .bough-counter {
+  position: relative;
+  border-radius: 0;
+  padding: 0 10px;
+  width: auto;
+  gap: 6px;
+  color: inherit;
+  font: 600 17px/1 "Crimson Pro", serif;
+}
+.bough-counter::after { content: ""; position: absolute; inset: 10px 0; border-inline: 1px solid #39635288; }
+.bough-bar .bough-counter:focus-visible { outline: none; }
+.bough-bar:has(.bough-counter:focus-visible) { outline: 2px solid #a7f3d0; outline-offset: 2px; }
+.bough-counter svg { color: #a7f3d0; transition: transform .25s; }
+.bough-counter[aria-expanded="true"] svg { transform: rotate(180deg); }
+.bough-counter span { gap: 5px; align-items: baseline; color: #b2cfc5; font: 500 12px "JetBrains Mono", monospace; }
+.bough-counter strong { color: #a7f3d0; font: 700 16px "JetBrains Mono", monospace; }
+.bough-counter em { font-style: normal; color: #628c7b; }
+
+.bough-canopy {
+  position: absolute;
+  inset: calc(var(--bar-top) + 43px) 0 0;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  transform-origin: var(--center) top;
+  transition: opacity .17s ease-out, transform .2s ease-out;
+}
+.bough-canopy[inert] { opacity: 0; transform: scale(.88); visibility: hidden; transition-delay: 0s, 0s, .2s; transition-property: opacity, transform, visibility; }
+.bough-art {
+  position: relative;
+  width: var(--span);
+  left: var(--center);
+  transform: translateX(-50%);
+}
+.bough-art svg { display: block; width: 100%; overflow: visible; pointer-events: none; }
+.parse-bough .bough-leaf {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  width: clamp(44px, 12.82%, 50px);
+  height: min(22%, 70px);
+}
+.bough-leaf:focus-visible { outline: 1px solid #a7f3d0; outline-offset: 1px; }
+.bough-twigs path { stroke: #a5b789; stroke-width: .95; opacity: .83; transition: stroke .15s, opacity .15s; }
+.bough-twigs [data-light] { stroke: #9de9c6; stroke-width: 1.5; opacity: 1; filter: drop-shadow(0 0 4px #68edb147); }
+.bough-twigs [data-light="preview"] { stroke: #73e5b3; stroke-width: 1.2; }
+.bough-blade { fill: #08291f; stroke: #72ba96; stroke-width: .85; transition: fill .15s, stroke .15s; }
+.bough-halo { opacity: 0; transition: opacity .15s; }
+.bough-bud[data-light="selected"] .bough-blade { fill: #a7f3d0; stroke: #bcf4d8; stroke-width: 1; }
+.bough-bud[data-light="selected"] .bough-halo { opacity: .72; }
+.bough-bud[data-light="preview"] .bough-blade { fill: #195a43; stroke: #a7f3d0; stroke-width: 1.25; }
+.bough-bud[data-light="preview"] .bough-halo { opacity: .58; }
+
+@keyframes bough-sprout { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@keyframes bough-unfold { from { opacity: 0; transform: scale(.65); } to { opacity: 1; transform: scale(1); } }
+@keyframes bough-reveal { from { opacity: 0; transform: translateY(-7px); } to { opacity: 1; transform: translateY(0); } }
+@media (prefers-reduced-motion: no-preference) {
+  [data-bough="open"] .bough-twigs path { stroke-dasharray: 1; animation: bough-sprout .32s ease-out both; }
+  [data-bough="open"] .bough-bud { transform-origin: 50% 0; transform-box: fill-box; animation: bough-unfold .28s ease-out both; }
+  [data-bough="open"] .bough-sprigs { animation: bough-reveal .3s ease-out both; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .parse-bough *, .parse-bough::before, .parse-bough::after, [data-bough] :is([data-babel-tree], [data-babel-replay-panel]) {
+    transition: none !important;
+    animation: none !important;
+  }
+}
+@container (max-width: 855px) {
+  [data-bough] .babel-replay-header { min-height: 72px !important; }
+  .parse-bough { --center: 50%; --bar-top: 52px; --span: min(540px, 100%); }
+  .parse-bough::before { background-size: 112% 100%; }
+}
+@container (max-width: 460px) {
+  .parse-bough::before { background-size: 128% 100%; }
+}
+@container (max-width: 364px) {
+  [data-bough] .babel-replay-header > div { letter-spacing: .145em; }
+}
+@container (max-width: 339px) {
+  [data-bough] .babel-replay-header > div { letter-spacing: .09em; font-size: 9px; }
+}
+@media (max-height: 510px) {
+  .bough-art { max-width: min(85%, 350px); }
+}
+
+.bough-counter .bough-name { display: block; max-width: min(28vw, 14rem); text-overflow: ellipsis; white-space: nowrap; overflow: hidden; }

@@ -62,6 +62,7 @@ export function stepOwnership({ target, links = [], points, prior }: { target?: 
     // ancestor does not own its other branches.
     for (const pending = [seed]; pending.length;) {
       const id = pending.pop();
+      if (id === undefined) continue;
       if (expanded.has(id)) continue;
       expanded.add(id);
       owned.add(id);
@@ -92,6 +93,16 @@ export const MOTION_FAULT_THRESHOLD = 1;
  * distance, whichever is larger. */
 export const NOTICEABLE_MOTION = 20;
 export const NOTICEABLE_MOTION_GROWTH = 0.1;
+
+interface MotionFault {
+  frame: number;
+  step: string;
+  node: string;
+  kind: string;
+  operation: unknown;
+  distance: number;
+  waiting?: boolean;
+}
 
 /** Whether `fault` is motion the gate fails on, given the base's fault at the
  * same step (undefined when it is new). */
@@ -126,7 +137,7 @@ export function replayMotionFaults({ frames }: { frames: readonly any[] }, { thr
   };
   const length = shift => Math.hypot(shift.x, shift.y);
   const stepKeys = replayStepKeys(frames);
-  const faults = [];
+  const faults: MotionFault[] = [];
   for (let index = 1; index < frames.length; index++) {
     const { kind, operation, target, links = [] } = frames[index], current = points[index], prior = points[index - 1];
     const owned = stepOwnership({ target, links, points: frames[index].points, prior });
@@ -139,12 +150,17 @@ export function replayMotionFaults({ frames }: { frames: readonly any[] }, { thr
       const rows = -shift.y / TREE_ROW_HEIGHT;
       return Math.abs(rows - Math.round(rows)) * TREE_ROW_HEIGHT <= threshold && Math.round(rows) <= levels;
     };
-    const moved = new Set<string>(frames[index].points.filter(point => !owned.has(point.id) && prior.has(point.id)
-      && length(motion(index, point.id)) > threshold && !risen(point.id, motion(index, point.id)!)).map(point => point.id));
+    const moved = new Set<string>(frames[index].points.filter(point => {
+      const shift = motion(index, point.id);
+      return !owned.has(point.id) && prior.has(point.id) && shift !== undefined
+        && length(shift) > threshold && !risen(point.id, shift);
+    }).map(point => point.id));
     // A node riding with its moving parent is reported once, at the parent; one
     // that moves differently from its parent is reported as well.
     for (const id of moved) {
-      const parentId = current.get(id).parent, shift = motion(index, id), carriedBy = moved.has(parentId) && motion(index, parentId);
+      const point = current.get(id), shift = motion(index, id);
+      if (!point || !shift) continue;
+      const parentId = point.parent, carriedBy = moved.has(parentId) ? motion(index, parentId) : undefined;
       if (carriedBy && length({ x: shift.x - carriedBy.x, y: shift.y - carriedBy.y }) <= threshold) continue;
       faults.push({ frame: index + 1, step: stepKeys[index], node: id, kind: 'unowned-motion', operation, distance: length(shift) });
     }
@@ -168,8 +184,8 @@ export function replayMotionFaults({ frames }: { frames: readonly any[] }, { thr
       const distance = length({ x: own.x - carrier.x, y: own.y - carrier.y });
       if (length(own) > threshold && distance > threshold) faults.push({ frame: index + 1, step: stepKeys[index], node: point.id, kind: 'shape-motion', operation, distance });
     }
-    const parent = current.get(target);
-    if (kind !== 'micro' || !['ExternalMerge', 'Project'].includes(operation) || !parent || prior.has(target)) continue;
+    const parent = target === undefined ? undefined : current.get(target);
+    if (kind !== 'micro' || !['ExternalMerge', 'Project'].includes(operation) || !parent || target === undefined || prior.has(target)) continue;
     // An insertion places the new parent above a host it already had; the host
     // then descends below it, which the step owns.
     const insertion = frames[index].points.some(point => point.parent === target && prior.get(point.id)?.parent
@@ -178,6 +194,7 @@ export function replayMotionFaults({ frames }: { frames: readonly any[] }, { thr
       const old = point.parent === target && prior.get(point.id);
       if (!old) continue;
       const shift = motion(index, point.id);
+      if (!shift) continue;
       const descends = insertion && Math.abs(parent.y + carried[index].y - old.y) < 1e-6 && point.y > parent.y;
       const distance = descends ? Math.abs(shift.x) : length(shift);
       if (distance > threshold) faults.push({ frame: index + 1, step: stepKeys[index], node: point.id, kind: 'attachment-site-motion',
@@ -298,7 +315,7 @@ export function closingGroups({ kind, links, current, prior, motion, threshold =
     }
     return true;
   };
-  let moving = null;
+  let moving: Map<string, { x: number; y: number }> | null = null;
   if (leaves.length) for (const side of [-1, 1]) {
     // Leaves read from the moving end toward the end that stays.
     const order = side < 0 ? leaves.map((_, k) => k) : leaves.map((_, k) => leaves.length - 1 - k);
@@ -322,8 +339,13 @@ export function closingGroups({ kind, links, current, prior, motion, threshold =
       if (!prior.has(point.id) || departing.has(point.id) || joining(point.id)) continue;
       const under = below(point.id).filter(id => !departing.has(id));
       if (!under.length || !under.every(id => moving.has(id))) continue;
-      const dx = moving.get(under[0]).x, shift = motion(point.id);
-      if (shift && Math.abs(shift.y) <= threshold && under.every(id => Math.abs(moving.get(id).x - dx) <= threshold) && Math.abs(shift.x - dx) <= threshold) result.add(point.id);
+      const first = moving.get(under[0]), shift = motion(point.id);
+      if (!first || !shift) continue;
+      const dx = first.x;
+      if (Math.abs(shift.y) <= threshold && under.every(id => {
+        const carried = moving?.get(id);
+        return carried !== undefined && Math.abs(carried.x - dx) <= threshold;
+      }) && Math.abs(shift.x - dx) <= threshold) result.add(point.id);
     }
   }
   // Or each side of the departing material's former extent slides as one.

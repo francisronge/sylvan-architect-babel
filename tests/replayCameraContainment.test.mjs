@@ -2,10 +2,26 @@ import * as d3 from 'd3';
 import assert from 'node:assert/strict';
 import test, { after } from 'node:test';
 import { fitTreeCamera } from '../components/renderer/frameCamera.ts';
-import { availableTreeViewport } from '../components/treeViewport.ts';
-import { STAGE_CAMERA_PADDING } from '../replay/stageCamera.ts';
+import { availableTreeViewport, containCamera } from '../components/treeViewport.ts';
+import {
+  STAGE_CAMERA_PADDING,
+  buildStageCameraBounds,
+  measureStagePlaqueSpace,
+  buildStageCameraFit
+} from '../replay/stageCamera.ts';
 import { createCameraHarness } from './helpers/cameraHarness.mjs';
 import { createSvgDom } from './helpers/svgDom.mjs';
+import { animateReplayCamera } from '../components/replayCameraMotion.ts';
+import { rawCases } from '../docs/design/visual-relations-lab-cards.ts';
+import { toRendererStages } from '../docs/design/visual-relations-lab-adapter.ts';
+import { prepareReplay } from '../replay/prepareReplay.ts';
+import { buildRenderableDerivationCanvasData, indexHierarchyNodesByIdAndAliases } from '../replay/replayCanvas.ts';
+import { bindingDomainTreeRect } from '../replay/relations/bindingDomainGeometry.ts';
+import { trajectoryPlaqueObstacles } from '../replay/relations/trajectoryObstacles.ts';
+import { readdirSync, readFileSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { buildReplayPlayback } from '../replay/replaySnapshot.ts';
 
 const { Element, restore } = createSvgDom();
 after(restore);
@@ -67,7 +83,6 @@ for (const [width, height, panelTop] of [[1596, 996, 721], [390, 844, 585]]) {
 
   test(`${width}px: containment preserves a user-controlled camera`, () => {
     const data = {}, uiBounds = { headerBottom: 64, panelTop };
-    const view = availableTreeViewport(width, height, uiBounds);
     const bounds = { minX: 290, maxX: 6670, minY: 0, maxY: 2470 };
     const transform = d3.zoomIdentity.translate(-450, 98).scale(0.7);
     const manual = { current: { data, signature: 'saved-stage-records', width, height, transform } };
@@ -248,3 +263,153 @@ for (const [width, height, uiBounds] of [[1440, 840, { headerBottom: 57, panelTo
     assert.equal(harness.session.cameraAnimationRef.current, null);
   });
 }
+
+function clock() {
+  let now = 0, next = 0;
+  const pending = new Map();
+  return {
+    now: () => now, request: callback => { pending.set(++next, callback); return next; },
+    cancel: id => pending.delete(id),
+    advance(time) { now = time; const callbacks = [...pending.values()]; pending.clear(); callbacks.forEach(callback => callback(now)); },
+    get pending() { return pending.size; }
+  };
+}
+
+test('a camera fit travels continuously and reaches the exact requested transform', () => {
+  const timer = clock(), poses = []; let finished = 0;
+  const from = { x: -257, y: 62, k: .211 }, to = { x: 211, y: 202, k: .141 };
+  animateReplayCamera(from, to, 360, pose => poses.push(pose), () => finished++, timer);
+  assert.deepEqual(poses[0], from, 'the new scene starts with the currently painted camera');
+  for (let time = 16; time < 360; time += 16) timer.advance(time);
+  assert.equal(finished, 0);
+  assert(poses.length > 20);
+  for (let i = 1; i < poses.length; i++) {
+    const a = poses[i - 1], b = poses[i];
+    assert(b.x > a.x && b.y > a.y && b.k < a.k);
+    const displacement = Math.abs((b.x + 1510 * b.k) - (a.x + 1510 * a.k));
+    assert(displacement < 30, 'the reported Korean node does not jump hundreds of pixels in one paint');
+  }
+  timer.advance(360);
+  assert.deepEqual(poses.at(-1), to);
+  assert.equal(finished, 1);
+  assert.equal(timer.pending, 0);
+});
+
+test('a gesture or a new Replay step cancels the old fit without a final snap', () => {
+  const timer = clock(), poses = []; let finished = 0;
+  const stop = animateReplayCamera({ x: 0, y: 0, k: 1 }, { x: 100, y: 50, k: .5 }, 360,
+    pose => poses.push(pose), () => finished++, timer);
+  timer.advance(120); stop(); const last = poses.at(-1);
+  timer.advance(500);
+  assert.equal(poses.at(-1), last);
+  assert.equal(finished, 0);
+  assert.equal(timer.pending, 0);
+});
+
+test('reduced motion and an unchanged camera finish synchronously without scheduling frames', () => {
+  for (const [to, duration] of [[{ x: 100, y: 50, k: .5 }, 0], [{ x: 0, y: 0, k: 1 }, 360]]) {
+    const timer = clock(), poses = []; let finished = 0;
+    animateReplayCamera({ x: 0, y: 0, k: 1 }, to, duration, pose => poses.push(pose), () => finished++, timer);
+    assert.deepEqual(poses, [to]); assert.equal(finished, 1); assert.equal(timer.pending, 0);
+  }
+});
+
+// Stage cameras that left relation marks under the Replay controls (Orchard
+// cards K and G3, reproduced in the app at 1600×1200 and 1440×900).
+const prepare = code => {
+  const card = rawCases.find(item => item.archetype.startsWith(code));
+  const derivationStages = toRendererStages(card.derivationStages);
+  const prepared = prepareReplay({ derivationStages, sentence: card.sentence, includePlayback: true });
+  return { derivationStages, steps: prepared.playbackSteps, plan: prepared.relationRenderPlan };
+};
+const stageInput = ({ derivationStages, steps, plan }, stageIndex, width, height) => ({ steps, stageIndex, plan, width, height,
+  completedCanvas: buildRenderableDerivationCanvasData(derivationStages[stageIndex].workspaceForest) });
+
+test('a long movement curve that bows past the stage margin widens the stage camera by that excess', () => {
+  const card = prepare('K.');
+  let checked = 0;
+  card.derivationStages.forEach((_, stageIndex) => {
+    const input = stageInput(card, stageIndex, 1596, 1076);
+    const bounds = buildStageCameraBounds(input);
+    const trajectories = input.plan.frames[stageIndex].items.filter(item => item.kind === 'trajectory');
+    for (const { nodes } of measureStagePlaqueSpace(input).scenes) {
+      // The binder's actual routes, sampled into boxes with 5 units of stroke room.
+      for (const box of trajectoryPlaqueObstacles(input.plan, stageIndex, trajectories, indexHierarchyNodesByIdAndAliases(nodes))) {
+        assert(box.y + box.height - 5 <= bounds.maxY + STAGE_CAMERA_PADDING.y + 1e-6,
+          `stage ${stageIndex + 1}: a curve reaches ${Math.round(box.y + box.height - 5)}, past the fitted ${Math.round(bounds.maxY + STAGE_CAMERA_PADDING.y)}`);
+        checked++;
+      }
+    }
+  });
+  assert(checked > 0, 'the card draws its movement curves');
+});
+
+test('argument-sharing ovals stay in the view their tree-first stage camera contains', () => {
+  const card = prepare('G3.');
+  const stageIndex = card.derivationStages.length - 1;
+  for (const [width, height] of [[1436, 718], [1596, 1076], [386, 528]]) {
+    const input = stageInput(card, stageIndex, width, height);
+    const ordinary = buildStageCameraBounds({ ...input, includeOverlays: false });
+    const containment = buildStageCameraBounds({ ...input, includeOverlays: false, includePlaques: true, includeDomainEnclosures: true });
+    const view = availableTreeViewport(width, height, { headerBottom: 80, panelTop: height - 230 });
+    const k = Math.min(1, (view.right - view.left) / (ordinary.maxX - ordinary.minX + 2 * STAGE_CAMERA_PADDING.x),
+      (view.bottom - view.top) / (ordinary.maxY - ordinary.minY + 2 * STAGE_CAMERA_PADDING.y));
+    const fit = { k, x: (view.left + view.right) / 2 - (ordinary.minX + ordinary.maxX) * k / 2,
+      y: (view.top + view.bottom) / 2 - (ordinary.minY + ordinary.maxY) * k / 2 };
+    const camera = containCamera(fit, {
+      minX: Math.min(containment.minX, ordinary.minX - STAGE_CAMERA_PADDING.x), maxX: Math.max(containment.maxX, ordinary.maxX + STAGE_CAMERA_PADDING.x),
+      minY: Math.min(containment.minY, ordinary.minY - STAGE_CAMERA_PADDING.y), maxY: Math.max(containment.maxY, ordinary.maxY + STAGE_CAMERA_PADDING.y)
+    }, view);
+    const domains = input.plan.frames[stageIndex].items.filter(item => item.familyId === 'argument-sharing.domains' && item.kind === 'domain-mark');
+    assert.equal(domains.length, 2);
+    for (const { nodes } of measureStagePlaqueSpace(input).scenes) {
+      const byId = indexHierarchyNodesByIdAndAliases(nodes), visible = new Set(nodes);
+      for (const domain of domains) {
+        // The painted oval (sharingDrawing.ts): label ink padded and widened by √2, tilted 10°.
+        const members = [domain.rootNodeId, domain.sharedNodeId].flatMap(id => byId.get(id)?.descendants() ?? []);
+        const rect = bindingDomainTreeRect(members.filter(node => visible.has(node)));
+        if (!rect) continue;
+        const rx = (rect.width / 2 + 18) * Math.SQRT2, ry = (rect.height / 2 + 16) * Math.SQRT2, angle = Math.PI / 18;
+        const bottom = rect.y + rect.height / 2 + Math.hypot(rx * Math.sin(angle), ry * Math.cos(angle));
+        assert(camera.y + bottom * camera.k <= view.bottom + 1e-6,
+          `${width}×${height}: an oval reaches ${Math.round(camera.y + bottom * camera.k - view.bottom)}px under the controls`);
+      }
+    }
+  }
+});
+
+const root = fileURLToPath(new URL('..', import.meta.url));
+const ref = { stageIndex: 0, relationIndex: 0, relation: 'Fixture', anchors: {} };
+const label = 'gender: feminine; number: plural; person: third';
+
+function fit(measurePlaqueText) {
+  const tree = { id: 'root', label: 'XP', children: [
+    { id: 'a', label: 'A', word: 'one', children: [] },
+    { id: 'b', label: 'B', word: 'two', children: [] }
+  ] };
+  const stage = { statement: 'Test', stageRecord: 'Test', workspaceForest: [tree], relations: [] };
+  const steps = buildReplayPlayback({ sentence: 'one two', analyses: [{ tree, derivationStages: [stage] }] }).steps;
+  const item = { kind: 'undirected-link', linkStyle: 'feature-sharing', label, pairs: [{ fromNodeId: 'a', toNodeId: 'b' }], relationRef: ref };
+  return buildStageCameraFit({ steps, stageIndex: 0, completedCanvas: steps.at(-1).replayCanvasData,
+    plan: { frames: [{ items: [item] }] }, width: 800, height: 700, plaqueSchedule: { stages: [new Map()], steps: new Map() },
+    measurePlaqueText, measureCategoryText: undefined, measureTreeInk: undefined, treeLabelRuns: undefined, measureTreeLabel: undefined });
+}
+
+test('the stage camera fit sizes native plaques with the text measure the painter uses', () => {
+  const narrow = fit(text => ({ width: [...text].length * 8, ascent: 25, descent: 7 })).bounds;
+  const wide = fit(text => ({ width: [...text].length * 40, ascent: 25, descent: 7 })).bounds;
+  // Wider text wraps the shared-feature plaque onto more lines below the words.
+  assert(wide.maxY > narrow.maxY, 'measured plaque text must reach the camera bounds');
+});
+
+const sources = directory => readdirSync(path.join(root, directory), { recursive: true, withFileTypes: true })
+  .filter(entry => entry.isFile() && /\.(ts|tsx|mjs)$/u.test(entry.name))
+  .map(entry => path.relative(root, path.join(entry.parentPath, entry.name)));
+
+test('the app and offline audit cannot bypass the shared fit by calling buildStageCameraBounds directly', () => {
+  // A second call site could pass different inputs, so the audit would verify a camera the app never fits.
+  for (const file of [...sources('components'), ...sources('scripts')]) {
+    assert.doesNotMatch(readFileSync(path.join(root, file), 'utf8'), /buildStageCameraBounds\s*\(/u,
+      `${file} must fit through buildStageCameraFit`);
+  }
+});

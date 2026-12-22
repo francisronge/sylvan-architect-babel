@@ -146,10 +146,16 @@ jobs:
       - name: Verify provider-free parse contract
         run: npm run verify:parse-contract
 
-      - name: Build production frontend
+      - name: Build the internal app
         run: npm run build
 
-      - name: Verify release assets and links
+      - name: Verify internal assets and links
+        run: npm run release:verify-assets
+
+      - name: Build public Babel
+        run: npm run build:public
+
+      - name: Verify public assets and links
         run: npm run release:verify-assets
 
       - name: Audit production dependencies
@@ -207,7 +213,7 @@ jobs:
       fail-fast: false
       matrix:
         # Keep this list, the job name and the merge below at three shards
-        # (tests/ciShardNodeRelease.test.mjs).
+        # (tests/ciChangeScope.test.mjs).
         shard: [1, 2, 3]
 
     steps:
@@ -299,7 +305,7 @@ jobs:
       fail-fast: false
       matrix:
         # Keep this list, the job name and the merge below at three shards
-        # (tests/ciShardNodeRelease.test.mjs).
+        # (tests/ciChangeScope.test.mjs).
         shard: [1, 2, 3]
 
     steps:

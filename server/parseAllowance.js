@@ -29,6 +29,11 @@ const REFUND_MARKER_SECONDS = 2 * Math.ceil(PARSE_TICKET_LIFETIME_MS / 1000);
 
 export const PUBLIC_PARSES_PER_VISITOR_PER_DAY = 5;
 export const PUBLIC_PARSES_PER_DAY = 100;
+// A classroom may put many browsers behind one university address. Keep the
+// network ceiling equal to the site's spend ceiling, so the per-browser cap
+// remains the abuse control without imposing a second, smaller classroom cap.
+// The site-wide counter still bounds the total number of provider calls.
+export const PUBLIC_PARSES_PER_NETWORK_PER_DAY = PUBLIC_PARSES_PER_DAY;
 
 export class AllowanceUnavailableError extends Error {}
 
@@ -204,18 +209,21 @@ const refusal = (status, code, message) => ({ ok: false, status, body: { error: 
  * count parses (starts and long requests); `perVisitorPerMinute` counts every
  * request, ticket checks included. A limit of Infinity is not counted.
  */
-export const createParseAllowance = ({ store, perVisitorPerDay, totalPerDay = Infinity, perVisitorPerMinute = Infinity, now = Date.now }) => {
-  const day = () => Math.floor(now() / DAY_MS);
+export const createParseAllowance = ({
+  store, perVisitorPerDay, totalPerDay = Infinity, perVisitorPerMinute = Infinity,
+  perNetworkPerDay = Infinity, now = Date.now
+}) => {
+  const day = (at = now()) => Math.floor(at / DAY_MS);
   const counted = limit => Number.isFinite(limit);
   const unavailable = () => refusal(503, 'LIMITS_UNAVAILABLE', 'Babel cannot start a parse right now. Please try again in a few minutes.');
 
   return {
     /** Every request: the per-minute limit. A store failure lets the request through; a check spends nothing. */
-    async admitRequest(address) {
-      if (!counted(perVisitorPerMinute)) return { ok: true };
+    async admitRequest(address, limit = perVisitorPerMinute) {
+      if (!counted(limit)) return { ok: true };
       try {
         const count = await store.add(`babel:minute:${Math.floor(now() / MINUTE_MS)}:${visitorKey(address)}`, 1, MINUTE_KEY_SECONDS);
-        if (count > perVisitorPerMinute) return refusal(429, 'RATE_LIMITED', 'Too many parse requests. Please retry shortly.');
+        if (count > limit) return refusal(429, 'RATE_LIMITED', 'Too many parse requests. Please retry shortly.');
       } catch (error) {
         if (!(error instanceof AllowanceUnavailableError)) throw error;
       }
@@ -223,14 +231,19 @@ export const createParseAllowance = ({ store, perVisitorPerDay, totalPerDay = In
     },
 
     /**
-     * A parse: uses one of the visitor's and one of the site's parses for
-     * today in one atomic step, or neither, so no refusal or store failure
-     * ever spends an allowance.
+     * Charge browser, site and network together. The network counts starts,
+     * including clients without a cookie, even when a failed parse refunds
+     * the student. Refused requests spend nothing.
      */
-    async admitParse(address) {
+    async admitParse(address, browser) {
       const today = day();
-      const keys = [`babel:parses:${today}:${visitorKey(address)}`, `babel:parses:${today}:all`];
+      const network = visitorKey(address);
+      const keys = [`babel:parses:${today}:${browser ?? network}`, `babel:parses:${today}:all`];
       const limits = [perVisitorPerDay, totalPerDay].map(limit => (counted(limit) ? limit : -1));
+      if (counted(perNetworkPerDay)) {
+        keys.push(`babel:network:${today}:${network}`);
+        limits.push(perNetworkPerDay);
+      }
       let full;
       try {
         full = await store.takeWithin(keys, limits, DAY_KEY_SECONDS);
@@ -240,6 +253,7 @@ export const createParseAllowance = ({ store, perVisitorPerDay, totalPerDay = In
       }
       if (full === 1) return refusal(429, 'RATE_LIMITED_DAILY', `You have used today's ${perVisitorPerDay} parses. Your Tree Bank keeps them; please come back tomorrow.`);
       if (full === 2) return refusal(429, 'DAILY_CAPACITY_REACHED', 'Babel has made all the parses it can today. Please come back tomorrow.');
+      if (full === 3 && keys.length === 3) return refusal(429, 'NETWORK_CAPACITY_REACHED', 'This network has used its daily allowance. Please come back tomorrow.');
       if (full !== 0) return unavailable();
       return { ok: true };
     },
@@ -252,12 +266,11 @@ export const createParseAllowance = ({ store, perVisitorPerDay, totalPerDay = In
      * (nothing to give back), 'already' (the once-key gave one back) or
      * 'unavailable' (the store failed; the caller logs it).
      *
-     * Today's count is the one given back. A parse admitted just before
-     * midnight that fails after it gives back one of tomorrow's, so a visitor
-     * can make one extra parse that day; the site total still holds.
+     * Use the signed ticket's day and browser when present, even if a phone
+     * switches networks or checks after midnight.
      */
-    async refundParse(address, { onceKey } = {}) {
-      const key = `babel:parses:${day()}:${visitorKey(address)}`;
+    async refundParse(address, { onceKey, browser, startedAt } = {}) {
+      const key = `babel:parses:${day(startedAt)}:${browser ?? visitorKey(address)}`;
       const marker = onceKey ? `babel:refunded:${createHash('sha256').update(String(onceKey)).digest('hex')}` : undefined;
       let given;
       try {
@@ -282,6 +295,7 @@ const toLimit = (value, fallback) => {
  */
 export const readParseAllowanceLimits = (env, { deployed }) => ({
   perVisitorPerDay: toLimit(env.BABEL_PARSE_DAILY_LIMIT_PER_IP, deployed ? PUBLIC_PARSES_PER_VISITOR_PER_DAY : 1200),
+  perNetworkPerDay: toLimit(env.BABEL_PARSE_DAILY_LIMIT_PER_NETWORK, deployed ? PUBLIC_PARSES_PER_NETWORK_PER_DAY : Infinity),
   totalPerDay: toLimit(env.BABEL_PARSE_DAILY_LIMIT_TOTAL, deployed ? PUBLIC_PARSES_PER_DAY : Infinity),
   perVisitorPerMinute: toLimit(env.BABEL_PARSE_RATE_LIMIT_PER_MINUTE, 30)
 });

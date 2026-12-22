@@ -249,8 +249,10 @@ function buildStageLocalCoordinates(steps: readonly PlaybackStep[], stageIndex: 
   if (!stages) cache.set(steps, stages = new Map());
   const frames = steps.filter(step => step.replayFrameIndex === stageIndex && step.replayCanvasData)
     .sort((a, b) => stageStepOrder(a) - stageStepOrder(b));
-  const previous = frames[0]?.replayKind === 'relation' && sizeForStage && steps.find(step => step.replayFrameIndex === stageIndex - 1 && step.replayKind === 'macro');
-  const previousSize = previous && sizeForStage!(stageIndex - 1);
+  const previous = frames[0]?.replayKind === 'relation' && sizeForStage
+    ? steps.find(step => step.replayFrameIndex === stageIndex - 1 && step.replayKind === 'macro')
+    : undefined;
+  const previousSize = previous && sizeForStage ? sizeForStage(stageIndex - 1) : undefined;
   const precedingCoordinates = previous?.replayCanvasData && previousSize
     ? buildStageLocalCoordinates(steps, stageIndex - 1, previousSize, sizeForStage, measureCategoryText, measureTreeInk, treeLabelRuns, measureTreeLabel, { orderedContours }).get(previous.replayCanvasData) : undefined;
   const categoryMetrics = categoryMetricKey(steps, measureCategoryText);

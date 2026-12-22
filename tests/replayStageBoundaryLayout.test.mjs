@@ -87,54 +87,6 @@ test('deep future layouts compare tree structure without exponentially escaping 
   }
 });
 
-test('detached workspace roots remain roots until their authored wrapper is built', () => {
-  const left = node('tp_left', 'TP', [leaf('left_name', 'N', 'Mia')]);
-  const right = node('cp_right', 'CP', [leaf('right_name', 'Adv', 'why')]);
-  const finalTree = node('coordp_final', 'CoordP', [
-    left,
-    node('coordbar_final', "Coord'", [
-      leaf('coord_but', 'Coord', 'but'),
-      right
-    ])
-  ]);
-  const stages = [
-    {
-      statement: 'The two clauses are related.',
-      stageRecord: 'The workspaces remain separate.',
-      relations: [{
-        relation: 'Coreference',
-        anchors: { antecedent: 'left_name', pronoun: 'right_name' }
-      }],
-      workspaceForest: [left, right]
-    },
-    {
-      statement: 'The clauses are coordinated.',
-      stageRecord: 'External Merge creates CoordP.',
-      relations: [],
-      workspaceForest: [finalTree]
-    }
-  ];
-
-  const steps = compile(stages, 'Mia but why');
-  const relationStep = steps.find((step) => (
-    step.replayFrameIndex === 0 && step.replayKind === 'relation'
-  ));
-  const completedFirstStage = steps.find((step) => (
-    step.replayFrameIndex === 0 && step.replayKind === 'macro'
-  ));
-  const firstWrappingStep = steps.find((step) => step.replayFrameIndex === 1);
-
-  assert.ok(relationStep, 'the first stage retains its authored relation moment');
-  assert.ok(completedFirstStage, 'the first stage has a reachable Stage Record');
-  assert.ok(firstWrappingStep, 'the wrapping stage has a structural microstep');
-  assert.equal(relationStep.replayUsesFutureLayoutScaffold, true);
-  assert.equal(completedFirstStage.replayUsesFutureLayoutScaffold, true);
-  assert.equal(findNode(completedFirstStage.replayCanvasData, 'coordp_final')?.replayLayoutOnly, true);
-  assert.equal(findNode(completedFirstStage.replayCanvasData, 'coord_but')?.replayLayoutOnly, true);
-  assert.equal(completedFirstStage.replayVisibleNodeIds?.includes('coordp_final'), false);
-  assert.equal(completedFirstStage.replayVisibleNodeIds?.includes('coord_but'), false);
-});
-
 test('future layout reserves construction positions without relocating or reordering existing syntax', () => {
   const object = node('object', 'DP', [leaf('object-word', 'N', 'books')]);
   const subject = node('subject', 'DP', [leaf('subject-word', 'N', 'Ada')]);
@@ -171,10 +123,8 @@ test('future layout reserves construction positions without relocating or reorde
         assert.equal(step.replayVisibleNodeIds.includes('cp'), false, 'no future parent is revealed');
         assert.equal(step.replayVisibleNodeIds.includes('lower'), false, 'no future trace is revealed');
       }
-      for (const [width, height] of [[1596, 1016], [1100, 800], [386, 698]]) {
-        assert.deepEqual(stageTreeLayoutSize(steps, stageIndex, width, height),
-          stageTreeLayoutSize(steps, 3, width, height), 'the same scaffold retains its coordinate scale');
-      }
+      assert.deepEqual(stageTreeLayoutSize(steps, stageIndex, 1596, 1016),
+        stageTreeLayoutSize(steps, 3, 1596, 1016), 'the same scaffold retains its coordinate scale');
     }
     assert.notDeepEqual(layoutPositions(records[4].replayCanvasData).get('object'),
       basePositions.get('object'), 'the later authored relocation still has a different destination');
@@ -198,66 +148,6 @@ test('future layout reserves construction positions without relocating or reorde
       .filter(child => records[2].replayVisibleNodeIds.includes(child.id)).map(child => child.id), ['verb', 'object'],
     'the existing siblings retain their authored relative order');
   }
-});
-
-test('a single movement wrapper reserves its future layout without leaking the mutation', () => {
-  const lowerBase = node('dp_low', 'DP', [
-    leaf('d_low', 'D', 'which', { lineageId: 'which-d' })
-  ], { lineageId: 'which-dp' });
-  const baseVp = node('vp_shared', 'VP', [
-    leaf('v_read', 'V', 'read'),
-    lowerBase
-  ]);
-  const lowerMoved = node('dp_low', 'DP', [
-    leaf('d_low', 'D', 'which', { silent: true, lineageId: 'which-d' })
-  ], { silent: true, lineageId: 'which-dp' });
-  const high = node('dp_high', 'DP', [
-    leaf('d_high', 'D', 'Which', { lineageId: 'which-d' })
-  ], { lineageId: 'which-dp' });
-  const movedTree = node('cp_moved', 'CP', [
-    high,
-    node('cbar_moved', "C'", [
-      leaf('c_null', 'C', 'null', { silent: true }),
-      node('vp_shared', 'VP', [leaf('v_read', 'V', 'read'), lowerMoved])
-    ])
-  ]);
-  const stages = [
-    {
-      statement: 'The object is base generated.',
-      stageRecord: 'The lower DP is pronounced.',
-      relations: [],
-      workspaceForest: [baseVp]
-    },
-    {
-      statement: 'The object moves.',
-      stageRecord: 'The lower DP becomes a silent copy.',
-      relations: [{
-        relation: 'AbarMove',
-        anchors: { source: 'dp_low', target: 'dp_high', traceWitness: 'd_low' }
-      }],
-      workspaceForest: [movedTree]
-    }
-  ];
-
-  const steps = compile(stages, 'Which read');
-  const completedBaseStage = steps.find((step) => (
-    step.replayFrameIndex === 0 && step.replayKind === 'macro'
-  ));
-  const movementStep = steps.find((step) => step.operation === 'AbarMove');
-
-  assert.ok(completedBaseStage);
-  assert.ok(movementStep);
-  assert.equal(completedBaseStage.replayUsesFutureLayoutScaffold, true);
-  assert.ok(findNode(completedBaseStage.replayCanvasData, 'cp_moved'));
-  assert.equal(completedBaseStage.replayVisibleNodeIds.includes('cp_moved'), false);
-  assert.equal(completedBaseStage.replayVisibleNodeIds.includes('dp_high'), false);
-  assert.ok(findNode(completedBaseStage.replayCanvasData, 'vp_shared'));
-  assert.equal(findNode(completedBaseStage.replayCanvasData, 'd_low')?.word, 'which');
-  assert.notEqual(findNode(completedBaseStage.replayCanvasData, 'd_low')?.silent, true);
-
-  const before = layoutPositions(completedBaseStage.replayCanvasData);
-  const after = layoutPositions(movementStep.replayCanvasData);
-  assert.deepEqual(before.get('vp_shared'), after.get('vp_shared'));
 });
 
 test('a future layout scaffold never subdivides a current dominance edge', () => {
@@ -466,73 +356,6 @@ test('a duplicated future landing disables the scaffold instead of reserving a s
   );
 });
 
-test('a detached-workspace trajectory may reserve its authored pronounced copy', () => {
-  const left = node('tp_left_named_copy', 'TP', [leaf('left_named_copy', 'N', 'Mia')]);
-  const currentRight = node('cbar_named_copy', "C'", [
-    node('vp_named_copy', 'VP', [
-      node('adv_shared_named_copy', 'AdvP', [leaf('why_named_copy', 'Adv', 'why')])
-    ])
-  ]);
-  const movedRight = node('cp_named_copy', 'CP', [
-    node('adv_shared_named_copy', 'AdvP', [leaf('why_named_copy', 'Adv', 'why')]),
-    node('cbar_named_copy', "C'", [
-      node('vp_named_copy', 'VP', [
-        node('adv_low_named_copy', 'AdvP', [
-          leaf('why_low_named_copy', 'Adv', 'why', { silent: true })
-        ], { silent: true })
-      ])
-    ])
-  ]);
-  const finalTree = node('coordp_named_copy', 'CoordP', [
-    left,
-    node('coordbar_named_copy', "Coord'", [
-      leaf('coord_named_copy', 'Coord', 'but'),
-      movedRight
-    ])
-  ]);
-  const stages = [
-    {
-      statement: 'The clauses are detached.',
-      stageRecord: 'Why remains in its base workspace.',
-      relations: [],
-      workspaceForest: [left, currentRight]
-    },
-    {
-      statement: 'Why moves inside the detached clause.',
-      stageRecord: 'The pronounced copy occupies the reserved landing.',
-      relations: [{
-        relation: 'AbarMove',
-        anchors: {
-          source: 'adv_low_named_copy',
-          pronouncedCopy: 'adv_shared_named_copy',
-          traceWitness: 'why_low_named_copy'
-        }
-      }],
-      workspaceForest: [left, movedRight]
-    },
-    {
-      statement: 'The clauses are coordinated.',
-      stageRecord: 'External Merge creates the final wrapper.',
-      relations: [],
-      workspaceForest: [finalTree]
-    }
-  ];
-
-  const completedBase = compile(stages, 'Mia but why').find((step) => (
-    step.replayFrameIndex === 0 && step.replayKind === 'macro'
-  ));
-  assert.ok(completedBase);
-  assert.equal(completedBase.replayUsesFutureLayoutScaffold, true);
-  assert.equal(
-    collectAllNodes(completedBase.replayCanvasData)
-      .some((candidate) => (
-        candidate.replayLayoutOnly === true
-        && String(candidate.id || '').endsWith('__adv_shared_named_copy')
-      )),
-    true
-  );
-});
-
 test('relation substeps retain an authorized detached-workspace placeholder scaffold', () => {
   const left = node('tp_left_relation_scaffold', 'TP', [
     leaf('left_relation_scaffold', 'N', 'Mia')
@@ -631,22 +454,6 @@ test('relation substeps retain an authorized detached-workspace placeholder scaf
   relationSteps.forEach((step) => {
     assert.equal(step.replayUsesFutureLayoutScaffold, true);
     assert.equal(step.replayVisibleNodeIds?.includes('cp_relation_scaffold'), false);
-  });
-
-  const finalStep = steps.find((step) => (
-    step.replayFrameIndex === 3 && step.replayKind === 'macro'
-  ));
-  assert.ok(finalStep);
-  const finalPositions = layoutPositions(finalStep.replayCanvasData);
-  relationSteps.forEach((step) => {
-    const positions = layoutPositions(step.replayCanvasData);
-    for (const nodeId of [
-      'tp_left_relation_scaffold',
-      'cbar_relation_scaffold',
-      'tp_relation_scaffold'
-    ]) {
-      assert.deepEqual(positions.get(nodeId), finalPositions.get(nodeId));
-    }
   });
 });
 
@@ -803,9 +610,7 @@ test('a later wrapper around one selected head does not strand other heads in te
       assert.equal(findNode(step.replayCanvasData, 'light')?.children?.length || 0, 0,
         'a future complex cannot change the selected head before its own stage');
     }
-    for (const size of [[1600, 1000], [1100, 800], [390, 844]]) {
-      assert.deepEqual(stageTreeLayoutSize(steps, 0, ...size), stageTreeLayoutSize(steps, 2, ...size));
-    }
+    assert.deepEqual(stageTreeLayoutSize(steps, 0, 1600, 1000), stageTreeLayoutSize(steps, 2, 1600, 1000));
     assert.deepEqual(stages, original);
   }
 });

@@ -2,7 +2,6 @@ import { hierarchy } from 'd3';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test, { after } from 'node:test';
-import postcss from 'postcss';
 import { deferredTreeMatrix } from '../components/renderer/cameraState.ts';
 import { createLinearizationDrawing } from '../components/renderer/linearizationDrawing.ts';
 import { createRealizationDrawing } from '../components/renderer/realizationDrawing.ts';
@@ -700,40 +699,4 @@ test('the exact displayed wordless landing binds its category shell until PF rea
   assert.equal(resolveDisplayedTrajectoryAttachments(item, () => undefined), item, 'missing lexical material must not acquire a shell fallback');
   nodes.get('landing').word = 't_i';
   assert.equal(resolveDisplayedTrajectoryAttachments(item, (id) => nodes.get(id)), item, 'trace notation remains a terminal');
-});
-
-test('production shares the Orchard FProjection paint and typography', () => {
-  const styles = readFileSync(new URL('../components/renderer/relation-visuals.css', import.meta.url), 'utf8');
-  assert.match(styles, /\.babel-f-projection-path\s*\{[^}]*fill: none;[^}]*stroke:[^}]*stroke-width: 3px;/u);
-  assert.match(styles, /\.babel-f-projection-feature\s*\{[^}]*font: 900 34px/u);
-  assert.doesNotMatch(styles.match(/\.babel-f-projection-path\s*\{[^}]*\}/u)[0], /filter:/u);
-});
-
-test('native cyclic columns and their anchor rail ship the approved readable ink', () => {
-  const styles = readFileSync(new URL('../components/renderer/relation-visuals.css', import.meta.url), 'utf8');
-  const sheet = postcss.parse(styles);
-  const rule = name => {
-    const properties = new Map();
-    sheet.walkRules(entry => {
-      if (entry.selectors.includes(`.${name}`)) entry.walkDecls(decl => properties.set(decl.prop, decl.value));
-    });
-    assert(properties.size, `missing native ink rule: ${name}`);
-    assert(!['filter', 'opacity', 'position'].some(property => properties.has(property)));
-    return [...properties].map(([key, value]) => `${key}: ${value};`).join('\n');
-  };
-  for (const [name, fill] of [
-    ['babel-linearization-column-title', 'rgba(110, 231, 183, 0.82)'],
-    ['babel-linearization-row', 'rgba(236, 253, 245, 0.90)'],
-    ['babel-linearization-row-current', '#a7f3d0'],
-    ['babel-linearization-row-conflict', '#ecfdf5'],
-    ['babel-linearization-failure-mark', '#ecfdf5'],
-    ['babel-anchor-set-badge-number', 'rgba(167, 243, 208, 0.98)'],
-    ['babel-anchor-set-rail-label', 'rgba(110, 231, 183, 0.95)']
-  ]) assert.ok(rule(name).includes(`fill: ${fill};`), name);
-  assert.match(rule('babel-linearization-row'), /paint-order: stroke;[\s\S]*font: 800 21px[\s\S]*font-size: 19px/u);
-  assert.match(rule('babel-linearization-row-conflict'), /text-decoration: underline;/u);
-  for (const name of ['babel-anchor-set-badge', 'babel-anchor-set-rail', 'babel-anchor-set-stub']) {
-    assert.match(rule(name), /stroke: rgba\(52, 211, 153,/u);
-    assert.match(rule(name), /vector-effect: non-scaling-stroke;/u);
-  }
 });

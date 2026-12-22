@@ -51,7 +51,10 @@ npm run qualification:review -- --run /tmp/babel-sol-check
   selects another Codex login (default
   `$CODEX_HOME/auth.json` or `~/.codex/auth.json`). An expired token needs a
   fresh `codex login`.
-- Anthropic defaults to Claude Opus 5.5 at high effort.
+- Anthropic defaults to Claude Opus 5.5 at high effort. The qualification-only
+  catalog also accepts `anthropic:claude-fable-5-2`.
+- The Codex runner accepts `openai:gpt-6.3-astra` for qualification. It is not
+  added to Babel's public generation route by this change.
 
 ## What the runners send
 

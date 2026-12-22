@@ -32,6 +32,19 @@ const publicAppEntryPlugin = (): Plugin => ({
   }
 });
 
+// Keep Rollup's generated module path and export mapping. A failed dynamic
+// import is cached by URL, so only the tree loader can request a fresh one.
+const treeViewRetryPlugin = (): Plugin => ({
+  name: 'babel-tree-view-retry',
+  apply: 'build',
+  renderDynamicImport({ moduleId, targetModuleId }) {
+    if (moduleId.endsWith('/components/LazyTreeVisualizer.tsx')
+      && targetModuleId?.endsWith('/components/AsyncTreeVisualizer.tsx')) {
+      return { left: 'import(', right: ' + (import.meta.babelTreeRetry || ""))' };
+    }
+  }
+});
+
 export default defineConfig(({ mode }) => {
   const notices = thirdPartyNoticesPlugins({ root: __dirname });
   return {
@@ -45,7 +58,7 @@ export default defineConfig(({ mode }) => {
         return hosts.length > 0 ? hosts : undefined;
       })()
     },
-    plugins: [react(), secureParseApiPlugin(mode), buildVersionPlugin({ root: __dirname }), notices.plugin,
+    plugins: [react(), secureParseApiPlugin(mode), treeViewRetryPlugin(), buildVersionPlugin({ root: __dirname }), notices.plugin,
       ...(process.env.BABEL_APP === 'public' ? [publicAppEntryPlugin()] : [])],
     worker: {
       plugins: () => [notices.workerPlugin]

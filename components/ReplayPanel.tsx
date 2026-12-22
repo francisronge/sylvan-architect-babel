@@ -37,6 +37,7 @@ export interface ReplayPanelProps {
   onStepChange: (index: number) => void;
   /** The star that keeps this analysis in the Tree Bank; absent where nothing is saved automatically. */
   keep?: ReplayKeep;
+  editControls?: React.ReactNode;
 }
 
 export interface ReplayKeep {
@@ -189,7 +190,7 @@ const ReplayPanel: React.FC<ReplayPanelProps> = ({
   playedRelationIndicesAttribute, activeStep, playbackSteps, derivationStages,
   sentence, inputTokens, activeStepIndex, canStepBackward, canStepForward,
   isAutoPlaying, isScrubbing, handlePrevStep, handleNextStep, handleTogglePlayback,
-  onFit, onPause, onScrubbingChange, onStepChange, keep
+  onFit, onPause, onScrubbingChange, onStepChange, keep, editControls
 }) => {
   // The star pops only when pressed, not when a starred analysis opens.
   const [starPressed, setStarPressed] = useState(false);
@@ -206,6 +207,7 @@ const ReplayPanel: React.FC<ReplayPanelProps> = ({
   // A stage's segment reaches halfway to the neighbouring stages' steps.
   const lastStep = Math.max(playbackSteps.length - 1, 1);
   const knobPercent = (activeStepIndex / lastStep) * 100;
+  const railMotion = isScrubbing ? 'transition-none' : 'transition-[left,right,background-color] motion-reduce:transition-none';
   const segmentEdge = (step: number) => Math.min(Math.max(((step - 0.5) / lastStep) * 100, 0), 100);
   const playLabel = isAutoPlaying ? 'Pause' : (activeStepIndex >= playbackSteps.length - 1 ? 'Replay' : 'Play');
 
@@ -248,6 +250,7 @@ const ReplayPanel: React.FC<ReplayPanelProps> = ({
         </button>
         {/* The step count stands above the tree, in the Replay header. */}
         <div className="flex-1" />
+        {editControls}
         {keep && (
           <button type="button" aria-pressed={keep.kept} className={REPLAY_ICON_BUTTON}
             title={keep.kept ? 'Starred: kept in your Tree Bank' : 'Star to keep in your Tree Bank'}
@@ -273,7 +276,10 @@ const ReplayPanel: React.FC<ReplayPanelProps> = ({
           {stageRuns.map((run, index) => {
             const left = segmentEdge(run.start);
             const right = index === stageRuns.length - 1 ? 100 : segmentEdge(run.start + run.count);
-            const filled = index < activeRun ? 1 : index > activeRun ? 0 : Math.min(Math.max((knobPercent - left) / Math.max(right - left, 1e-9), 0), 1);
+            // Animate the knob's position in each segment's coordinates. Let
+            // layout limit the width after interpolation, so a jump across
+            // stages never starts filling a later one ahead of the knob.
+            const fillRight = (right - knobPercent) / (right - left) * 100;
             // 3px gaps between stages; none at the rail's ends.
             const inset = (edge: boolean) => (edge ? 0 : 1.5);
             return (
@@ -283,14 +289,14 @@ const ReplayPanel: React.FC<ReplayPanelProps> = ({
                   left: `calc(${left}% + ${inset(index === 0)}px)`,
                   width: `calc(${right - left}% - ${inset(index === 0) + inset(index === stageRuns.length - 1)}px)`
                 }}>
-                <div className={`absolute inset-y-0 left-0 rounded-full ${index === activeRun ? 'bg-emerald-200' : 'bg-emerald-600'} ${isScrubbing ? '' : 'transition-all duration-150'}`}
-                  style={{ width: `${filled * 100}%` }} />
+                <div className={`absolute inset-y-0 left-0 max-w-full rounded-full ${index === activeRun ? 'bg-emerald-200' : 'bg-emerald-600'} ${railMotion}`}
+                  style={{ right: `${fillRight}%` }} />
               </div>
             );
           })}
         </div>
         <div aria-hidden="true"
-          className={`absolute top-1/2 w-3.5 h-3.5 rounded-full bg-emerald-200 shadow-[0_0_0_4px_rgba(167,243,208,0.15)] pointer-events-none ${isScrubbing ? '' : 'transition-all duration-150'}`}
+          className={`absolute top-1/2 w-3.5 h-3.5 rounded-full bg-emerald-200 shadow-[0_0_0_4px_rgba(167,243,208,0.15)] pointer-events-none ${railMotion}`}
           style={{ left: `${knobPercent}%`, transform: 'translate(-50%, -50%)' }} />
         <input
           type="range"
@@ -307,7 +313,6 @@ const ReplayPanel: React.FC<ReplayPanelProps> = ({
           onPointerCancel={() => onScrubbingChange(false)}
           onMouseUp={() => onScrubbingChange(false)}
           onTouchEnd={() => onScrubbingChange(false)}
-          onBlur={() => onScrubbingChange(false)}
           onChange={(event) => {
             onPause();
             onStepChange(Number(event.target.value));

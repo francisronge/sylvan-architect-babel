@@ -53,7 +53,7 @@ function assertVisibleTree(state) {
   assert(state.svg.y >= 0 && state.svg.y + state.svg.height <= state.view.height + 2, 'Review canvas inside viewport');
 }
 
-test('production review Replay and captured comparisons remain visible in Chromium and WebKit', { timeout: 180_000 }, async t => {
+async function swedishReview() {
   const record = JSON.parse(await readFile(new URL('../../fixtures/movement/displayed-endpoints.json', import.meta.url), 'utf8'))
     .find(record => record.id === 'astra-swedish-passive/0');
   assert(record, 'Missing saved Swedish movement control');
@@ -67,6 +67,66 @@ test('production review Replay and captured comparisons remain visible in Chromi
     analyses: [{ analysisIndex: 0, replay: { frameCount: steps.length } }] }] };
   const runtime = await buildQualificationReviewRuntime();
   const review = buildQualificationReviewHtml(data, runtime);
+  return { review, runtime, steps, moment };
+}
+
+test('Replay stage fills follow the knob through jumps and dragging after keyboard input', async t => {
+  const { review, moment } = await swedishReview();
+  const browser = await webkit.launch({ headless: true });
+  t.after(() => browser.close());
+  const page = await browser.newPage({ viewport: { width: 390, height: 900 }, reducedMotion: 'no-preference' });
+  await page.setContent(review);
+  await settle(page, 0);
+  const slider = page.getByRole('slider', { name: 'Replay frame' });
+  const rail = page.locator('[data-babel-replay-timeline]');
+  // Freeze at the frame change so even a busy browser can sample the transition.
+  for (const index of [moment, 0]) {
+    await rail.evaluate(el => {
+      const observer = new MutationObserver(() => {
+        observer.disconnect();
+        for (const animation of el.getAnimations({ subtree: true })) animation.pause();
+      });
+      observer.observe(el.querySelector('input'), { attributes: true, attributeFilter: ['aria-valuetext'] });
+    });
+    await slider.fill(String(index));
+    await settle(page, index);
+    const error = await rail.evaluate(el => {
+      const animations = el.getAnimations({ subtree: true });
+      const segments = [...el.querySelectorAll('[data-babel-replay-stage-segment]')];
+      if (!animations.length || segments.length < 2) throw new Error('Expected an animated multi-stage timeline');
+      let worst = 0;
+      for (const part of [0.25, 0.5, 0.75, 1]) {
+        for (const animation of animations) animation.currentTime = part * animation.effect.getTiming().duration;
+        const knob = el.querySelector('input').previousElementSibling.getBoundingClientRect();
+        const x = knob.left + knob.width / 2;
+        for (const segment of segments) {
+          const track = segment.getBoundingClientRect();
+          const expected = Math.min(track.width, Math.max(0, x - track.left));
+          worst = Math.max(worst, Math.abs(segment.firstElementChild.getBoundingClientRect().width - expected));
+        }
+      }
+      for (const animation of animations) animation.finish();
+      return worst;
+    });
+    assert.ok(error <= 1.6, `Jump to frame ${index + 1} left a ${error}px mismatch beyond the half-gap`);
+  }
+  // WebKit can blur a focused range on mouse down, before the drag ends.
+  await slider.press('ArrowRight');
+  const box = await slider.boundingBox();
+  await page.mouse.move(box.x + box.width / 4, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width * 3 / 4, box.y + box.height / 2);
+  const offset = await slider.evaluate(input => {
+    const knob = input.previousElementSibling.getBoundingClientRect();
+    const range = input.getBoundingClientRect();
+    return knob.left + knob.width / 2 - (range.left + range.width * input.valueAsNumber / Number(input.max));
+  });
+  await page.mouse.up();
+  assert.ok(Math.abs(offset) < 1, `Knob drifted ${offset}px from the selected frame while dragging`);
+});
+
+test('production review Replay and captured comparisons remain visible in Chromium and WebKit', { timeout: 180_000 }, async t => {
+  const { review, runtime, steps, moment } = await swedishReview();
   const output = process.env.BABEL_COMPATIBILITY_EVIDENCE || await mkdtemp(path.join(os.tmpdir(), 'babel-review-compatibility-'));
   await mkdir(output, { recursive: true });
   const evidence = [];

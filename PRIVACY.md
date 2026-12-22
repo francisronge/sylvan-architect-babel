@@ -11,9 +11,35 @@ found and deleted for you. Don't type personal information.
 [OpenAI's API data policy](https://developers.openai.com/api/docs/guides/your-data).
 The site runs on Vercel.
 
-**Limits.** To enforce the daily limit, a one-way hash of your IP address is
-kept for up to two days.
+**Limits.** When you submit a sentence, Babel uses a temporary first-party
+cookie to give browsers on the same network separate allowances. It contains
+a random identifier, expires at midnight UTC and is sent only to Babel’s
+parse endpoint. If cookies are blocked, browsers on the same network share
+one allowance. The counter store keeps counts under hashes of the identifier
+and network address for up to two days. The research archive receives none
+of these identifiers.
 
-**Your Tree Bank** stays in your browser; Babel never receives it.
+**Your Tree Bank** stays in this browser. Babel keeps your saved analyses,
+titles, notes, galleries and recently deleted trees here. A full backup
+includes all of them. Keep backup files private. Clearing site data can erase
+your library, even if the browser grants persistent storage.
+
+The Catalogue searches in this browser. To speed up repeat searches, Babel
+can keep a local list of node labels and relation names for each analysis.
+Some labels contain words from the sentence. Babel leaves these lists out of
+backups and removes each one when you permanently erase the last copy of
+its analysis.
+
+**Sharing** is optional. A share link or shared file contains the sentence
+and the analysis you choose, including its Replay and visible tree notes.
+Hidden tree notes, version history, your book note, title, gallery, other
+analyses and the original model response stay private. The tree travels
+in the part of the link after `#`, which the browser leaves out of its request
+to Babel. Anyone with the link or file can read, save and forward it. A link
+can also remain in browser history, the clipboard or a messaging app.
+
+**Exports** are made in your browser. The download name may include the
+sentence. With credit enabled, the image or recording also names the model
+and date when available.
 
 No accounts, ads or analytics.

@@ -32,7 +32,7 @@ export type CanopyReplayFrame = {
 
 /**
  * The last Replay frame of a prepared layout, or null when Replay has no
- * frame or that frame's reservation has not been prepared.
+ * frame, its reservation is missing or its layout group's size is unavailable.
  */
 export function selectCanopyReplayFrame(steps: PlaybackStep[], coordinates: MeasuredStageCoordinates | undefined,
   viewport: { width: number; height: number }, layoutGroups?: StageLayoutInput['layoutGroups']): CanopyReplayFrame | null {
@@ -41,9 +41,10 @@ export function selectCanopyReplayFrame(steps: PlaybackStep[], coordinates: Meas
   if (!step?.replayCanvasData || !Number.isInteger(stage)) return null;
   const reservation = coordinates?.get(stage!)?.get(step.replayCanvasData);
   if (!reservation) return null;
+  const size = stageTreeLayoutSize(steps, stage!, viewport.width, viewport.height, layoutGroups);
+  if (!size) return null;
   const ids = step.replayVisibleNodeIds;
-  return { canvas: step.replayCanvasData, reservation,
-    size: stageTreeLayoutSize(steps, stage!, viewport.width, viewport.height, layoutGroups),
+  return { canvas: step.replayCanvasData, reservation, size,
     visibleIds: Array.isArray(ids) && ids.length ? new Set(ids.map(id => String(id || '')).filter(Boolean)) : null };
 }
 

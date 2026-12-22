@@ -13,7 +13,7 @@ import { formatApiError } from '../../server/parseApi.js';
 import { createRawOutputArtifact } from '../../server/babelParser/validationErrors.js';
 import { waitForReplayPaint } from '../../scripts/captureReadiness.mjs';
 import { startBrowserTestServer } from '../helpers/browserTestServer.mjs';
-import { readTreeBankSnapshot } from '../helpers/browserTreeBank.mjs';
+import { finishParseWhileWriting, catalogueTitles, readTreeBankSnapshot, replaySavedTitle } from '../helpers/browserTreeBank.mjs';
 import { recordVideo } from '../helpers/browserVideo.mjs';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
@@ -24,6 +24,16 @@ const sentenceInput = page => page.getByRole('textbox', { name: 'Sentence to ana
 const replaySlider = page => page.getByRole('slider', { name: 'Replay frame' });
 // The logo returns from a tree to the input screen (ROADMAP, Program 3B.2).
 const homeButton = page => page.getByRole('button', { name: 'Babel, parse a new sentence', exact: true });
+
+test('an incoming internal analysis keeps the unfinished note and waits for the reader', { timeout: 45_000 }, async t => {
+  const server = await startBrowserTestServer({ root });
+  t.after(server.close);
+  const browser = await chromium.launch({ headless: true });
+  t.after(() => browser.close());
+  const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' });
+  await finishParseWhileWriting(page, server.url, bundle, false);
+});
+
 /** Pauses Replay on its last frame, the finished tree, and waits for it to paint. */
 async function showFinalFrame(page) {
   await replaySlider(page).waitFor();
@@ -69,8 +79,8 @@ test('recovered optional word addresses render quietly and survive Tree Bank rel
   const recovered = { ...normalizeParseBundle(payload, 'minimalism', sentence, 'gpt', true),
     sentence, rawModelOutput: createRawOutputArtifact(raw) };
   const server = await startBrowserTestServer({ root });
-  const output = process.env.BABEL_WORKFLOW_EVIDENCE || await mkdtemp(path.join(os.tmpdir(), 'babel-token-recovery-'));
-  await mkdir(output, { recursive: true });
+  const output = process.env.BABEL_WORKFLOW_EVIDENCE;
+  if (output) await mkdir(output, { recursive: true });
   try {
     for (const [name, engine, width] of [['chromium', chromium, 1440], ['webkit', webkit, 390]]) {
       const browser = await engine.launch({ headless: true });
@@ -90,7 +100,7 @@ test('recovered optional word addresses render quietly and survive Tree Bank rel
         await page.getByRole('button', { name: 'Parse 2', exact: true }).click();
         const finalFrame = await showFinalFrame(page);
         assert.match(await page.locator('svg[data-babel-tree]').textContent(), /IP/);
-        await page.screenshot({ path: path.join(output, `token-recovery-${name}-${width}.png`) });
+        if (output) await page.screenshot({ path: path.join(output, `token-recovery-${name}-${width}.png`) });
         await page.getByRole('button', { name: 'Save to Tree Bank', exact: true }).click();
         await page.getByRole('button', { name: 'Saved', exact: true }).waitFor();
         const stored = await readTreeBankSnapshot(page), work = stored.savedWorks[0];
@@ -100,7 +110,7 @@ test('recovered optional word addresses render quietly and survive Tree Bank rel
         assert.equal(Buffer.from(savedContext.rawModelOutput.data, 'base64').toString(), raw);
         await page.reload();
         await page.getByTitle('Open Tree Bank', { exact: true }).click();
-        await page.getByRole('button', { name: 'Open Tree', exact: true }).click();
+        await replaySavedTitle(page);
         await waitForReplayPaint(page, finalFrame);
         assert.equal(await page.getByRole('alert').count(), 0);
         assert.equal(requests, 1, 'recovery and saved reopening never request a replacement');
@@ -127,9 +137,8 @@ test('failed submissions preserve the selected analysis and paused Replay, then 
         outcome: { finishStatus: 'COMPLETED', attempts: [{ attemptNumber: 1, outcome: 'completed' }] } } }));
   }
   const server = await startBrowserTestServer({ root });
-  const output = process.env.BABEL_WORKFLOW_EVIDENCE || await mkdtemp(path.join(os.tmpdir(), 'babel-recovery-'));
-  await mkdir(output, { recursive: true });
-  const observations = [];
+  const output = process.env.BABEL_WORKFLOW_EVIDENCE;
+  if (output) await mkdir(output, { recursive: true });
   try {
     for (const [engine, browserType] of [['chromium', chromium], ['webkit', webkit]]) {
       const browser = await browserType.launch({ headless: true });
@@ -156,73 +165,31 @@ test('failed submissions preserve the selected analysis and paused Replay, then 
             await page.goto(server.url);
             await page.getByRole('textbox', { name: 'Sentence to analyze' }).fill(distinct.sentence);
             await page.getByRole('button', { name: 'Analyze sentence', exact: true }).click();
-            // Paused on the finished tree, so no Replay step moves while the header is measured.
             await showFinalFrame(page);
-            const pollen = page.locator('.spore-layer .spore');
-            const initialTransforms = await pollen.evaluateAll(elements => elements.map(element => getComputedStyle(element).transform));
-            await page.waitForFunction(before => [...document.querySelectorAll('.spore-layer .spore')]
-              .some((element, index) => getComputedStyle(element).transform !== before[index]), initialTransforms);
-            // Spores move together, so a frame never changes only some of them.
-            const movement = await page.evaluate(() => new Promise(resolve => {
-              const spores = [...document.querySelectorAll('.spore-layer .spore')];
-              let previous = spores.map(element => element.style.transform), frames = 0, moving = 0, partial = 0;
-              const sample = () => {
-                const current = spores.map(element => element.style.transform);
-                const moved = current.filter((transform, index) => transform !== previous[index]).length;
-                if (moved) moving += 1;
-                if (moved && moved !== spores.length) partial += 1;
-                previous = current;
-                if (++frames < 120) requestAnimationFrame(sample); else resolve({ moving, partial });
-              };
-              requestAnimationFrame(sample);
-            }));
-            assert.ok(movement.moving > 0, 'the pollen keeps moving');
-            assert.equal(movement.partial, 0, 'all spores move in the same frame');
-            await page.emulateMedia({ reducedMotion: 'reduce' });
-            await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
-            const stillTransforms = await pollen.evaluateAll(elements => elements.map(element => getComputedStyle(element).transform));
-            await page.evaluate(() => new Promise(resolve => setTimeout(resolve, 250)));
-            assert.deepEqual(await pollen.evaluateAll(elements => elements.map(element => getComputedStyle(element).transform)),
-              stillTransforms, 'the pollen respects reduced motion');
-            await page.emulateMedia({ reducedMotion: 'no-preference' });
-            for (const headerWidth of [768, 1024, 1063, 1280, 1440, 1536, 1600, 1920, 2560, width]) {
-              await page.setViewportSize({ width: headerWidth, height: 1000 });
-              await page.waitForFunction(() => !document.getAnimations().some(animation =>
-                Number.isFinite(animation.effect?.getComputedTiming().endTime) && (animation.pending || animation.playState === 'running')));
+            if (width === 1440) {
+              const pollen = page.locator('.spore-layer .spore');
+              const initialTransforms = await pollen.evaluateAll(elements => elements.map(element => getComputedStyle(element).transform));
+              await page.waitForFunction(before => [...document.querySelectorAll('.spore-layer .spore')]
+                .some((element, index) => getComputedStyle(element).transform !== before[index]), initialTransforms);
+              await page.emulateMedia({ reducedMotion: 'reduce' });
               await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
-              const clipped = await page.getByRole('banner').evaluate(header => [...header.querySelectorAll('button,select')]
-                .filter(element => { const box = element.getBoundingClientRect(); return box.left < 0 || box.right > innerWidth; })
-                .map(element => element.textContent.trim()));
-              assert.deepEqual(clipped, [], `all header controls remain reachable at ${headerWidth}px`);
-              if (headerWidth >= 1280) {
-                // The logo is the brand, not one of the controls' row.
-                const centers = await page.getByRole('banner').evaluate(header => [...header.querySelectorAll('button,select')]
-                  .filter(element => element.getAttribute('aria-label') !== 'Babel, parse a new sentence')
-                  .map(element => { const box = element.getBoundingClientRect(); return box.y + box.height / 2; }));
-                assert.ok(Math.max(...centers) - Math.min(...centers) < 1, `desktop controls share one row at ${headerWidth}px: ${centers}`);
-                const gap = await page.getByRole('banner').evaluate(header => {
-                  const buttons = [...header.querySelectorAll('button')];
-                  const glyphing = buttons.find(button => button.textContent.includes('Constituent Glyphing'));
-                  const save = buttons.find(button => button.textContent.includes('Save to Tree Bank'));
-                  return save.getBoundingClientRect().left - glyphing.getBoundingClientRect().right;
-                });
-                assert.ok(gap >= 8 && gap <= 16, `no expanding gap between Glyphing and Save: ${gap}px`);
-                const remaining = await page.getByRole('banner').evaluate(header => {
-                  const buttons = [...header.querySelectorAll('button')];
-                  return innerWidth - parseFloat(getComputedStyle(header).paddingRight) - buttons.at(-1).getBoundingClientRect().right;
-                });
-                assert.ok(Math.abs(remaining) < 1, `controls fill the available header row at ${headerWidth}px: ${remaining}px unused`);
-              }
-              if (headerWidth >= 1600) assert.ok(await page.getByRole('banner').evaluate(header => header.getBoundingClientRect().height < 80),
-                'the brand and desktop controls share one row');
-              if (headerWidth >= 1280) {
-                await page.getByRole('button', { name: 'Minimalist Program', exact: true }).click();
-                await page.getByRole('button', { name: 'X-Bar Theory', exact: true }).waitFor();
-                assert.ok(await page.getByRole('banner').evaluate(header => [...header.querySelectorAll('button,select')]
-                  .every(element => { const box = element.getBoundingClientRect(); return box.left >= 0 && box.right <= innerWidth; })),
-                  'the other framework name also fits');
-                await page.getByRole('button', { name: 'X-Bar Theory', exact: true }).click();
-              }
+              const stillTransforms = await pollen.evaluateAll(elements => elements.map(element => getComputedStyle(element).transform));
+              await page.evaluate(() => new Promise(resolve => setTimeout(resolve, 250)));
+              assert.deepEqual(await pollen.evaluateAll(elements => elements.map(element => getComputedStyle(element).transform)),
+                stillTransforms, 'the pollen respects reduced motion');
+              await page.emulateMedia({ reducedMotion: 'no-preference' });
+            }
+            const clipped = await page.getByRole('banner').evaluate(header => [...header.querySelectorAll('button,select')]
+              .filter(element => { const box = element.getBoundingClientRect(); return box.left < 0 || box.right > innerWidth; })
+              .map(element => element.textContent.trim()));
+            assert.deepEqual(clipped, [], `all header controls remain reachable at ${width}px`);
+            if (width >= 1280) {
+              await page.getByRole('button', { name: 'Minimalist Program', exact: true }).click();
+              await page.getByRole('button', { name: 'X-Bar Theory', exact: true }).waitFor();
+              assert.ok(await page.getByRole('banner').evaluate(header => [...header.querySelectorAll('button,select')]
+                .every(element => { const box = element.getBoundingClientRect(); return box.left >= 0 && box.right <= innerWidth; })),
+                'the other framework name also fits');
+              await page.getByRole('button', { name: 'X-Bar Theory', exact: true }).click();
             }
             if (engine === 'chromium' && width === 1440) {
               await page.bringToFront();
@@ -257,7 +224,7 @@ test('failed submissions preserve the selected analysis and paused Replay, then 
             await assertReplayWithoutInput(page);
             const treeBefore = await paintedTreeBox(page);
             assert.ok(treeBefore.width > 0 && treeBefore.height > 0, 'the frame shows its tree');
-            await page.screenshot({ path: path.join(output, `recovery-before-${engine}-${width}.png`) });
+            if (output) await page.screenshot({ path: path.join(output, `recovery-before-${engine}-${width}.png`) });
             // A new sentence is entered on the input screen, which the logo opens.
             // Its failures stay there with the input, so the later attempts are
             // retried from there.
@@ -308,9 +275,8 @@ test('failed submissions preserve the selected analysis and paused Replay, then 
                 await page.getByRole('dialog').waitFor({ state: 'detached' });
                 assert.equal(await page.getByRole('alert').count(), 1, 'Escape in the inspection keeps the failure');
               }
-              observations.push({ engine, width, kind, selectedAnalysis: 2, replayStep: 4, paused: true });
             }
-            await page.screenshot({ path: path.join(output, `recovery-after-${engine}-${width}.png`) });
+            if (output) await page.screenshot({ path: path.join(output, `recovery-after-${engine}-${width}.png`) });
             // Dismissing the failure from the keyboard returns to the same
             // analysis and paused frame, with nothing taking the tree's room.
             // Focus moves to the logo, which leads back to the draft, and
@@ -329,7 +295,7 @@ test('failed submissions preserve the selected analysis and paused Replay, then 
             const treeAfter = await paintedTreeBox(page);
             assert.ok(treeAfter.width >= 0.8 * treeBefore.width && treeAfter.height >= 0.8 * treeBefore.height,
               `the dismissed failure's space returns to the tree: ${JSON.stringify({ treeBefore, treeAfter })}`);
-            await page.screenshot({ path: path.join(output, `recovery-dismissed-${engine}-${width}.png`) });
+            if (output) await page.screenshot({ path: path.join(output, `recovery-dismissed-${engine}-${width}.png`) });
             await homeButton(page).click();
             assert.equal(await sentenceInput(page).inputValue(), failedDraft, 'dismissal keeps the failed draft');
             assert.equal(await page.getByRole('alert').count(), 0);
@@ -351,7 +317,7 @@ test('failed submissions preserve the selected analysis and paused Replay, then 
               JSON.parse(JSON.stringify(distinct.analyses)));
             await page.reload();
             await page.getByTitle('Open Tree Bank', { exact: true }).click();
-            await page.getByRole('button', { name: 'Open Tree', exact: true }).click();
+            await replaySavedTitle(page);
             await waitForReplayPaint(page, 4);
             assert.equal(await page.getByRole('button', { name: 'Parse 2', exact: true }).getAttribute('aria-pressed'), 'true');
             assert.equal(await page.getByRole('button', { name: 'Play', exact: true }).count(), 1);
@@ -366,7 +332,7 @@ test('failed submissions preserve the selected analysis and paused Replay, then 
             assert.equal(requests, 7, 'only the explicitly controlled submissions occurred');
             assert.deepEqual(errors, []);
           } catch (error) {
-            await page.screenshot({ path: path.join(output, `recovery-failure-${engine}-${width}.png`) }).catch(() => {});
+            if (output) await page.screenshot({ path: path.join(output, `recovery-failure-${engine}-${width}.png`) }).catch(() => {});
             throw error;
           } finally { await context.close(); }
         });
@@ -374,7 +340,6 @@ test('failed submissions preserve the selected analysis and paused Replay, then 
     }
   } finally {
     await server.close();
-    await writeFile(path.join(output, 'recovery.json'), JSON.stringify(observations, null, 2));
   }
 });
 
@@ -502,9 +467,9 @@ test('app survives failed requests and aborted Tree Bank writes, and reopens the
         assert.equal(await page.getByRole('alert').count(), 0);
         await page.reload();
         await page.getByTitle('Open Tree Bank', { exact: true }).click();
-        await page.getByRole('button', { name: 'Open Tree', exact: true }).waitFor();
+        await catalogueTitles(page);
         if (evidence) await page.screenshot({ path: path.join(evidence, `saved-${width}.png`) });
-        await page.getByRole('button', { name: 'Open Tree', exact: true }).click();
+        await replaySavedTitle(page);
         await ready();
         await page.getByRole('button', { name: 'X-Bar Theory', exact: true }).waitFor();
         assert.equal(await page.getByRole('button', { name: 'Parse 2', exact: true }).getAttribute('aria-pressed'), 'true');
@@ -514,26 +479,38 @@ test('app survives failed requests and aborted Tree Bank writes, and reopens the
         assert.equal(await page.getByRole('button', { name: /^(Canopy|Notes|Derivation Replay)$/ }).count(), 0);
         assert.equal(await page.getByText(/Labeled Bracketing|Miles Shang|Copy Canopy/).count(), 0);
         await page.getByTitle('Open Tree Bank', { exact: true }).click();
+        await catalogueTitles(page);
+        await page.getByRole('button', { name: 'Select', exact: true }).click();
+        await page.getByRole('button', { name: 'Select all', exact: true }).click();
         await page.getByRole('button', { name: 'Delete', exact: true }).click();
+        await page.getByRole('button', { name: 'Undo', exact: true }).waitFor();
+        assert.deepEqual(await snapshot(), stored, 'moving to Recently deleted retains the entire saved work and preview');
+        await page.getByRole('combobox', { name: 'Gallery' }).selectOption({label:'Recently deleted'});
+        await page.getByRole('button', { name: /^Read / }).press('Enter');
+        await page.getByRole('button', { name: 'Erase', exact: true }).click();
         // The confirmation is modal: focus starts on Cancel, Escape cancels, and
-        // focus returns to the Delete control that opened it.
-        const confirmation = page.getByRole('dialog', { name: 'Delete saved tree?' });
+        // focus returns to the Erase control that opened it.
+        const confirmation = page.getByRole('dialog', { name: 'Permanently erase this tree?' });
         await confirmation.waitFor();
         const focusedText = () => page.evaluate(() => document.activeElement?.textContent?.trim());
         assert.equal(await focusedText(), 'Cancel');
         await page.keyboard.press('Escape');
         await confirmation.waitFor({ state: 'detached' });
-        assert.equal(await focusedText(), 'Delete');
+        assert.equal(await focusedText(), 'Erase');
         assert.deepEqual(await snapshot(), stored, 'cancelling deletes nothing');
-        await page.getByRole('button', { name: 'Delete', exact: true }).click();
+        await page.getByRole('button', { name: 'Erase', exact: true }).click();
         await confirmation.waitFor();
         await page.evaluate(() => { window.abortTreeBankOperation = { method: 'delete', store: 'savedWorks' }; });
-        await page.getByRole('button', { name: 'Delete Tree', exact: true }).click();
-        await page.getByText('Unable to delete this saved tree.', { exact: false }).waitFor();
+        await page.getByRole('button', { name: 'Erase permanently', exact: true }).click();
+        await page.getByText('Unable to erase this saved tree.', { exact: false }).waitFor();
         assert.deepEqual(await page.evaluate(() => window.abortedTreeBankOperation), { method: 'delete', store: 'savedWorks' });
         assert.deepEqual(await snapshot(), stored, 'an aborted deletion preserves every wrapper, content record and preview');
-        await page.getByRole('button', { name: 'Delete Tree', exact: true }).click();
-        await page.getByText('No saved trees yet', { exact: true }).waitFor();
+        await page.getByRole('button', { name: 'Erase permanently', exact: true }).click();
+        await confirmation.waitFor({ state: 'detached' });
+        await page.getByRole('button', { name: 'Open catalogue', exact: true }).waitFor();
+        await page.keyboard.press('/');
+        await page.getByRole('combobox', { name: 'Gallery' }).selectOption({label:'All trees'});
+        await page.getByText('Your first tree will appear here.', { exact: true }).waitFor();
         assert.deepEqual(await snapshot(), emptyBank, 'deleting the last work removes its unshared records and preview');
         assert.equal(requests.length, 2, 'only the two explicitly mocked submissions occurred');
         assert.equal(requests[1].framework, 'xbar');

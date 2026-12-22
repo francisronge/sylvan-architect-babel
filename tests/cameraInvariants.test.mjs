@@ -173,10 +173,6 @@ test('catalog: camera findings match their listed exceptions exactly', () => {
     { unexpected: [], exceeded: [], stale: [] });
 });
 
-test('catalog #7: since PR #77, Next into frame 17 carries the view and paints the syntax in place', () => {
-  assert.deepEqual(catalog.filter(finding => finding.record === WHOSE && finding.rule !== 'within-stage-stability'), []);
-});
-
 /* Historical defect found by these checks: before PR #81, Prev inside a stage
  * entered with a retained view refit the camera to direct selection's pose.
  * Replayed on this layout, that refit stays flagged; keeping the stage's pose

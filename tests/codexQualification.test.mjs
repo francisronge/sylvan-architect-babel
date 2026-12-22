@@ -49,7 +49,7 @@ test('subscription requests contain exactly Babel prompts, without agent instruc
   assert.equal(GENERATION_MODEL_IDS.includes('openai:gpt-6-sol'), true);
   assert.equal(GENERATION_MODEL_IDS.includes('openai:gpt-5.6-sol'), false);
   for (const framework of ['minimalism', 'xbar']) {
-    for (const model of ['openai:gpt-6.1-sol', 'openai:gpt-6-sol', 'openai:gpt-6-astra']) {
+    for (const model of ['openai:gpt-6.1-sol', 'openai:gpt-6-sol', 'openai:gpt-6-astra', 'openai:gpt-6.3-astra']) {
       const { body } = request({ framework, model });
       assert.deepEqual(body, {
         model: model.slice('openai:'.length),

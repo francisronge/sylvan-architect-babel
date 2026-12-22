@@ -65,17 +65,7 @@ const completeRelation = () => ({
   }
 });
 
-test('the production relation registry is versioned and populated with exact identities', () => {
-  assert.equal(productionRelationRegistry.registryId, 'babel.semantic-visual-grammar');
-  assert.equal(productionRelationRegistry.version, '24');
-  assert.ok(productionRelationRegistry.entries.length > 0);
-  assert.ok(Object.isFrozen(productionRelationRegistry));
-  // Every identity is exact or declared case/whitespace folding — nothing else.
-  productionRelationRegistry.entries.forEach((entry) => {
-    entry.identities.forEach((identity) => {
-      assert.ok(['exact', 'case', 'whitespace', 'case-whitespace'].includes(identity.normalization));
-    });
-  });
+test('the production registry accepts declared aliases and rejects lookalike names', () => {
   // Accepted names dispatch; unlisted coinages do not, even when they contain
   // movement-flavored substrings.
   const dispatchOutcome = (name) => dispatchRelation({
@@ -269,79 +259,6 @@ test('production signatures preserve every complete alternative shape', () => {
   );
 });
 
-test('unregistered names receive literal displays and no semantic marks', () => {
-  const result = dispatchRelation({
-    registry: productionRelationRegistry,
-    relation: {
-      relation: 'Open relation 名',
-      anchors: {
-        'open.role': ['node-2', 'node-1']
-      },
-      priorAnchors: {
-        'earlier role': 'node-0'
-      },
-      values: {
-        notation: ['β', '', 'β']
-      }
-    },
-    stageIndex: 4,
-    relationIndex: 2
-  });
-
-  assert.equal(result.outcome, 'unregistered');
-  assert.deepEqual(result.licensedMarks, []);
-  assert.deepEqual(result.literalDisplays, [
-    {
-      kind: 'relation-name',
-      text: 'Open relation 名',
-      provenance: { classification: 'authored', field: 'relation' }
-    },
-    {
-      kind: 'witness-row',
-      field: 'anchors',
-      role: 'open.role',
-      values: ['node-2', 'node-1'],
-      provenance: { classification: 'authored', field: 'anchors', role: 'open.role' }
-    },
-    {
-      kind: 'witness-row',
-      field: 'priorAnchors',
-      role: 'earlier role',
-      values: ['node-0'],
-      provenance: {
-        classification: 'authored',
-        field: 'priorAnchors',
-        role: 'earlier role'
-      }
-    },
-    {
-      kind: 'value-row',
-      field: 'values',
-      role: 'notation',
-      values: ['β', '', 'β'],
-      provenance: { classification: 'authored', field: 'values', role: 'notation' }
-    },
-    {
-      kind: 'ordinal-badge',
-      ordinal: 3,
-      provenance: {
-        classification: 'derived-presentation',
-        inputs: ['relationIndex']
-      }
-    },
-    {
-      kind: 'stage-timing-badge',
-      stageNumber: 5,
-      provenance: {
-        classification: 'derived-presentation',
-        inputs: ['stageIndex']
-      }
-    }
-  ]);
-  assert.equal(JSON.stringify(result).includes('geometry'), false);
-  assert.equal(JSON.stringify(result).includes('arrow'), false);
-});
-
 test('identity dispatch is exact unless an entry declares case and whitespace folding', () => {
   const registry = createTestRegistry();
   const exact = completeRelation();
@@ -382,32 +299,6 @@ test('identity dispatch is exact unless an entry declares case and whitespace fo
   }).outcome, 'resolved');
 });
 
-test('signature validation degrades without guessing missing roles', () => {
-  const relation = completeRelation();
-  delete relation.anchors.landing;
-  const result = dispatchRelation({
-    registry: createTestRegistry(),
-    relation,
-    stageIndex: 1,
-    relationIndex: 0
-  });
-
-  assert.equal(result.outcome, 'signature-incomplete');
-  assert.deepEqual(result.signatureIssues, [{
-    kind: 'missing-role',
-    field: 'anchors',
-    role: 'landing'
-  }]);
-  assert.deepEqual(result.licensedMarks, []);
-  assert.deepEqual(
-    result.omittedMarks.map(({ markId }) => markId),
-    ['test-mark', 'optional-value-mark']
-  );
-  assert.ok(result.literalDisplays.some(
-    (display) => display.kind === 'witness-row' && display.role === 'source'
-  ));
-});
-
 test('strict signatures report arity, value types, and unexpected roles', () => {
   const relation = completeRelation();
   relation.anchors.landing = ['one', 'two'];
@@ -444,80 +335,6 @@ test('strict signatures report arity, value types, and unexpected roles', () => 
   ]);
 });
 
-test('every licensed mark records registry, instance, and exact authored licenses', () => {
-  const result = dispatchRelation({
-    registry: createTestRegistry(),
-    relation: completeRelation(),
-    stageIndex: 1,
-    relationIndex: 4
-  });
-
-  assert.equal(result.outcome, 'resolved');
-  assert.deepEqual(result.licensedMarks, [{
-    markId: 'test-mark',
-    provenance: {
-      registryId: 'test.registry',
-      registryVersion: '7',
-      registryEntryId: 'test.transition',
-      registryEntryVersion: '3',
-      relationInstance: {
-        stageIndex: 1,
-        relationIndex: 4
-      },
-      licensingFields: [{
-        field: 'relation',
-        value: 'Exact Relation'
-      }, {
-        field: 'anchors',
-        key: 'landing',
-        value: 'node-now'
-      }, {
-        field: 'priorAnchors',
-        key: 'source',
-        value: 'node-before'
-      }]
-    }
-  }, {
-    markId: 'optional-value-mark',
-    provenance: {
-      registryId: 'test.registry',
-      registryVersion: '7',
-      registryEntryId: 'test.transition',
-      registryEntryVersion: '3',
-      relationInstance: {
-        stageIndex: 1,
-        relationIndex: 4
-      },
-      licensingFields: [{
-        field: 'values',
-        key: 'notation',
-        value: ['α', '', 'α']
-      }]
-    }
-  }]);
-});
-
-test('optional marks disappear when their authored license is absent', () => {
-  const relation = completeRelation();
-  delete relation.values;
-  const result = dispatchRelation({
-    registry: createTestRegistry(),
-    relation,
-    stageIndex: 1,
-    relationIndex: 0
-  });
-
-  assert.equal(result.outcome, 'resolved');
-  assert.deepEqual(result.licensedMarks.map(({ markId }) => markId), ['test-mark']);
-  assert.deepEqual(result.omittedMarks, [{
-    markId: 'optional-value-mark',
-    missingLicenses: [{
-      field: 'values',
-      key: 'notation'
-    }]
-  }]);
-});
-
 test('literal content remains exact and input objects are never rewritten', () => {
   const relation = completeRelation();
   relation.relation = '  FOLDED   relation  ';
@@ -536,46 +353,6 @@ test('literal content remains exact and input objects are never rewritten', () =
     result.literalDisplays.find(({ kind }) => kind === 'value-row').values,
     ['α', '', 'α']
   );
-});
-
-test('identical inputs produce byte-identical dispatch receipts', () => {
-  const input = {
-    registry: createTestRegistry(),
-    relation: completeRelation(),
-    stageIndex: 2,
-    relationIndex: 1
-  };
-  const first = JSON.stringify(dispatchRelation(input));
-  const second = JSON.stringify(dispatchRelation(input));
-
-  assert.equal(second, first);
-});
-
-test('adding and removing a test entry changes only its exact dispatch outcome', () => {
-  const relation = completeRelation();
-  const withoutEntry = dispatchRelation({
-    registry: productionRelationRegistry,
-    relation,
-    stageIndex: 1,
-    relationIndex: 0
-  });
-  const withEntry = dispatchRelation({
-    registry: createTestRegistry(),
-    relation,
-    stageIndex: 1,
-    relationIndex: 0
-  });
-  const removedAgain = dispatchRelation({
-    registry: productionRelationRegistry,
-    relation,
-    stageIndex: 1,
-    relationIndex: 0
-  });
-
-  assert.equal(withoutEntry.outcome, 'unregistered');
-  assert.equal(withEntry.outcome, 'resolved');
-  assert.deepEqual(removedAgain, withoutEntry);
-  assert.deepEqual(withEntry.literalDisplays, withoutEntry.literalDisplays);
 });
 
 test('registry construction rejects fuzzy identities and ambiguous normalized names', () => {

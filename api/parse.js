@@ -3,6 +3,7 @@ import { createMemoryCounterStore, createParseAllowance, readCounterStore, readP
 import { readArchiveStore } from '../server/archiveStore.js';
 import { createGenerationArchive } from '../server/generationArchive.js';
 import { readParseTicket } from '../server/babelParser/parseTicket.js';
+import { issueAllowance, parseVisitor } from '../server/parseVisitor.js';
 import {
   MALFORMED_JSON,
   MAX_PARSE_BODY_BYTES,
@@ -104,9 +105,10 @@ export default async function handler(req, res) {
 
   const address = visitorAddress(req);
   const kind = parseRequestKind(body);
+  const visitor = parseVisitor(req, address, publicRequestOnly);
   const parses = kind !== 'check';
   if (allowance) {
-    const perMinute = await allowance.admitRequest(address);
+    const perMinute = await allowance.admitRequest(visitor.rateKey, visitor.minuteLimit);
     if (!perMinute.ok) return send(res, perMinute);
   }
   let validated = null;
@@ -121,12 +123,13 @@ export default async function handler(req, res) {
       console.error('[api/parse] refusing to start a parse: no shared counter store is configured');
       return send(res, NO_COUNTER);
     }
-    const admitted = await allowance.admitParse(address);
+    if (visitor.cookie) return issueAllowance(res, visitor.cookie);
+    const admitted = await allowance.admitParse(address, visitor.browser);
     if (!admitted.ok) return send(res, admitted);
   }
 
   try {
-    const result = await parseFromRequest(req, res, undefined, { deadlineAt, publicRequestOnly });
+    const result = await parseFromRequest(req, res, undefined, { deadlineAt, publicRequestOnly, browser: visitor.browser });
     if (result?.status !== 'pending') await archiveParse(kind, body, validated, { response: describeArchivedResponse(result) });
     if (!res.destroyed) return res.status(200).json(result);
   } catch (error) {
@@ -136,7 +139,7 @@ export default async function handler(req, res) {
     // sent, since the instance may stop once it answers. A store that cannot
     // is logged and the failure sent unchanged.
     if (allowance && refundsFailedParse(kind, error)) {
-      const refund = await allowance.refundParse(address, kind === 'check' ? { onceKey: body.ticket } : {});
+      const refund = await allowance.refundParse(address, { ...visitor, onceKey: kind === 'check' ? body.ticket : undefined });
       if (refund === 'unavailable') console.error('[api/parse] could not give back a failed parse: the counter store did not answer');
       if (res.destroyed) return;
     }

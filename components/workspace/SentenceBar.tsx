@@ -9,7 +9,6 @@ interface SentenceBarProps {
   onChange: (value: string) => void;
   onSubmit: () => void;
   loading: boolean;
-  placeholder: string;
   /** The failure of the last request, shown above the sentence box until dismissed or replaced. */
   error: GenerationError | null;
   /** Closes the failure display, from its close button or Escape anywhere in the bar. */
@@ -24,7 +23,7 @@ interface SentenceBarProps {
  * shown, so it never takes the tree's room (ROADMAP, Program 3B.2).
  */
 const SentenceBar: React.FC<SentenceBarProps> = ({
-  inputRef, value, onChange, onSubmit, loading, placeholder, error, onDismiss, failureNotice
+  inputRef, value, onChange, onSubmit, loading, error, onDismiss, failureNotice
 }) => (
   <div
     data-babel-tree-controls="bottom"
@@ -56,7 +55,6 @@ const SentenceBar: React.FC<SentenceBarProps> = ({
         onChange={onChange}
         onSubmit={onSubmit}
         loading={loading}
-        placeholder={placeholder}
       />
     </div>
   </div>
