@@ -203,7 +203,7 @@ test('a phone copy keeps editing controls reachable alongside the analysis picke
   await tap('Name analysis');
   await page.getByRole('textbox',{name:'Analysis 1'}).fill('My first reading');
   await tap('Apply');
-  await button('Parse 1 of 2, choose a parse').filter({hasText:'My first reading'}).waitFor();
+  await button('My first reading, parse 1 of 2, choose a parse').waitFor();
   await tap('Next parse');
   await tap('More edits');
   await tap('Edit source');
@@ -225,14 +225,14 @@ test('a phone copy keeps editing controls reachable alongside the analysis picke
   assert.equal(await source.inputValue(),'{');
   await tap('Previous parse');
   await tap('Discard');
-  await button('Parse 1 of 2, choose a parse').filter({hasText:'My first reading'}).waitFor();
+  await button('My first reading, parse 1 of 2, choose a parse').waitFor();
   await tap('More edits');
   await tap('Name analysis');
   await page.getByRole('textbox',{name:'Analysis 1'}).fill('');
   await tap('Apply');
-  await button('Parse 1 of 2, choose a parse').filter({hasNotText:'My first reading'}).waitFor();
+  await button('Parse 1 of 2, choose a parse').waitFor();
   await tap('Undo');
-  await button('Parse 1 of 2, choose a parse').filter({hasText:'My first reading'}).waitFor();
+  await button('My first reading, parse 1 of 2, choose a parse').waitFor();
   await tap('Done');
   await tap('Edit copy');
   await tap('Next parse');
