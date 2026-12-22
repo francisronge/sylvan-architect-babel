@@ -29,7 +29,7 @@ archived: true
     </div>
     <div class="paper-meta-item">
       <span class="paper-meta-label">Main Site</span>
-      <a href="https://francisronge.github.io/sylvan-architect-babel/">Back to Sylvan Architect Babel</a>
+      <a href="https://francisronge.github.io/sylvan-architect-babel/">Back to Sylvan Babel</a>
     </div>
     <div class="paper-meta-item">
       <span class="paper-meta-label">Asset Source</span>

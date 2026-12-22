@@ -1,4 +1,4 @@
-# Sylvan Architect Babel
+# Sylvan Babel
 
 **Type a sentence. Watch a language model derive it, step by step.**
 

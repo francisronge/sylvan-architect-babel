@@ -159,7 +159,7 @@ export default function Export({saved,backup}:Props){
       <div className="lib-imprint">
         <label><input type="checkbox" checked={credit} disabled={busy} onChange={e=>{include(e.target.checked);done(false);}}/>Include credit</label>
         <details><summary>How to cite Babel</summary>
-          <p>Ronge, F. Sylvan Architect {caption}. https://sylvanarchitectbabel.com/</p>
+          <p>Ronge, F. Sylvan {caption}. https://sylvanarchitectbabel.com/</p>
         </details>
       </div>
     </div>

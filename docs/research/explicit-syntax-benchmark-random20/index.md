@@ -9,7 +9,7 @@ archived: true
 <div class="paper-hero">
   <p class="paper-kicker">Mini Paper v1</p>
   <h1 class="paper-title">Explicit Syntax Under Forced Commitment</h1>
-  <p class="paper-subtitle">A paired 20-case Sylvan Architect Babel benchmark comparing Gemini 3.1 Pro and Gemini 3.1 Flash Lite across multilingual X-bar and Minimalist analyses.</p>
+  <p class="paper-subtitle">A paired 20-case Sylvan Babel benchmark comparing Gemini 3.1 Pro and Gemini 3.1 Flash Lite across multilingual X-bar and Minimalist analyses.</p>
   <div class="paper-meta-grid">
     <div class="paper-meta-item">
       <span class="paper-meta-label">Date</span>
@@ -32,7 +32,7 @@ archived: true
 
 ## Abstract
 
-This paper reports a small syntax benchmark run inside Sylvan Architect Babel. Babel does not evaluate models only through sentence preferences or minimal-pair judgments. It asks each model for one syntactic analysis: a tree, a movement history, a replayable derivation, and a prose explanation. Using a seeded paired batch collected on March 11, 2026, I compare Gemini 3.1 Pro and Gemini 3.1 Flash Lite on the same 10 multilingual sentence types, with 5 X-bar cases and 5 Minimalist cases per route.
+This paper reports a small syntax benchmark run inside Sylvan Babel. Babel does not evaluate models only through sentence preferences or minimal-pair judgments. It asks each model for one syntactic analysis: a tree, a movement history, a replayable derivation, and a prose explanation. Using a seeded paired batch collected on March 11, 2026, I compare Gemini 3.1 Pro and Gemini 3.1 Flash Lite on the same 10 multilingual sentence types, with 5 X-bar cases and 5 Minimalist cases per route.
 
 Both routes returned usable trees, but they often exposed different analyses of the same sentence. Pro was much slower and more derivationally explicit, especially in Minimalist cases. Flash Lite was far faster and usually more conservative, often compressing a multi-step derivation into fewer visible commitments. The difference is clearest in Hungarian focus inversion, French embedding, and English long-distance wh-movement. Babel makes those choices inspectable instead of leaving them hidden behind a sentence score.
 

@@ -73,7 +73,7 @@ test('a view that fails to render shows a retryable notice and keeps the analysi
   assert.match(container.textContent, /Simulated Replay render failure/, 'the notice keeps the error details');
   assert.equal(view('replay'), null);
   assert(errors.some(message => message.includes('Babel view failed:')), 'the boundary reports the failure');
-  assert(findElement(container, element => element.tagName === 'H1' && element.textContent === 'Sylvan Architect Babel'), 'the header stays');
+  assert(findElement(container, element => element.tagName === 'H1' && element.textContent === 'Sylvan Babel'), 'the header stays');
   const save = findButton(container, 'Save to Library');
   assert.equal(save?.hasAttribute('disabled'), false, 'the analysis is still held, so it can still be saved');
   assert(home(), 'the logo still leads back to the sentence box');

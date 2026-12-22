@@ -169,7 +169,7 @@ export const thirdPartyNoticesPlugins = ({ root = process.cwd() } = {}) => {
         addFont(source, `${path.basename(source)} (inlined in ${inliningCss.join(', ') || 'the JavaScript bundle'})`);
       }
       this.emitFile({ type: 'asset', fileName: CODE_NOTICES_FILE, source: [
-        'Sylvan Architect Babel - bundled third-party software notices',
+        'Sylvan Babel - bundled third-party software notices',
         '',
         'This file lists the packages whose code this build bundles into its',
         'JavaScript, including the Replay workers. The license text below is copied',
@@ -182,7 +182,7 @@ export const thirdPartyNoticesPlugins = ({ root = process.cwd() } = {}) => {
       ].join('\n') });
       if (!fontFiles.size) return;
       this.emitFile({ type: 'asset', fileName: FONT_NOTICES_FILE, source: [
-        'Sylvan Architect Babel - bundled font notices',
+        'Sylvan Babel - bundled font notices',
         '',
         'The font files in this folder, and the small ones inlined into the',
         'stylesheet, are licensed under the SIL Open Font License 1.1. Each',

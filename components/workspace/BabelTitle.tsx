@@ -11,7 +11,7 @@ const BabelTitle: React.FC<{ away?: boolean; note?: string }> = ({ away = false,
       <RootLogo size={40} shape="square" blend={true} zoom={1.12} className="w-full h-full" />
     </div>
     <div>
-      <h1 className={`text-lg md:text-xl font-bold tracking-tighter serif leading-tight transition-colors ${away ? 'text-white/50' : 'text-white'}`}>Sylvan Architect Babel</h1>
+      <h1 className={`text-lg md:text-xl font-bold tracking-tighter serif leading-tight transition-colors ${away ? 'text-white/50' : 'text-white'}`}>Sylvan Babel</h1>
       {note ? <p data-babel-note="true" className="serif">{note}</p> : <p className="text-[6px] md:text-[7px] font-black uppercase tracking-[0.35em] md:tracking-[0.5em] text-emerald-500/80 leading-none">Generative Grammar Arboretum</p>}
     </div>
   </div>

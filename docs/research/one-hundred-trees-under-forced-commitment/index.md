@@ -57,7 +57,7 @@ Externalizing the analysis matters because current arguments about AI language a
 
 Classical annotated corpora do externalize structure, but usually only as end-state annotation. Treebanks such as the [Penn Treebank](https://catalog.ldc.upenn.edu/LDC99T42), the [Prague Dependency Treebank](https://aclanthology.org/L04-1291/), and [Universal Dependencies](https://aclanthology.org/W17-2501/) store syntactic analyses; they do not typically store replayable derivations, explicit movement chains, or sentence-by-sentence prose accounts of why one derivation rather than another was chosen. Recent surveys of multilingual LLMs likewise emphasize the growth of cross-lingual capacity while also noting persistent evaluation gaps across languages and tasks ([Jin et al. 2025](https://link.springer.com/article/10.1007/s11704-024-40579-4)). Babel is aimed directly at one of those gaps: public, inspectable syntax.
 
-Sylvan Architect Babel changes the benchmark object. The model is not asked merely to score a sentence or label a completed tree. It is required to produce:
+Sylvan Babel changes the benchmark object. The model is not asked merely to score a sentence or label a completed tree. It is required to produce:
 
 1. one committed analysis rather than multiple alternatives;
 2. one visible phrase marker;
