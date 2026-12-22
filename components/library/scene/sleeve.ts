@@ -24,17 +24,25 @@ const profile=[
   [381,57.5,53.5,2],[411,60,56,2],[448,63,59,2],[489,67,63,2],[544,73,69,2],
 ];
 
-// A tuck in the crook is narrower than a finger. Subdivide here,
+// A crease is narrower than a finger. Subdivide where the cloth folds,
 // keeping the long outside panels and the upper arm inexpensive.
-// A coat sleeve widens from the cuff over the muscle of the forearm. Cut
-// close to the wrist all the way up, it looks like a long thin pipe.
+// A coat sleeve widens from the cuff over the muscle of the forearm and
+// closes again at the elbow. Cut to one width it looks like a pipe.
 const tapered=profile.map(([mm,w,d,finish])=>{
-  const ease=finish<=0?0:1.6+9.5*interval(mm,70,215);
-  return [mm,w+ease,d+ease,finish];
+  const muscle=interval(mm,34,158)*(1-.42*interval(mm,190,262));
+  const ease=finish<=0?0:1.2+12*muscle+5*interval(mm,262,411);
+  return [mm,w+ease,d+.86*ease,finish];
 });
+// Creases in the forearm: where each crosses the front of the sleeve (mm),
+// its slant, the middle of its arc, its width around the arm and its depth.
+const creases=[
+  [57,15,-1.5,1.25,3.4],[73,-22,2.3,1.35,4.4],[88,25,-.35,1.2,4.6],[104,-30,-2,1.5,5.8],
+  [122,27,1.5,1.35,6],[141,-28,-.6,1.4,6.6],[163,33,2.7,1.45,6.6],[184,-29,.7,1.4,7],
+  [208,28,-1.4,1.45,7.4],[233,-24,1.9,1.4,7.6],[259,23,.2,1.45,7.4],[289,-24,-2.2,1.5,6.6],
+];
 const rings=tapered.flatMap((row,i)=>{
   const next=tapered[i+1];
-  return row[0]>=131&&row[0]<317&&next[0]-row[0]>6
+  return row[0]>=88&&row[0]<317&&next[0]-row[0]>6
     ? [row,row.map((v,k)=>(v+next[k])*.5)] : [row];
 });
 
@@ -97,7 +105,18 @@ function tailor(side:number){
       const overlap=side*(t-Math.PI/2)+lapOffset-lapSlope*(mm-12);
       const tuck=1.46*ridge(overlap-.17,.19)-1.08*ridge(overlap+.05,.11);
       const linen=.8*Math.sin(t*3)+tuck*(1-interval(mm,19,27));
-      const relief=finish>0 ? join+flap+grain+plane+pleat+dart+under : linen;
+      // Each crease is a soft roll of cloth over a narrow valley.
+      let fold=0,valley=0;
+      for(const [at,slant,middle,span,depth] of creases){
+        const turn=angleTo(middle,side*(t-Math.PI/2));
+        const reach=interval(Math.abs(turn),span,span*.3);
+        if(!reach)continue;
+        const d=mm-at-slant*turn;
+        const clear=mm<102?interval(edge,2,15):1;
+        fold+=clear*reach*depth*(.74*ridge(d-11,10.5)-.86*ridge(d,7.6));
+        valley+=clear*reach*depth*ridge(d,8.2);
+      }
+      const relief=finish>0 ? join+flap+grain+plane+pleat+dart+under+fold : linen;
       pattern[i*5]=.001*(w+relief)*u;
       const turn=finish<=0 ? (.0021*x-.001+.0023*ridge(overlap-.29,.32))*(1-interval(mm,12,26))
         : (1-interval(mm,47,112))*(.0039*z+.0016*x);
@@ -107,13 +126,15 @@ function tailor(side:number){
       const reach=Math.hypot(pattern[i*5],pattern[i*5+1],pattern[i*5+2]);
       radius=Math.max(radius,reach*(1-maxCrease*Math.min(0,pinch)));
       pattern[i*5+4]=.093*pull*ridge(bias,.143)+.11*looseness*ridge(gather,9.3)
-        +.146*outer*ridge(back,8.8)+.127*facing*ridge(line,8.5);
+        +.146*outer*ridge(back,8.8)+.127*facing*ridge(line,8.5)+.052*valley;
     }
     // Anchor the shirt at the wrist and the coat above the elbow.
     const ride=interval(mm,21,27)*(1-interval(mm,69,131));
     const slip=mix(.26,.94,interval(mm,29,256));
     const draw=1-interval(mm,67,131);
-    return {mm,width,pattern,ride,draw,slip,radius};
+    // Loose cloth hangs under the arm. The cuff stays round the wrist.
+    const hang=finish>0?.010*interval(mm,38,190)*(1-.5*interval(mm,300,448)):0;
+    return {mm,width,pattern,ride,draw,slip,hang,radius:radius+hang};
   });
 }
 const leftCut=tailor(-1),rightCut=tailor(1);
@@ -241,8 +262,8 @@ export function sleeve(materials: Materials,side: number,bookLight:{value:number
         float incidence=clamp(abs(dot(n,normalize(view))),0.,1.);
         float rim=pow(1.-incidence,3.);
         float key=.56*smoothstep(-.49,1.05,light)+.44*smoothstep(.02,.69,light);
-        vec3 wool=mix(vec3(.031,.039,.062),vec3(.146,.162,.203),key);
-        wool+=vec3(.025,.042,.05)*fill+vec3(.061,.055,.053)*pow(max(light,0.),3.);
+        vec3 wool=mix(vec3(.022,.029,.049),vec3(.146,.166,.219),key);
+        wool+=vec3(.025,.042,.05)*fill+vec3(.084,.071,.058)*pow(max(light,0.),3.);
         wool*=1.+.358*fleece+.068*plain;
         float sheen=pow(max(0.,dot(n,normalize(normalize(view)+vec3(-.61,.74,.59)))),9.);
         wool+=vec3(.06,.063,.074)*sheen+vec3(.086,.091,.111)*rim;
@@ -329,6 +350,7 @@ export function sleeve(materials: Materials,side: number,bookLight:{value:number
   const bend=new Quaternion(),basis=new Matrix4();
   const jacket=new Quaternion(),swing=new Quaternion(),toElbow=new Quaternion();
   const round=new Quaternion(),tangent=new Vector3(),mid=new Vector3(),inside=new Vector3();
+  const down=new Vector3(),upright=new Quaternion();
   function drape(elbow: Vector3,shoulder: Vector3,hand:Quaternion,lift:number) {
     wristAxis.copy(elbow).normalize();
     armAxis.copy(shoulder).normalize();
@@ -346,6 +368,7 @@ export function sleeve(materials: Materials,side: number,bookLight:{value:number
     // The inside shortens as the elbow bends. The outside is held
     // taut, even when pronation has moved the sleeve seam across it.
     inside.subVectors(armAxis,wristAxis);
+    down.set(0,-1,0).applyQuaternion(mesh.getWorldQuaternion(upright).invert());
     const crease=mix(.078,maxCrease,fold);
     // The coat rides up a little as the elbow bends, exposing more
     // shirt. Untouched linen stays attached to the wrist below.
@@ -360,7 +383,7 @@ export function sleeve(materials: Materials,side: number,bookLight:{value:number
     previous.set(0,0,0);
     let n=0,prior=0;
     bounds.makeEmpty();
-    for (const {mm,width,pattern,slip,ride,draw,radius} of cut) {
+    for (const {mm,width,pattern,slip,ride,draw,hang,radius} of cut) {
       // Both garments sit on the forearm. The wrist flexes inside
       // the shirt, leaving the coat vent flat and the band square.
       if(width<=hinge-extent){
@@ -396,9 +419,10 @@ export function sleeve(materials: Materials,side: number,bookLight:{value:number
           shade+=depth*2.6;
         }
         foldShade.array[n/3]=shade;
-        positions[n++]=previous.x+size*x;
-        positions[n++]=previous.y+size*y;
-        positions[n++]=previous.z+size*z;
+        const sag=hang&&hang*interval(x*down.x+y*down.y+z*down.z,-.006,.05);
+        positions[n++]=previous.x+size*x+sag*down.x;
+        positions[n++]=previous.y+size*y+sag*down.y;
+        positions[n++]=previous.z+size*z+sag*down.z;
       }
     }
     attr.needsUpdate=foldShade.needsUpdate=true;
