@@ -1,7 +1,9 @@
 import type { HierarchyPointNode } from 'd3';
 import type { SyntaxNode } from '../../types.ts';
 import { categoryTextLayout, type CategoryTextMeasure } from '../categoryTextLayout.ts';
-import { CATEGORY_FALLBACK_GLYPH_WIDTH, CATEGORY_LINE_HEIGHT, nominalLabelWidth, TERMINAL_ATTACHMENT_Y } from '../rendererMetrics.ts';
+import {
+  CATEGORY_FALLBACK_GLYPH_WIDTH, CATEGORY_LINE_HEIGHT, FOLDED_PHRASE, foldedHalfWidth, nominalLabelWidth, TERMINAL_ATTACHMENT_Y
+} from '../rendererMetrics.ts';
 import { isWordlessCategoryLeaf, resolveLeafSurface, shouldExpandPreterminalLeaf } from '../replaySurfaceNotation.ts';
 import { cubicIntersectsRect } from './curveClearance.ts';
 import {
@@ -303,6 +305,16 @@ export function plaqueBranchObstacles(parent: { x: number; y: number }, node: { 
   return rectangles;
 }
 
+/** A folded phrase's triangle, in bands that widen towards its words. */
+function foldedPhraseObstacles(parent: { x: number; y: number }, node: Node): PlaqueRect[] {
+  const top = parent.y + FOLDED_PHRASE.apexY, height = node.y + FOLDED_PHRASE.baseY - top, bands = 6;
+  const half = foldedHalfWidth(String(node.data.word));
+  return Array.from({ length: bands }, (_, i) => {
+    const reach = half * (i + 1) / bands;
+    return { x: node.x - reach, y: top + height * i / bands, width: 2 * reach, height: height / bands };
+  });
+}
+
 /** Reserve labels, words, and sampled native cubic branches, including future stage syntax.
  * Optional curve metadata lets collision validation reject empty sample-box corners
  * without changing placement rectangles or their existing safety padding. */
@@ -329,6 +341,7 @@ export function plaqueTreeObstacles(nodes: Node[], measureCategoryText?: Categor
       rectangles.push({ x: node.x - wordWidth / 2, y: node.y + 65, width: wordWidth, height: 110,
         blocksConnectors: true, connectorAttachment: `${idOf(node)}:terminal` });
       rectangles.push({ x: node.x - 6, y: node.y, width: 12, height: 130, terminalStemNodeId: idOf(node) });
+      if (node.data.folded && node.parent) rectangles.push(...foldedPhraseObstacles(node.parent, node));
     }
     const parent = node.parent;
     if (!parent || !included.has(parent) || !visible(parent)) continue;

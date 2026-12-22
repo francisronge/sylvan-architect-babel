@@ -60,7 +60,7 @@ describe('public launch screens', () => {
             return existsSync(file) ? route.fulfill({ path: file }) : route.fulfill({ status: 404 });
           });
           const submit = async (text = sentence) => {
-            const box = page.getByRole('textbox', { name: 'Sentence to analyze' });
+            const box = page.getByRole('textbox', { name: 'Sentence to analyse' });
             // In WebKit, Playwright can drop the text before the page receives it.
             // Send it again only then: a box that received it must keep it.
             await box.evaluate(node => {
@@ -70,7 +70,7 @@ describe('public launch screens', () => {
             await box.fill(text);
             if (!await box.getAttribute('data-received')) await box.fill(text);
             assert.equal(await box.inputValue(), text, 'the box keeps the typed sentence');
-            await page.getByRole('button', { name: 'Analyze sentence', exact: true }).click();
+            await page.getByRole('button', { name: 'Analyse sentence', exact: true }).click();
           };
           await run(page, state, submit);
         } finally { await page.close(); }
@@ -271,7 +271,7 @@ describe('public launch screens', () => {
         const button = name => page.getByRole('button', { name, exact: true });
         await button('Tree Bank, 1 saved').click();
         await (await catalogueTitles(page)).first().press('Enter');
-        await button('Make a copy').click();
+        await button('Edit').click();
         await button('Copy and edit').click();
         await button('Done').waitFor();
         assert.equal(state.requests, 1);
@@ -299,15 +299,17 @@ describe('public launch screens', () => {
         const second = await state.hold.promise;
         await button('Tree Bank, 1 saved').click();
         await (await catalogueTitles(page)).first().press('Enter');
-        await button('Make a copy').click();
+        await button('Edit').click();
         const edit = button('Copy and edit');
         await edit.waitFor();
         assert.ok(await edit.isDisabled());
-        assert.equal((await readTreeBankSnapshot(page)).savedWorks.length, 1);
+        // A first visit also shelves the starter gallery.
+        const own = async () => (await readTreeBankSnapshot(page)).savedWorks.filter(work => !work.id.startsWith('hexagon-')).length;
+        assert.equal(await own(), 1);
         await second.fulfill({ json: bundle });
         await edit.click();
         await button('Done').waitFor();
-        assert.equal((await readTreeBankSnapshot(page)).savedWorks.length, 3, 'two originals and a single copy');
+        assert.equal(await own(), 3, 'two originals and a single copy');
         assert.equal(state.requests, 2);
       }, { viewport: { width: 1280, height: 800 } });
 
@@ -336,11 +338,11 @@ describe('public launch screens', () => {
       check('Arabic input keeps its base direction while waiting and after failure', async (page, state) => {
         await page.goto('https://babel.test/');
         const direction = loc => loc.evaluate(el => getComputedStyle(el).direction);
-        const field = page.getByRole('textbox', { name: 'Sentence to analyze' });
+        const field = page.getByRole('textbox', { name: 'Sentence to analyse' });
         await field.fill('أكل المزارع التفاحة. هل أكلت ميا 3 تفاحات؟');
         assert.equal(await direction(field), 'rtl');
         state.hold = Promise.withResolvers();
-        await page.getByRole('button', { name: 'Analyze sentence' }).click();
+        await page.getByRole('button', { name: 'Analyse sentence' }).click();
         const route = await state.hold.promise;
         assert.equal(await direction(page.locator('[data-babel-waiting-tree] p').first()), 'rtl');
         await route.fulfill({status: 429, json: {error: {code: 'NETWORK_CAPACITY_REACHED'}}});

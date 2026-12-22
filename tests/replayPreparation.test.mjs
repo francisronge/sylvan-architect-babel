@@ -196,8 +196,8 @@ const mount = () => {
     return () => { job.cancelled = true; };
   };
   const React = { createElement: (type, props, ...children) => ({ type, props, children }) };
-  const component = new Function('React', 'useEffect', 'useMemo', 'useRef', 'useState', 'TreeVisualizer', 'startReplayPreparation', 'LoadingMark', 'ViewFailure', code)(
-    React, useEffect, useMemo, useRef, useState, 'tree', start, 'loading-mark', 'view-failure'
+  const component = new Function('React', 'useEffect', 'useMemo', 'useRef', 'useState', 'TreeVisualizer', 'startReplayPreparation', 'shownDerivation', 'LoadingMark', 'ViewFailure', code)(
+    React, useEffect, useMemo, useRef, useState, 'tree', start, analysis => analysis, 'loading-mark', 'view-failure'
   );
   return { jobs, render: props => { cursor = 0; return component(props); }, flush: () => { while (effects.length) effects.shift()(); } };
 };

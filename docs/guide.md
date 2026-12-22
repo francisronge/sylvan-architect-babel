@@ -36,6 +36,9 @@ analysis already in the tab without requesting another one. In the research
 app, choose **Save to Tree Bank** to keep the current analysis and Replay
 step. Older Canopy and Notes saves open paused on the finished tree.
 
+- Your first visit finds twelve finished trees by Claude Opus 5.6 in the
+  **Crimson Hexagon** gallery: examples, not settled analyses. They are
+  ordinary books: replay, edit, move or delete them.
 - Open **Tree Bank** and choose the crimson **Catalogue**. Press `/` to
   search, even while the library loads. Search covers titles, sentences,
   book notes, visible tree notes, node labels and relations. Try
@@ -63,7 +66,7 @@ step. Older Canopy and Notes saves open paused on the finished tree.
   arrow keys. Press Escape or tap the enlarged page to lower the book.
   The book credits the model and date when available.
 - If a book has several analyses, choose the parse number at the foot of
-  the left page or above the title on a phone. **Replay**, **Copy**,
+  the left page or above the title on a phone. **Replay**, **Edit**,
   **Share** and **Export** start with the reading on the page. Switching
   readings leaves the saved book unchanged.
 - Choose **Replay** to watch the derivation and **Tree Bank** to return to
@@ -75,11 +78,11 @@ step. Older Canopy and Notes saves open paused on the finished tree.
   writing here and in Catalogue search. Turn on Reduce Motion on your
   device to write without the pen. If another tab erases the book while
   you’re writing, **Download text** keeps your draft.
-- **Copy** takes you to the copying closet. If a book has several analyses,
-  choose a parse to preview it in the second book, or select **All analyses**.
-  **Copy and edit** opens an independent book on the finished tree, paused.
-  **Put it back** leaves without saving. Older books with no Replay stages
-  can still be copied with **Keep the copy**.
+- **Edit** takes you to Annotations, the writing desk. If a book has
+  several analyses, choose a parse to preview it in the second book, or
+  select **All analyses**. **Copy and edit** opens an independent book on
+  the finished tree, paused. **Put it back** leaves without saving. Older
+  books with no Replay stages offer **Copy** and **Keep the copy** instead.
 - **Delete** moves a book to **Recently deleted**. Undo the move or take
   the spiral stair down to restore it later. **Erase** there asks you to
   confirm with **Erase permanently**.
@@ -99,9 +102,19 @@ it, along with **Add relation** and **Edit source**. To add a relation,
 choose an illustrated example, then tap any other participants it needs.
 Before you add it, tap a participant's name to change your pick. Movement
 draws its arrow and leaves the branches in place. A relation added to the
-finished tree plays just before it, so the last frame shows everything lit.
+finished tree plays just before it, so the last frame shows every mark.
 Tap a plaque to change its rows. Removing a relation removes its marks
 throughout the copy.
+
+**Fold** draws a phrase as a triangle over its words. If the phrase moves,
+its copies fold with it. A phrase that something moves out of stays open,
+because its triangle would hide where the move starts. **Unfold** on the
+triangle's label brings the branches back.
+
+To hide a relation, tap its mark and choose **Hide relation**, or use
+the eye beside it under **More edits**, **Nodes and relations**. **Hide
+all** leaves the bare tree. Hidden relations stay in the analysis, and
+printed pages, exports and shared links follow what the copy shows.
 
 Select a label and use **Zoom to selection** to see it up close.
 Open **More edits** to find a node or relation in a list or to edit the

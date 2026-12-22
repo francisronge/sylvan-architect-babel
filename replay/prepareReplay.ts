@@ -1,4 +1,4 @@
-import { constructionStages, placeAnnotationMoments } from './annotationMoments.ts';
+import { constructionStages, placeAnnotationMoments, quietStages, withoutQuietMoments } from './annotationMoments.ts';
 import type { Placement } from '../services/annotations.ts';
 import { buildDerivationReplayPlan } from '../derivationReplayPlan.js';
 import type { DerivationStage } from '../types.ts';
@@ -20,10 +20,12 @@ export interface ReplayPreparationInput {
   inputTokens?: string[];
   includePlayback: boolean;
   placements?: Placement[];
+  /** Relations drawn nowhere, as `stage:relation`. The structure they build still plays. */
+  quiet?: string[];
 }
 
 /** Shared by the app worker and standalone, synchronous review renderers. */
-export const prepareReplay = ({ derivationStages, sentence, inputTokens, includePlayback, placements }: ReplayPreparationInput) => {
+export const prepareReplay = ({ derivationStages, sentence, inputTokens, includePlayback, placements, quiet }: ReplayPreparationInput) => {
   if (!String(sentence || '').trim() && derivationStages?.some(stage => stage.realizations?.length)) {
     throw new Error('Replay with realization groups requires the original input sentence.');
   }
@@ -61,8 +63,10 @@ export const prepareReplay = ({ derivationStages, sentence, inputTokens, include
     inputTokens,
     frameRelations
   }) : [];
-  const scheduledSteps = annotated
+  const placed = annotated
     ? placeAnnotationMoments(construction, derivationStages!, placements!, derivationReplayPlan) : construction;
+  const muted = quiet?.length && derivationStages?.length ? new Set(quiet) : undefined;
+  const scheduledSteps = muted ? withoutQuietMoments(placed, muted, derivationReplayPlan) : placed;
   let playbackSteps: PlaybackStep[] = [];
   if (includePlayback && finalFrame) {
     const traceIndexByNodeId = buildResolvedLinkTraceIndexMap(
@@ -75,9 +79,13 @@ export const prepareReplay = ({ derivationStages, sentence, inputTokens, include
   }
   const frames = annotated ? adaptDerivationStagesForReplay(derivationStages) : replayDerivationFrames;
   const plan = annotated ? buildDerivationReplayPlan({derivationStages}) as DerivationReplayPlan : derivationReplayPlan;
-  const claims = annotated ? dispatchRelationStagesForPlan(relationStagesFromFrames(frames, plan)) : relationClaims;
+  const drawn = muted && quietStages(derivationStages!, muted);
+  const claims = drawn ? dispatchRelationStagesForPlan(relationStagesFromFrames(adaptDerivationStagesForReplay(drawn),
+    buildDerivationReplayPlan({ derivationStages: drawn }) as DerivationReplayPlan))
+    : annotated ? dispatchRelationStagesForPlan(relationStagesFromFrames(frames, plan)) : relationClaims;
   const relationPlan = hasStages ? compileDispatchedRelationRenderPlan(claims,
     { relationMomentOrders: relationMomentOrders(scheduledSteps, replayDerivationFrames.length) }) : null;
+  if (relationPlan && muted) relationPlan.quiet = true;
   // Realized forms join the plan once Replay has decided when each association is active.
   const relationRenderPlan = relationPlan && withRealizationDisplays(relationPlan, replayDerivationFrames,
     { sentence, inputTokens, ...(includePlayback ? { steps: playbackSteps } : {}) });

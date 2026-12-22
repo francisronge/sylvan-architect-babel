@@ -12,6 +12,8 @@ export interface SyntaxNode {
   replayOrigin?: import('./replay/displayIdentity.ts').ReplayNodeOrigin;
   /** Derived Replay scaffolding that reserves layout space but is never drawn. */
   replayLayoutOnly?: boolean;
+  /** Derived: a phrase its reader folded, drawn as a triangle over its words. */
+  folded?: boolean;
 }
 
 export type OpenOntologyLabel = string & {};

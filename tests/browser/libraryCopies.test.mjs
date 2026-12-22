@@ -42,7 +42,7 @@ async function copyWithNote(t,phone){
   await click('Open catalogue');
   await click('Read '+sentence);
   await page.locator('.lib-tree .lib-impression svg').waitFor();
-  await click('Make a copy');
+  await click('Edit');
   await click('Copy and edit');
   const graphic=page.locator('svg[data-babel-tree][data-babel-rendered-step]');
   const root=graphic.locator('.node-group .category-label').first();
@@ -110,7 +110,7 @@ test('hold a green spine to preview its title, slide to a neighbour, and release
   await page.getByRole('region',{name:sentence,exact:true}).waitFor();
 });
 
-test('a reader can carry a saved book to the copying closet, return it untouched or keep a separate copy', {timeout:80_000}, async t => {
+test('a reader can carry a saved book to Annotations, return it untouched or keep a separate copy', {timeout:80_000}, async t => {
   const {page,click,button} = await library(t);
   const read = async () => {
     await click('Open catalogue');
@@ -122,7 +122,7 @@ test('a reader can carry a saved book to the copying closet, return it untouched
   await page.getByRole('textbox',{name:'Note'}).fill('Private margin');
   await click('Save note');
   await button('Edit note').waitFor();
-  await click('Make a copy');
+  await click('Edit');
   const keep=button('Copy and edit');
   await keep.waitFor();
   assert.equal(await page.getByRole('combobox',{name:'Analysis'}).count(),0);
@@ -134,7 +134,7 @@ test('a reader can carry a saved book to the copying closet, return it untouched
   await button('Open catalogue').waitFor();
   assert.equal(await page.evaluate(async()=> (await (await import('/services/treeBankStore.ts')).library()).entries.length),1);
   await read();
-  await click('Make a copy');
+  await click('Edit');
   await click('Copy and edit');
   await button('Done').waitFor();
   const graphic=page.locator('svg[data-babel-tree][data-babel-rendered-step]');
@@ -185,7 +185,7 @@ test('a phone copy keeps editing controls reachable alongside the analysis picke
   await click('Open catalogue');
   await click('Read '+readings.sentence);
   await page.locator('.lib-tree .lib-impression svg').waitFor();
-  await click('Make a copy');
+  await click('Edit');
   await page.getByRole('combobox',{name:'Analysis',exact:true}).selectOption({label:'All analyses'});
   await click('Copy and edit');
   const tap=name=>button(name).tap();
@@ -360,13 +360,13 @@ test('dragging a note across a phone moves it the full distance and tapping it a
   assert.ok(size>=11,`tapping the printed note should bring its text into reading range (got ${size}px)`);
 });
 
-test('the copying closet changes the second book and saves just the selected reading', {timeout:70_000},async t=>{
+test('Annotations changes the second book and saves just the selected reading', {timeout:70_000},async t=>{
   const readings=await scopeReadings();
   const {page,click,button}=await library(t,1,{width:1100,height:800},{},readings);
   await click('Open catalogue');
   await click('Read '+readings.sentence);
   await page.locator('.lib-tree .lib-impression svg').waitFor();
-  await click('Make a copy');
+  await click('Edit');
   const keep=button('Copy and edit');
   await keep.waitFor();
   const choose=page.getByRole('combobox',{name:'Analysis'});
@@ -415,7 +415,7 @@ test('a failed copy leaves the selector and both ways out clear on a phone', {ti
   await click('Open catalogue');
   await click('Read '+readings.sentence);
   await page.locator('.lib-tree .lib-impression svg').waitFor();
-  await click('Make a copy');
+  await click('Edit');
   const keep=button('Copy and edit');
   await keep.waitFor();
   await page.evaluate(async()=>{await (await import('/services/treeBankStore.ts')).editBooks(['book-0'],{removed:true});});
@@ -505,8 +505,8 @@ test('without WebGL a saved book has a green binding and the printed copy is rea
       if(panel?.textContent.includes('Printing…'))window.blankProof=true;
     }).observe(document.body,{subtree:true,childList:true,attributes:true,attributeFilter:['open']});
   });
-  await click('Make a copy');
-  const panel=page.getByRole('dialog',{name:'Make a copy'});
+  await click('Edit');
+  const panel=page.getByRole('dialog',{name:'Edit a copy'});
   const keep=panel.getByRole('button',{name:'Copy and edit'});
   await keep.click({trial:true});
   const choose=panel.getByRole('combobox',{name:'Analysis'});
@@ -575,7 +575,7 @@ test('choosing a reading in the book carries its tree through the ribbons and ba
   await click('Tree Bank, 1 saved');
   await ink.locator('[data-node-group-id="'+second+'"]').waitFor();
   assert.equal(await picker.inputValue(),'1');
-  await click('Make a copy');
+  await click('Edit');
   await button('Copy and edit').waitFor();
   assert.equal(await page.getByRole('combobox',{name:'Analysis',exact:true}).inputValue(),'1');
   await click('Copy and edit');
@@ -595,29 +595,29 @@ test('choosing a reading in the book carries its tree through the ribbons and ba
 test('the writing desk itself opens the choice of an original on touch', {timeout:32_000}, async t=>{
   const {page,click,button}=await library(t,2,{width:390,height:822},{},bundle,{hasTouch:true});
   await click('Explore library');
-  await click('Copying closet');
+  await click('Annotations');
   await button('Choose a book').waitFor();
   const area=await page.locator('canvas.lib-world').boundingBox();
   await page.touchscreen.tap(area.x+.5*area.width,area.y+.65*area.height);
-  await button('Copy '+sentence).waitFor();
+  await button('Edit '+sentence).waitFor();
   await click('Close catalogue');
   assert.equal(await page.evaluate(async()=> (await (await import('/services/treeBankStore.ts')).library()).entries.length),2);
 });
 
-test('the empty copying closet brings the selected original straight back, and leaving the choice cancels it', {timeout:65_000}, async t => {
+test('Annotations with no book brings the selected original straight back, and leaving the choice cancels it', {timeout:65_000}, async t => {
   const {page,button,click}=await library(t,2,{width:390,height:822});
   await click('Explore library');
-  await click('Copying closet');
+  await click('Annotations');
   await click('Choose a book');
   await click('Close catalogue');
   await click('Open catalogue');
   await click('Read Question 1');
-  await button('Make a copy').waitFor({state:'visible'});
+  await button('Edit').waitFor({state:'visible'});
   await click('Put back');
   await click('Explore library');
-  await click('Copying closet');
+  await click('Annotations');
   await click('Choose a book');
-  await click('Copy Question 1');
+  await click('Edit Question 1');
   await button('Copy and edit').waitFor();
   assert.equal(await page.locator('.lib').getAttribute('data-mode'),'copy');
   assert.equal(await page.locator('.lib-folio').count(),0);
@@ -628,4 +628,51 @@ test('the empty copying closet brings the selected original straight back, and l
   await button('Read Copy of Question 1').waitFor();
   assert.equal(await page.locator('.lib-title').count(),3);
   assert.deepEqual(await page.evaluate(async()=> (await (await import('/services/treeBankStore.ts')).library()).entries.map(e=>e.title).sort()),['','Copy of Question 1','Question 1']);
+});
+
+test('a phrase folds into a triangle, one that must stay open says why beside its label, and relations hide', {timeout:55_000},async t=>{
+  const farmer=JSON.parse(await readFile(new URL('../../public/farmer-tree.json',import.meta.url),'utf8'));
+  const {page,button,click}=await library(t,1,{width:390,height:844},{},{...farmer,sentence:'The farmer ate the pig.'},{isMobile:true,hasTouch:true});
+  await click('Open catalogue');
+  await click('Read The farmer ate the pig.');
+  await page.locator('.lib-tree .lib-impression svg').waitFor();
+  await click('Edit');
+  await click('Copy and edit');
+  const graphic=page.locator('svg[data-babel-tree][data-babel-rendered-step]');
+  const label=name=>graphic.locator('.node-group .category-label').filter({hasText:name});
+  const triangles=graphic.locator('.babel-folded-phrase');
+  const marks=graphic.locator('.vr-item[data-vr-relation-index]');
+  await label(/^VP$/).last().tap();
+  await button('Fold').tap();
+  const answer=page.getByRole('alert');
+  await answer.waitFor();
+  const [said,phrase]=[await answer.boundingBox(),await label(/^VP$/).last().boundingBox()];
+  assert.ok(said.x>=0 && said.x+said.width<=390,'the answer must stay on the screen');
+  assert.ok(said.y>phrase.y+phrase.height || said.y+said.height<phrase.y || said.x>phrase.x+phrase.width || said.x+said.width<phrase.x,
+    'the answer must leave its phrase in view');
+  assert.equal(await triangles.count(),0);
+  // An arrow can end on a label. A tap there still means the label.
+  const subject=await label(/^DP/).first().boundingBox();
+  await page.touchscreen.tap(subject.x+subject.width/2,subject.y+subject.height/2);
+  await answer.waitFor({state:'detached'});
+  await button('Fold').tap();
+  // The subject folds where it lands and where it started.
+  await page.waitForFunction(()=>document.querySelectorAll('.babel-folded-phrase').length===2);
+  assert.ok(await marks.count()>0);
+  // Its arrow ends under the words, not at the label through the triangle.
+  const gap=await graphic.evaluate(svg=>{
+    const path=svg.querySelector('.babel-trajectory-path[data-trajectory-to=DP_farmer_high]');
+    const end=path.getPointAtLength(path.getTotalLength()).matrixTransform(path.getScreenCTM());
+    const words=[...svg.querySelectorAll('.terminal-label')].find(el=>el.textContent.startsWith('The farmer'));
+    return end.y-words.getBoundingClientRect().bottom;
+  });
+  assert.ok(gap>=0,'the arrow must stay below the folded words, not '+gap+' inside them');
+  await button('More edits').tap();
+  await button('Nodes and relations').tap();
+  await button('Relations').tap();
+  await button('Hide all').tap();
+  await page.waitForFunction(()=>!document.querySelector('.babel-trajectory-path,.babel-feature-plaque-shell,.babel-theta-grid-shell'));
+  assert.equal(await triangles.count(),2);
+  await button('Undo').tap();
+  await graphic.locator('.babel-theta-grid-shell').first().waitFor();
 });
