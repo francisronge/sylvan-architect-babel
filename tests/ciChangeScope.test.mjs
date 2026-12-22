@@ -3,8 +3,12 @@ import fs, { readFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import test, { describe, it } from 'node:test';
-import { changeScope, replaySurface, replayCommandInputs, REPLAY_ENTRY_POINTS } from '../scripts/ciChangeScope.mjs';
+import { browserReach, browserSpecsFor, changeScope, replaySurface, replayCommandInputs, REPLAY_ENTRY_POINTS } from '../scripts/ciChangeScope.mjs';
+import { BROWSER_SPECS } from '../scripts/browserSuites.mjs';
 import { importClosure, isTypeOnlyImport } from '../scripts/importGraph.mjs';
+
+// The Replay half of a scope; the browser half has its own tests below.
+const replayScope = files => { const { markdownOnly, replay, replayFiles } = changeScope(files); return { markdownOnly, replay, replayFiles }; };
 
 describe('CI change scope', () => {
   const surface = replaySurface();
@@ -41,7 +45,7 @@ describe('CI change scope', () => {
       assert.ok(importClosure(REPLAY_ENTRY_POINTS, '.').has(file), `${file} is reached when type-only imports count`);
       assert.doesNotMatch(fs.readFileSync(file, 'utf8'), /^export\s+(?:const|let|var|function|class|enum|default|async)\b/m, `${file} holds no code`);
     }
-    assert.deepEqual(changeScope(['types.ts', 'publicApp/PublicApp.tsx']), { markdownOnly: false, replay: false, replayFiles: [] });
+    assert.deepEqual(replayScope(['types.ts', 'publicApp/PublicApp.tsx']), { markdownOnly: false, replay: false, replayFiles: [] });
   });
 
   it('follows the Replay checks into the engine, renderer and their workers', () => {
@@ -63,7 +67,7 @@ describe('CI change scope', () => {
     assert.ok(replayCommandInputs().has('tests/helpers/visualExceptions.mjs'), 'verify:replay-offline names its exception list');
     assert.ok(replayCommandInputs().has('fixtures/replay-snapshots/fixture-layout.json'), 'verify:replay-offline names the layout fingerprint');
     // Read by offline tests only (tests/uiContrast.test.mjs), never by a Replay check.
-    assert.deepEqual(changeScope(['tests/helpers/uiContrastPairs.mjs']), { markdownOnly: false, replay: false, replayFiles: [] });
+    assert.deepEqual(replayScope(['tests/helpers/uiContrastPairs.mjs']), { markdownOnly: false, replay: false, replayFiles: [] });
     assert.equal(changeScope(['tests/helpers/spelloutPayload.mjs', 'tests/helpers/browserTreeBank.mjs']).replay, false);
   });
 
@@ -93,8 +97,8 @@ describe('CI change scope', () => {
   });
 
   it('skips everything for Markdown and only the Replay checks for app screens', () => {
-    assert.deepEqual(changeScope(['ROADMAP.md', 'docs/verification.md']), { markdownOnly: true, replay: false, replayFiles: [] });
-    assert.deepEqual(changeScope(['App.tsx', 'components/ModelControls.tsx']), { markdownOnly: false, replay: false, replayFiles: [] });
+    assert.deepEqual(replayScope(['ROADMAP.md', 'docs/verification.md']), { markdownOnly: true, replay: false, replayFiles: [] });
+    assert.deepEqual(replayScope(['App.tsx', 'components/ModelControls.tsx']), { markdownOnly: false, replay: false, replayFiles: [] });
     assert.equal(changeScope(['App.tsx', 'replay/stageCamera.ts']).replay, true);
     assert.equal(changeScope(['fixtures/normalized/mia-laughed.json']).replay, true);
     assert.equal(changeScope(['package-lock.json']).replay, true);
@@ -138,8 +142,73 @@ describe('CI change scope', () => {
   });
 
   it('runs everything when the file list cannot be trusted', () => {
-    assert.deepEqual(changeScope([]).replay, true);
+    assert.equal(changeScope([]).replay, true);
+    assert.equal(changeScope([]).browser, BROWSER_SPECS);
     assert.equal(changeScope(Array.from({ length: 3000 }, (_, index) => `docs/${index}.md`)).markdownOnly, false);
+  });
+});
+
+describe('browser specs a change needs', () => {
+  const changed = (...lines) => browserSpecsFor(lines.map(line => {
+    const [status, file] = line.includes('\t') ? line.split('\t') : ['modified', line];
+    return { status, file };
+  })).map(spec => spec.file);
+  const all = BROWSER_SPECS.map(spec => spec.file);
+  const onMac = files => files.filter(file => BROWSER_SPECS.find(spec => spec.file === file).runner === 'macos');
+  const library = all.filter(file => file.startsWith('library'));
+
+  it('starts no browser for a file no browser loads', () => {
+    for (const file of ['server/index.js', 'server/parseAllowance.js', 'api/parse.js', 'docs/verification.md', 'README.md', 'PRIVACY.md', 'tests/parseApi.test.mjs',
+      'tests/helpers/visualExceptions.mjs', 'fixtures/replay-snapshots/fixture-layout.json', 'relationLinks.ts', 'contractQualification/index.json']) {
+      assert.deepEqual(changed(file), [], file);
+    }
+  });
+
+  it('runs every Library spec for the Library, and no renderer spec', () => {
+    const specs = changed('components/library/scene/hand.ts');
+    assert.deepEqual(library.filter(file => !specs.includes(file)), []);
+    assert.ok(!specs.includes('trajectoryLabelClearance.test.mjs'));
+    // Both apps contain the Library.
+    assert.ok(specs.includes('publicLaunch.test.mjs') && specs.includes('appWorkflow.test.mjs'));
+  });
+
+  it('runs the renderer specs for the renderer, and only the Library specs that look at a drawn tree', () => {
+    for (const file of ['replay/replayCompiler.ts', 'components/TreeVisualizer.tsx', 'components/renderer/trajectoryRefinements.ts', 'components/renderer/relation-visuals.css']) {
+      const specs = changed(file);
+      const drawing = BROWSER_SPECS.filter(spec => spec.owner === 'renderer' && browserReach(spec).files.has('components/TreeVisualizer.tsx'));
+      assert.ok(drawing.length > 5 && drawing.every(spec => specs.includes(spec.file)), file);
+      assert.deepEqual(onMac(specs), BROWSER_SPECS.filter(spec => spec.runner === 'macos' && spec.tree !== false).map(spec => spec.file), file);
+    }
+  });
+
+  it('runs the app specs on Linux alone for the app around the Library', () => {
+    for (const [file, spec] of [['publicApp/PublicApp.tsx', 'publicLaunch.test.mjs'], ['services/pendingParses.ts', 'publicParses.test.mjs'], ['App.tsx', 'appWorkflow.test.mjs']]) {
+      const specs = changed(file);
+      assert.ok(specs.includes(spec), file);
+      assert.deepEqual(onMac(specs), [], file);
+    }
+  });
+
+  it('runs the specs that name a changed fixture or script, however they spell it', () => {
+    assert.deepEqual(changed('fixtures/movement/displayed-endpoints.json'), ['movementEndpointAttachment.test.mjs', 'reviewCompatibility.test.mjs']);
+    // Read as 'fixtures/showcase/' + name.
+    assert.ok(changed('fixtures/showcase/agreement-and-case.json').includes('libraryCatalogue.test.mjs'));
+    // Run by its file name alone.
+    assert.ok(changed('scripts/captureReplayArtifact.mjs').includes('captureHarness.test.mjs'));
+    assert.deepEqual(changed('tests/browser/libraryRooms.test.mjs'), ['libraryRooms.test.mjs']);
+    assert.ok(changed('public/library/hair.webp').includes('libraryRooms.test.mjs'));
+  });
+
+  it('runs every spec for what they all share, and for a file it does not know', () => {
+    for (const file of ['package-lock.json', '.github/workflows/browser-verification.yml', 'vite.config.ts', 'scripts/browserSuites.mjs',
+      'tests/helpers/libraryBrowser.mjs', 'tests/helpers/browserTestServer.mjs', 'components/unheardOf.ts', 'somewhere/new.txt']) {
+      assert.deepEqual(changed('README.md', file), all, file);
+    }
+  });
+
+  it('needs no browser for a deleted module, whose importers are changed too', () => {
+    assert.deepEqual(changed('removed\tcomponents/gone.ts'), []);
+    assert.deepEqual(changed('removed\tcomponents/gone.css'), all);
   });
 });
 

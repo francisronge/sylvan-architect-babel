@@ -186,7 +186,7 @@ A pull request runs only the checks its files can affect
   checks, and so does a deleted or renamed Markdown file, which can break a
   link.
 - Nothing the Replay checks read: typecheck, offline tests, the build and
-  browser behavior run; static Replay geometry and camera, Replay motion and
+  any browser specs it reaches run; static Replay geometry and camera, Replay motion and
   renderer performance are skipped. Those checks build their own page around
   the renderer and never load `App.tsx`, so a change to the app's screens
   cannot reach them. "What they read" is the import graph of their entry
@@ -197,7 +197,27 @@ A pull request runs only the checks its files can affect
   read by an offline test alone and runs none of them. Type-only imports are
   not followed, since TypeScript erases them: `types.ts` and `replay/types.ts`
   hold no code, so a change there runs typecheck and the offline tests only.
-- Anything else runs everything. So do nightly and manual runs.
+- Anything else runs every job but the browser specs it cannot reach (below).
+  Nightly and manual runs run everything.
+
+Browser specs are chosen per file, by the same script. A spec runs when the
+change touches something it can reach: the modules it imports, the app page it
+opens, and the files, fixtures and scripts it names. `BROWSER_SPECS` in
+`scripts/browserSuites.mjs` declares two things imports cannot say:
+
+- `page`: which page the spec opens. A Library spec walks in through public
+  Babel but judges the Library, so a change to the sentence screen does not run
+  it; the specs that open `public` or `internal` still walk through that door.
+- `tree: false`: a spec about the Library's rooms and paper, which judges
+  nothing that `TreeVisualizer.tsx` or the Replay compiler decides.
+
+So a change to `server/` alone starts no browser on a Mac, and a renderer change
+skips the Library's rooms. Every spec runs for a change to dependencies, build
+configuration, `.github/`, the scripts that choose and run the specs, a helper
+that two or more specs share, a file the script does not recognise, and nightly
+and manual runs. In a stack the change is the pull request's own diff against
+its base. What a pull request skips, the nightly run on main covers.
+`node scripts/ciChangeScope.mjs --base <base>` names the specs a branch runs.
 
 Every checkout leaves out `docs/research/assets` (research screenshots, about
 140 MB, most of the repository), which no check reads; before, downloading it
@@ -216,11 +236,13 @@ releases and the corpus merge refuses shards measured on another one, so the
 `scope` job resolves one release per run and every shard and merge job
 installs exactly that release (`tests/ciChangeScope.test.mjs`, which also
 keeps each shard matrix, job name and merge at one shard count). Offline tests run as six shards balanced by the
-measured file weights in `scripts/ciTestShard.mjs`, and browser specs as six
-shards balanced by `ciSeconds` in `scripts/browserSuites.mjs`; both checks
-fail unless every file runs exactly once. The Library's specs have the three
-macOS shards: Linux runners have no graphics chip, and without one the first
-room takes about five times longer to draw. GitHub's runners differ in CPU (an
+measured file weights in `scripts/ciTestShard.mjs`. The selected browser specs
+run as up to three Linux and three macOS shards, fewer when they are short,
+balanced by `ciSeconds` in `scripts/browserSuites.mjs`. Both fail unless every
+file (for browsers, every selected one) runs exactly once. The Library's specs
+take the macOS shards: Linux runners have no graphics chip, and without one the
+first room takes about five times longer to draw. A shard serves each app once
+for all its specs and runs one spec file at a time. GitHub's runners differ in CPU (an
 older AMD EPYC 7763 audits the same shard about 1.5 times slower than a 9V45),
 so wall times vary between runs.
 

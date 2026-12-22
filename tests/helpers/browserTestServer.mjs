@@ -15,9 +15,15 @@ async function availableLoopbackPort() {
   return port;
 }
 
+// scripts/runBrowserVerification.mjs starts one server per app for a whole run
+// and names it here, so each spec file does not transform the app again.
+export const SHARED_SERVERS = { internal: 'BABEL_BROWSER_INTERNAL_URL', public: 'BABEL_BROWSER_PUBLIC_URL' };
+
 // Keep the application's Vite config/plugins, but isolate concurrent checkouts
 // from its fixed port and from each other's dependency optimizer output.
 export async function startBrowserTestServer({ root, plugins = [] }) {
+  const shared = process.env[SHARED_SERVERS[process.env.BABEL_APP === 'public' ? 'public' : 'internal']];
+  if (shared && !plugins.length) return { url: shared, close: async () => {} };
   const cacheDir = await mkdtemp(path.join(os.tmpdir(), 'babel-browser-vite-'));
   let server, cleanup;
   const close = () => cleanup ??= (async () => {
