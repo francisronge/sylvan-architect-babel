@@ -5,7 +5,6 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import { sleeve } from './sleeve.ts';
 import { arm } from './arm.ts';
-import { signet } from './signet.ts';
 import type { Materials } from './light';
 import type { Volume } from './volume';
 
@@ -305,7 +304,6 @@ export function bindHands(model:{scene:Group},materials:Materials) {
   }
   const left=rig(true);
   const right=rig(false);
-  const ring=signet(left.digit[12],uniforms.bookLight);
   return {
     left,right,uniforms,
     contact(book:Volume,shelf?:Matrix4,second=book){
@@ -327,7 +325,6 @@ export function bindHands(model:{scene:Group},materials:Materials) {
         h.cuff.dispose();
         h.mesh.skeleton.dispose();
       }
-      ring.dispose();
       skin.dispose();
       right.mesh.geometry.dispose();
     },
