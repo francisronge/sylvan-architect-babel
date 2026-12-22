@@ -334,7 +334,7 @@ test('an empty active stage contributes no stage camera bounds instead of throwi
   // The historical call framed a null canvas.
   assert.throws(() => buildStageCameraBounds({ ...cameraInput(replay, 0),
     completedCanvas: buildRenderableDerivationCanvasData(forest) }), TypeError);
-  assert.deepEqual(fit(replay, 0, forest), { bounds: null, containment: null });
+  assert.deepEqual(fit(replay, 0, forest), { bounds: null, containment: null, picture: null });
 });
 
 test('a stage with syntax keeps its existing camera bounds', () => {
