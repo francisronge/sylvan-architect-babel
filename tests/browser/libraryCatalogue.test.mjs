@@ -376,7 +376,14 @@ test('a stair landing accepts input before the next frame repaints the room', {t
   const box=await world.boundingBox();
   await page.mouse.move(box.x+.277*box.width,box.y+.497*box.height);
   const hint=page.locator('.lib-hint');
-  assert.equal(await hint.evaluate(el=>el.hidden?'':el.textContent),'Down to Recently deleted');
+  assert.equal(await hint.evaluate(el=>el.hidden),true,'a label should wait for the pointer to rest');
+  await hint.waitFor();
+  assert.equal(await hint.textContent(),'Down to Recently deleted');
+  const place=await hint.boundingBox();
+  await page.mouse.move(box.x+.277*box.width+9,box.y+.497*box.height);
+  assert.deepEqual(await hint.boundingBox(),place,'a label should stay where the pointer rested');
+  await page.mouse.move(box.x+.5*box.width,box.y+.06*box.height,{steps:4});
+  assert.equal(await hint.evaluate(el=>el.hidden),true,'a label should not ride along with a moving pointer');
 });
 
 test('the treads themselves lead downstairs and back up with mouse and touch', {timeout:45_000},async t=>{
@@ -385,6 +392,7 @@ test('the treads themselves lead downstairs and back up with mouse and touch', {
   for(const [name,x,y] of [['Down to Recently deleted',.54,.91],['Up to the library',.277,.497]]){
     const room=await world.boundingBox();
     await page.mouse.move(room.x+room.width*.16,room.y+room.height*.5);
+    await page.locator('.lib-hint').waitFor();
     assert.equal(await page.locator('.lib-hint').innerText(),name,'the stair should name its destination before the walk');
     await click('Explore library');
     const direction=y>.8?/down.*deleted/i:/up.*(library|saved trees)/i;
@@ -395,6 +403,7 @@ test('the treads themselves lead downstairs and back up with mouse and touch', {
     const box=await world.boundingBox();
     const at=[box.x+box.width*x,box.y+box.height*y];
     await page.mouse.move(...at);
+    await page.locator('.lib-hint').waitFor();
     assert.equal(await page.locator('.lib-hint').textContent(),name);
     if(y>.8)await page.mouse.click(...at);
     else await page.touchscreen.tap(...at);
