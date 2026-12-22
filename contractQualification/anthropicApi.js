@@ -11,12 +11,15 @@ import { qualificationResponseHeaders, qualificationTransportError } from './tel
 // Qualification transport only; Babel's public Anthropic route is unchanged.
 export const ANTHROPIC_MESSAGES_URL = 'https://api.anthropic.com/v1/messages';
 export const ANTHROPIC_API_VERSION = '2023-06-01';
-const DEFAULT_ANTHROPIC_QUALIFICATION_MODEL = 'anthropic:claude-opus-5-5';
+/** What public Babel sends (publicApp/publicGeneration.ts). */
+const DEFAULT_ANTHROPIC_QUALIFICATION_MODEL = 'anthropic:claude-opus-5-6';
+const DEFAULT_ANTHROPIC_QUALIFICATION_EFFORT = 'medium';
 export const DEFAULT_ANTHROPIC_KEYCHAIN_SERVICE = 'Babel Anthropic API';
 
 /** The body Babel's Anthropic route builds, plus `stream: true` for long generations. */
 export const buildAnthropicQualificationRequest = ({
-  sentence, framework, model = DEFAULT_ANTHROPIC_QUALIFICATION_MODEL, effort
+  sentence, framework, model = DEFAULT_ANTHROPIC_QUALIFICATION_MODEL,
+  effort = model === DEFAULT_ANTHROPIC_QUALIFICATION_MODEL ? DEFAULT_ANTHROPIC_QUALIFICATION_EFFORT : undefined
 }) => {
   if (typeof sentence !== 'string' || !sentence.trim()) throw new Error('A sentence is required.');
   if (!['xbar', 'minimalism'].includes(framework)) throw new Error('Use xbar or minimalism.');

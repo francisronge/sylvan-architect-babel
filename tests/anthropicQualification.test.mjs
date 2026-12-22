@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
+import { PUBLIC_GENERATION } from '../publicApp/publicGeneration.ts';
 
 import { buildAnthropicQualificationRequest, readAnthropicApiKey, requestAnthropicQualification,
   ANTHROPIC_MESSAGES_URL, DEFAULT_ANTHROPIC_KEYCHAIN_SERVICE } from '../contractQualification/anthropicApi.js';
@@ -21,7 +22,7 @@ const request = (overrides = {}) => buildAnthropicQualificationRequest({
 });
 const sse = (type, data) => `event: ${type}\ndata: ${JSON.stringify({ type, ...data })}\n\n`;
 const messageStart = sse('message_start', { message: { id: 'msg_1', type: 'message', role: 'assistant',
-  model: 'claude-opus-5-5', content: [], stop_reason: null,
+  model: 'claude-opus-5-6', content: [], stop_reason: null,
   usage: { input_tokens: 30, cache_creation_input_tokens: 0, cache_read_input_tokens: 0, output_tokens: 1 } } });
 const thinkingBlock = sse('content_block_start', { index: 0, content_block: { type: 'thinking', thinking: '' } })
   + sse('content_block_delta', { index: 0, delta: { type: 'signature_delta', signature: 'opaque' } })
@@ -51,12 +52,13 @@ const chunkedResponse = (bytes, { status = 200, failAfterBytes = false } = {}) =
 test('qualification requests are Babel\'s Anthropic route body with only streaming added', () => {
   for (const framework of ['minimalism', 'xbar']) {
     const { body, selection } = request({ framework });
-    assert.equal(selection.catalogId, 'anthropic:claude-opus-5-5');
+    assert.equal(selection.catalogId, PUBLIC_GENERATION.modelId);
+    assert.deepEqual(selection.nativeSettings, PUBLIC_GENERATION.settings);
     assert.deepEqual(body, {
-      ...buildAnthropicRequestBody({ model: 'claude-opus-5-5',
+      ...buildAnthropicRequestBody({ model: 'claude-opus-5-6',
         contents: buildParseContentsPrompt('  Which book did John buy?\n', framework, 'claude'),
         systemInstruction: buildSystemInstruction(framework, 'claude'),
-        maxOutputTokens: 128000, effort: 'high', thinking: { type: 'adaptive', display: 'omitted' } }),
+        maxOutputTokens: 128000, effort: 'medium', thinking: { type: 'adaptive', display: 'omitted' } }),
       stream: true
     });
     for (const absent of ['fallbacks', 'temperature', 'top_p', 'tools', 'tool_choice']) assert.equal(absent in body, false);
@@ -98,7 +100,7 @@ test('streaming preserves received bytes, exact Unicode text blocks and merged u
     assert.equal(result.status, 'completed');
     assert.equal(result.text, text);
     assert.equal(result.responseId, 'msg_1');
-    assert.deepEqual(result.response, { id: 'msg_1', model: 'claude-opus-5-5', stop_reason: 'end_turn',
+    assert.deepEqual(result.response, { id: 'msg_1', model: 'claude-opus-5-6', stop_reason: 'end_turn',
       usage: { input_tokens: 30, cache_creation_input_tokens: 0, cache_read_input_tokens: 0, output_tokens: 4000 } });
     assert.deepEqual(Buffer.concat(captured), bytes);
     assert.ok(!JSON.stringify(result).includes(apiKey));
