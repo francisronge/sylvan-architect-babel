@@ -523,6 +523,7 @@ export const createParseRoutes = ({
     });
 
   const pendingTicket = (ticket) => ({ status: 'pending', ticket });
+  const startKey = (startId) => `start:${startId}`;
   // The one attempt behind a ticket, recorded as one long request records it.
   const ticketAttempt = (ticket, generation, outcome) => ({
     attemptNumber: 1,
@@ -582,11 +583,28 @@ export const createParseRoutes = ({
       startedAt: generationStartedAt,
       sentRequestSha256: sha256Hex(JSON.stringify(prepared.sentRequest))
     };
-    if (started.pending) return pendingTicket(signParseTicket(readTicketKey(process.env), ticket));
+    if (started.pending) {
+      const signed = signParseTicket(readTicketKey(process.env), ticket);
+      if (options.startId) {
+        await held.put(startKey(options.startId), signed)
+          .catch(error => console.error('[api/parse] could not name a started parse:', error?.message || 'error'));
+      }
+      // Runs whether or not a browser is still there to ask.
+      if (options.onFinished && started.finished) {
+        keepAlive(started.finished.then(kept => (kept ? options.onFinished(signed) : undefined)));
+      }
+      return pendingTicket(signed);
+    }
     return finishGeneration({
       prepared, generation: started.generation, runId,
       attempts: [ticketAttempt(ticket, started.generation, 'completed')], generationStartedAt, timing: TICKET_TIMING
     });
+  };
+
+  /** The parse a start of this name already began, or null. A store that cannot answer names none. */
+  const findStartedParse = async (startId) => {
+    const signed = startId ? await held.get(startKey(startId)).catch(() => null) : null;
+    return signed ? pendingTicket(signed) : null;
   };
 
   /**
@@ -646,5 +664,5 @@ export const createParseRoutes = ({
     return { ...bundle, sentence: fields.sentence };
   };
 
-  return { parseSentenceWithResearchModel, startParseTicket, checkParseTicket };
+  return { parseSentenceWithResearchModel, startParseTicket, findStartedParse, checkParseTicket };
 };

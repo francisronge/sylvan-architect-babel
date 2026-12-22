@@ -408,8 +408,12 @@ export const startAnthropicHeldResponse = async ({ abortSignal, deadlineAt, held
     }
     await held.put(responseId, outcome);
   };
-  keepAlive(finish().catch(error => console.error('[api/parse] could not keep a finished answer:', error?.message || 'error')));
-  return { pending: true, responseId };
+  const finished = finish().then(() => true, error => {
+    console.error('[api/parse] could not keep a finished answer:', error?.message || 'error');
+    return false;
+  });
+  keepAlive(finished);
+  return { pending: true, responseId, finished };
 };
 
 /** One look at a held answer. An answer not there yet is still being written. */

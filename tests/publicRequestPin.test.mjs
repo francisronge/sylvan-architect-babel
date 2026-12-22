@@ -344,8 +344,8 @@ for (const entry of ['server/index.js', 'api/parse.js']) {
     };
     const visitor = '203.0.113.1';
 
-    // A start whose creation the provider refuses, and a long request that fails, give their parses back.
-    await script([{ url: endpoint, method: 'POST', ...refusedCreation }]);
+    // A start an overloaded provider turns away, and a long request that fails, give their parses back.
+    await script([{ url: endpoint, method: 'POST', status: 529, body: { error: { type: 'overloaded_error', message: 'Overloaded' } } }]);
     const failedStart = await post(visitor, { sentence: 'Mia laughed.', start: true });
     assert.ok(failedStart.status >= 400 && failedStart.status !== 429, JSON.stringify(failedStart.body));
     await script([{ url: endpoint, method: 'POST', ...refusedCreation }]);

@@ -7,7 +7,7 @@ import { readHeldResponses } from './heldResponses.js';
 
 export { ParseApiError } from './babelParser/error.js';
 
-export const { parseSentenceWithResearchModel, startParseTicket, checkParseTicket } = createParseRoutes({
+export const { parseSentenceWithResearchModel, startParseTicket, findStartedParse, checkParseTicket } = createParseRoutes({
   ParseApiError,
   normalizeParseBundle,
   parseModelJsonDetailed,

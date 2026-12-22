@@ -3,7 +3,7 @@ import { useGeneration } from '../hooks/useGeneration';
 import { useLibraryProgress, useTreeBank } from '../hooks/useTreeBank';
 import { useFullscreen } from '../hooks/useFullscreen';
 import { submittedGenerationRequest, type GenerationRequest } from '../services/generationState';
-import { parseSentenceInBackground } from '../services/parseService';
+import { parseSentenceInBackground, type ParseServiceError } from '../services/parseService';
 import { claimParse, rememberParse, type HeldParse } from '../services/pendingParses';
 import { deriveAnalysisDisplay } from '../services/analysisDisplay';
 import { reopenedReplayStep } from '../services/treeBankRecords';
@@ -165,7 +165,7 @@ const PublicApp: React.FC<{startInLibrary?:boolean}> = ({startInLibrary}) => {
   const running = useRef(false);
   const runParse = async (request: GenerationRequest, resumed?: HeldParse) => {
     running.current = true;
-    let held = Promise.resolve<HeldParse | null>(resumed ?? null), arrived = false;
+    let held = Promise.resolve<HeldParse | null>(resumed ?? null), arrived = false, uncollected = false;
     const settled = () => { void held.then(parse => parse?.forget()); };
     setWaiting({ sentence: request.sentence, startedAt: resumed?.pending.startedAt ?? Date.now() });
     try {
@@ -179,10 +179,15 @@ const PublicApp: React.FC<{startInLibrary?:boolean}> = ({startInLibrary}) => {
         void saveBundle(bundle, request.sentence, settled);
       }, (sentence, framework = request.framework, modelId, settings) => parseSentenceInBackground(sentence, framework, modelId, settings, {
         resume: resumed?.pending, onTicket: pending => { held = rememberParse(pending); }
+      }).catch((error: ParseServiceError) => {
+        // The server may still hold this tree, so leave it for the next visit.
+        uncollected = Boolean(error.uncollected);
+        throw error;
       }));
     } finally {
       running.current = false;
-      if (!arrived) settled();
+      if (uncollected) void held.then(parse => parse?.release());
+      else if (!arrived) settled();
     }
   };
 

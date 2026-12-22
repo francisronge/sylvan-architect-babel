@@ -120,8 +120,10 @@ test('the hosted function archives each finished parse, success or failure, with
   let output = '';
   child.stdout.on('data', data => { output += data; });
   child.stderr.on('data', data => { output += data; });
+  // One object per parse: the bucket refuses a second write of the same one.
   const puts = [];
-  child.on('message', message => { if (message.type === 'archive-put') puts.push(message); });
+  let refusedPuts = 0;
+  child.on('message', message => { if (message.type === 'archive-put') { if (message.refused) refusedPuts++; else puts.push(message); } });
   const message = type => new Promise((resolve, reject) => {
     const onMessage = result => { if (result.type === type) { child.off('message', onMessage); resolve(result); } };
     child.on('message', onMessage);
@@ -167,20 +169,22 @@ test('the hosted function archives each finished parse, success or failure, with
   const parsed = record(puts[0]);
   assert.equal(parsed.outcome, 'parsed');
   assert.deepEqual(parsed.request, request, 'the public request, from the ticket this server signed');
-  assert.deepEqual(parsed.response.analyses, finished.body.analyses, 'laid out as a saved batch: request and response');
+  // The archive builds its own copy, so only the timings in the provenance differ.
+  const trees = analyses => analyses.map(({ provenance: _provenance, ...rest }) => rest);
+  assert.deepEqual(trees(parsed.response.analyses), trees(finished.body.analyses), 'laid out as a saved batch: request and response');
   assert.equal(parsed.babel.commit, 'abc123');
 
   // The same finished ticket checked again keeps one record, and the student still gets their tree.
   assert.equal((await post({ ticket: started.body.ticket })).status, 200);
-  assert.equal(puts.length, 2);
-  assert.equal(puts[1].refused, true);
+  assert.equal(puts.length, 1);
+  assert.ok(refusedPuts > 0);
 
   // A failed parse is archived with its typed failure and the model's whole output.
   await script([{ url: endpoint, method: 'POST', stream: 'bad' }]);
   const second = await post({ sentence: 'Mia laughed.', start: true });
   const failed = await answer('bad', analysis('laughed.', 'Mia'), second.body.ticket);
   assert.equal(failed.status, 502, output);
-  const failure = record(puts[2]);
+  const failure = record(puts[1]);
   assert.equal(failure.outcome, 'failed');
   assert.equal(failure.failure.code, 'BAD_MODEL_RESPONSE');
   assert.equal(failure.failure.failure.ruleId, 'SPELLOUT_WORD_ORDER');
@@ -191,8 +195,8 @@ test('the hosted function archives each finished parse, success or failure, with
   await script([{ url: endpoint, method: 'POST', status: 401, body: { error: { message: `Incorrect API key provided: ${PROVIDER_TEXT}`, type: 'invalid_request_error' } } }]);
   const refusedStart = await post({ sentence: 'Mia laughed.', start: true });
   assert.equal(refusedStart.status >= 400, true, output);
-  assert.equal(puts.length, 4, output);
-  const providerFailure = gunzipSync(Buffer.from(puts[3].body, 'base64')).toString('utf8');
+  assert.equal(puts.length, 3, output);
+  const providerFailure = gunzipSync(Buffer.from(puts[2].body, 'base64')).toString('utf8');
   assert.equal(JSON.parse(providerFailure).outcome, 'failed');
   assert.ok(!providerFailure.includes('org-acme-secret') && !providerFailure.includes('sk-proj-abcd'), providerFailure.slice(0, 2000));
 
@@ -212,6 +216,16 @@ test('the hosted function archives each finished parse, success or failure, with
   const refused = await post({ sentence: '', start: true });
   assert.equal(refused.status, 400);
   assert.equal(puts.length, before);
+
+  // A parse whose reader never comes back is archived all the same.
+  await script([{ url: endpoint, method: 'POST', stream: 'left' }]);
+  const start = { sentence: 'Mia laughed.', start: true, startId: '11111111-2222-4333-8444-555555555555' };
+  const left = await post(start);
+  // Its browser asks again because the first reply was lost: the same parse, with no second request to Anthropic.
+  assert.deepEqual(await post(start), left);
+  const kept = new Promise(resolve => child.on('message', result => { if (result.type === 'archive-put') resolve(result); }));
+  child.send({ type: 'answer', stream: 'left', events: anthropicEvents(JSON.stringify(analysis('Mia', 'laughed.'))) });
+  assert.equal(record(await kept).outcome, 'parsed');
   child.send({ type: 'stop' });
 });
 
