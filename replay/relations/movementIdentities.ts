@@ -22,7 +22,6 @@
  *   identities, not patterns — a new coinage falls to the neutral fallback.
  */
 
-
 import { authoredRoleMatcher } from '../relationAnchors.ts';
 import { findRelationRegistryEntry } from '../relationDispatch/relationRegistry.js';
 
@@ -173,24 +172,3 @@ const MOVEMENT_IDENTITY_KINDS: Readonly<Record<string, 'head' | 'phrasal'>> = {
 export const movementIdentityKind = (label?: string): 'head' | 'phrasal' | '' =>
   MOVEMENT_IDENTITY_KINDS[foldMovementIdentityKey(label)] || '';
 
-/** Exact fronting-type (A-bar-flavored) movement identities; Replay
- * synthesizes no pre-movement landing merge for them. */
-const FRONTING_MOVEMENT_IDENTITIES: ReadonlySet<string> = new Set([
-  'headmove',
-  'abarmove',
-  'abarmovement',
-  'abarchain',
-  'whchain',
-  'whmovement',
-  'phrasalmovement',
-  'scrambling',
-  'partialcopydeletion',
-  'cycliclinearization',
-  'remnantmovement',
-  'rollupmovement',
-  'acrosstheboardmovement',
-  'sidewardmovement'
-]);
-
-export const isFrontingMovementIdentity = (label?: string): boolean =>
-  FRONTING_MOVEMENT_IDENTITIES.has(foldMovementIdentityKey(label));

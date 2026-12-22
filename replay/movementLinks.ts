@@ -8,7 +8,7 @@ import {
 } from './relations/movementIdentities.ts';
 import { isTraceLike } from './replaySurfaceNotation.ts';
 import { readStructuralHeads } from './structuralHeads.ts';
-import { collectForestNodesById, findNodePathInForest, getNodeAtForestPath } from './syntaxForest.ts';
+import { collectForestNodesById } from './syntaxForest.ts';
 import {
   type HierNode,
   type PlaybackStep,
@@ -38,40 +38,12 @@ export const normalizeTrajectoryKind = (kind?: ResolvedRelationLink['trajectoryK
 
 /*
  * Operation-label kind refinement is exact identity metadata, never a text
- * pattern. An unlisted name has no kind and no fronting flavor; structure
- * decides or nothing does.
+ * pattern. An unlisted name has no kind; structure decides or
+ * nothing does.
  */
 const isHeadLikeOperationLabel = (operation?: string): boolean => movementIdentityKind(operation) === 'head';
 
 export const isPhrasalReplayMovement = (link: ResolvedRelationLink): boolean => normalizeTrajectoryKind(link.trajectoryKind) === 'phrasal';
-
-const isPhrasalTrajectoryOperationLabel = (operation?: string): boolean => movementIdentityKind(operation) === 'phrasal';
-
-// Whether each node is a head, read from shape whatever its category is called.
-const headPositionsInForest = (forest: SyntaxNode[]) => {
-  const heads = readStructuralHeads(forest);
-  return (nodeId?: string): boolean => {
-    const node = nodeId ? getNodeAtForestPath(forest, findNodePathInForest(forest, nodeId)) : undefined;
-    return Boolean(node) && heads.isHeadPosition(node!);
-  };
-};
-
-export const inferHeadLikeTrajectoryKindFromForest = ({ forest, operation, sourceNodeId, targetNodeId, traceNodeId }: {
-  forest: SyntaxNode[];
-  operation?: string;
-  sourceNodeId?: string;
-  targetNodeId?: string;
-  traceNodeId?: string;
-}): ResolvedRelationLink['trajectoryKind'] => {
-  if (isHeadLikeOperationLabel(operation))
-    return 'head';
-  if (isPhrasalTrajectoryOperationLabel(operation))
-    return 'phrasal';
-  const isHeadAt = headPositionsInForest(forest);
-  const targetLooksHeadLike = isHeadAt(targetNodeId);
-  const sourceLooksHeadLike = isHeadAt(sourceNodeId) || isHeadAt(traceNodeId);
-  return targetLooksHeadLike && sourceLooksHeadLike ? 'head' : 'phrasal';
-};
 
 const inferHeadLikeTrajectoryKindFromVisibleNodes = (nodeById: Map<string, HierNode>, link?: ResolvedRelationLink | null): ResolvedRelationLink['trajectoryKind'] | '' => {
   if (!link)

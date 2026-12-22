@@ -559,10 +559,3 @@ export const TIER2_FACET_RECIPE_BY_ID = new Map(
   TIER2_FACET_RECIPES.map((entry) => [entry.id, entry])
 );
 
-export const TIER2_FACET_ACCEPTED_OUTCOME_CONCEPTS = Object.freeze(
-  Object.fromEntries(
-    TIER2_FACET_RECIPES
-      .filter((entry) => entry.values.some((requirement) => requirement.value === 'outcome'))
-      .map((entry) => [entry.id, entry.acceptedOutcomeConcepts])
-  ) as Record<string, readonly OutcomeConcept[]>
-);

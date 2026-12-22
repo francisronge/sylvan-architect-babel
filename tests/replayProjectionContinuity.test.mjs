@@ -6,7 +6,6 @@ import { adaptDerivationStagesForReplay } from '../replay/authoredFrames.ts';
 import { buildPlaybackStepsFromDerivationFrames } from '../replay/replayCompiler.ts';
 import { compileRelationRenderPlan } from '../replay/relations/renderPlanCompiler.ts';
 import { visiblePlanFrameItems } from '../replay/relations/relationFrame.ts';
-import { inferHeadLikeTrajectoryKindFromForest } from '../replay/movementLinks.ts';
 import { prepareReplay } from '../replay/prepareReplay.ts';
 import { readStructuralProjections } from '../replay/projectionStructure.ts';
 import { normalizeReplaySentenceInitialCasing } from '../replay/replayCasing.ts';
@@ -301,17 +300,6 @@ describe('Projection levels', () => {
       const [step] = normalizeReplaySentenceInitialCasing([{ replayCanvasData: clause(phrase) }], 'Mia');
       assert.equal(find([step.replayCanvasData], 'mia').word, 'Mia', phrase('V'));
     }
-  });
-
-  test('an unnamed movement of a bare one-word phrase is phrasal, as its DP is in X-bar', () => {
-    const clause = bare => [node('cp', bare ? 'C' : 'CP', [word('who', 'D[wh]', 'who', { lineageId: 'who' }),
-      node('cbar', bare ? 'C' : 'C′', [node('c', 'C'), node('tp', bare ? 'T' : 'TP', [word('whoLow', bare ? 'D[wh]' : 'DP[wh]', 'who', { lineageId: 'who', silent: true }),
-        node('tbar', bare ? 'T' : 'T′', [node('t', 'T'), node('vp', bare ? 'V' : 'VP', [word('left', 'V', 'left')])])])])])];
-    for (const bare of [false, true]) assert.equal(inferHeadLikeTrajectoryKindFromForest({
-      forest: clause(bare), targetNodeId: 'who', sourceNodeId: 'whoLow'
-    }), 'phrasal', bare ? 'bare' : 'X-bar');
-    const forest = toBareForest(question());
-    assert.equal(inferHeadLikeTrajectoryKindFromForest({ forest, targetNodeId: 'didHigh', sourceNodeId: 'didLow' }), 'head');
   });
 
   test('a shifted bare one-word object is recovered as phrasal movement, as in X-bar', () => {

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { prepareReplay } from '../replay/prepareReplay.ts';
 import * as d3 from 'd3';
-import { inferHeadLikeTrajectoryKindFromForest, isHeadLikeResolvedRelation } from '../replay/movementLinks.ts';
+import { isHeadLikeResolvedRelation } from '../replay/movementLinks.ts';
 import { readStructuralHeads } from '../replay/structuralHeads.ts';
 import { normalizeParseBundle } from '../server/babelParser/parseNormalization.js';
 import { inspectDerivationWorkspaces } from '../server/babelParser/derivationCompiler.js';
@@ -127,15 +127,15 @@ const raising = (X, Y) => [node('yp', `${Y}P`, [node('ybar', `${Y}′`, [
 test('a head raising into a complex head is head movement whatever the categories are called', () => {
   for (const [X, Y] of [['T', 'C'], ['Fin', 'Force'], ['Voice', 'Asp'], ['Foc', 'C'], ['Neg', 'T'], ['Appl', 'v']]) {
     const forest = raising(X, Y);
-    assert.equal(inferHeadLikeTrajectoryKindFromForest({ forest, targetNodeId: 'xHigh', sourceNodeId: 'xLow' }), 'head', `${X} to ${Y}`);
     const nodeById = new Map(d3.hierarchy(forest[0]).descendants().map(entry => [entry.data.id, entry]));
     assert.equal(isHeadLikeResolvedRelation({ sourceNodeId: 'xLow', targetNodeId: 'xHigh', operation: 'raising' }, nodeById), true,
-      `${X} to ${Y} at its moment`);
+      `${X} to ${Y}`);
   }
   // The same shape with a phrase landing in a specifier stays phrasal.
   const phrasal = [node('yp', 'FocP', [node('dp', 'DP', [word('d', 'D', 'ha')], { lineageId: 'x' }), node('ybar', 'Foc′', [word('y', 'Foc', 'ka'),
     node('vp', 'VP', [word('v', 'V', 'mo'), node('dpLow', 'DP', [word('dLow', 'D', 'ha', { silent: true })], { lineageId: 'x' })])])])];
-  assert.equal(inferHeadLikeTrajectoryKindFromForest({ forest: phrasal, targetNodeId: 'dp', sourceNodeId: 'dpLow' }), 'phrasal');
+  const phrasalById = new Map(d3.hierarchy(phrasal[0]).descendants().map(entry => [entry.data.id, entry]));
+  assert.equal(isHeadLikeResolvedRelation({ sourceNodeId: 'dpLow', targetNodeId: 'dp', operation: 'raising' }, phrasalById), false);
 });
 
 // "Mia, Leo saw": a one-word phrase fronted to a specifier, as X-bar,
@@ -151,11 +151,9 @@ const fronted = (notation, label) => {
 test('a fronted one-word phrase is phrasal movement in every notation', () => {
   for (const notation of ['xbar', 'xpOverXp', 'bare']) for (const label of ['Mia', 'Pron', 'D', 'N']) {
     const forest = fronted(notation, label);
-    assert.equal(inferHeadLikeTrajectoryKindFromForest({ forest, targetNodeId: 'miaHigh', sourceNodeId: 'miaLow' }), 'phrasal',
-      `${label} in ${notation}`);
     const nodeById = new Map(d3.hierarchy(forest[0]).descendants().map(entry => [entry.data.id, entry]));
     assert.equal(isHeadLikeResolvedRelation({ sourceNodeId: 'miaLow', targetNodeId: 'miaHigh', operation: 'fronting' }, nodeById), false,
-      `${label} in ${notation} at its moment`);
+      `${label} in ${notation}`);
   }
 });
 

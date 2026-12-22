@@ -9,7 +9,6 @@ import { buildPlaybackStepsFromDerivationFrames } from '../replay/replayCompiler
 import { buildResolvedLinkChainIndices, buildResolvedLinkTraceIndexMap } from '../replay/movementIndices.ts';
 import { collectPronouncedLeafNodeIdsInOrder } from '../replay/syntaxForest.ts';
 import {
-  buildTraceDisplayLabel,
   formatAuthoredWitnessSurface,
   isDisplayTraceLabel,
   isTraceLike
@@ -216,8 +215,6 @@ test('reported movement cards base-generate lexical material before any trace ex
 
 test('movement trace display accepts numeric indices only', () => {
   assert.equal(isTraceLike('tᵥ'), true, 'legacy letter-subscript surfaces must still be recognized as traces');
-  assert.equal(buildTraceDisplayLabel('v'), 't', 'the renderer must never synthesize a letter-indexed trace');
-  assert.equal(buildTraceDisplayLabel('ᵥ'), 't');
   assert.equal(formatAuthoredWitnessSurface('tᵥ'), 'tᵥ');
   assert.equal(formatAuthoredWitnessSurface('tᵥ', '2'), 'tᵥ');
   assert.equal(isDisplayTraceLabel('tᵥ'), false);

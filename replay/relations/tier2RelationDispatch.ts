@@ -33,12 +33,10 @@ import {
   recoverParticipantProperties
 } from './participantProperties.ts';
 import type {
-  ExclusiveRelationBatchDispatchInput,
   ExclusiveRelationDispatchInput,
   RecoveredClaim,
   RecoveredEvidenceReference,
   RelationClaimDispatch,
-  RelationClaimDispatchEntry,
   Tier1RecoveredClaim,
   Tier2CollisionDiagnostic,
   Tier2EvaluatedFacet,
@@ -927,42 +925,6 @@ export const dispatchRelationClaims = (
     ...(structuralRulesUsed.length ? { structuralRules: structuralRulesUsed } : {}),
     ...(restatedMovements.size ? { restatedMovements: [...restatedMovements.values()] } : {})
   };
-};
-
-/**
- * Dispatch every authored relation independently. Visual coalescing happens
- * only after complete facet outputs exist; it never changes relation count,
- * tier selection, diagnostics, or Replay ownership.
- */
-export const dispatchRelationClaimBatch = (
-  input: ExclusiveRelationBatchDispatchInput
-): RelationClaimDispatchEntry[] => {
-  const {
-    relations,
-    stageIndex,
-    currentForest,
-    currentRealizations,
-    priorRealizations,
-    priorForest,
-    activeLens,
-    registry,
-    synonymIndex
-  } = input;
-  return relations.map((relation, relationIndex) => ({
-    relation,
-    dispatch: dispatchRelationClaims({
-      relation,
-      stageIndex,
-      relationIndex,
-      currentForest,
-      ...(currentRealizations ? { currentRealizations } : {}),
-      ...(priorRealizations ? { priorRealizations } : {}),
-      ...(priorForest ? { priorForest } : {}),
-      ...(activeLens === undefined ? {} : { activeLens }),
-      ...(registry ? { registry } : {}),
-      ...(synonymIndex ? { synonymIndex } : {})
-    })
-  }));
 };
 
 /** The structural movements Replay draws, by stage and relation: those of

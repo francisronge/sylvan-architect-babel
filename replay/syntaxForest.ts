@@ -199,8 +199,6 @@ export const collectLeafSyntaxNodes = (root?: SyntaxNode | null): SyntaxNode[] =
   return leaves;
 };
 
-export const countOvertLeafSyntaxNodes = (root?: SyntaxNode | null): number => collectLeafSyntaxNodes(root).filter((leaf) => isLexicalLeaf(leaf)).length;
-
 export const collectReplayOvertTokenMultisetKey = (forest: SyntaxNode[] = []): string => {
   const tokens = forest
     .flatMap((root) => collectLeafSyntaxNodes(root))
@@ -270,24 +268,6 @@ export const collectUniqueReplayContinuitySubtrees = (forest: SyntaxNode[] = [])
       unique.set(signature, nodes[0]);
   });
   return unique;
-};
-
-export const hasBranchingSyntaxSubtree = (root?: SyntaxNode | null): boolean => {
-  if (!root || typeof root !== 'object')
-    return false;
-  let branching = false;
-  const visit = (node: SyntaxNode) => {
-    if (branching)
-      return;
-    const children = Array.isArray(node?.children) ? node.children : [];
-    if (children.length > 1) {
-      branching = true;
-      return;
-    }
-    children.forEach(visit);
-  };
-  visit(root);
-  return branching;
 };
 
 const pickOvertLeafNode = (root?: SyntaxNode | null): SyntaxNode | null => collectLeafSyntaxNodes(root).find((leaf) => isPronouncedLeaf(leaf)) || null;

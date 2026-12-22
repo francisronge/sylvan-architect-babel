@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { dispatchRelationClaims, dispatchRelationClaimBatch, dispatchStageRelations } from '../replay/relations/tier2RelationDispatch.ts';
+import { dispatchRelationClaims, dispatchStageRelations } from '../replay/relations/tier2RelationDispatch.ts';
 import { compileRelationRenderPlan } from '../replay/relations/renderPlanCompiler.ts';
 import { visiblePlanFrameItems } from '../replay/relations/relationFrame.ts';
 import { bindRelationPlanFrame } from '../replay/relations/geometryBinding.ts';
@@ -68,12 +68,11 @@ test('an exact current realization group earns one PF plate owned by every contr
   }
 });
 
-test('Replay, direct, batch, and stage dispatch use the same current realization evidence', () => {
+test('Replay, direct and stage dispatch use the same current realization evidence', () => {
   const input = { relation, currentForest: forest, currentRealizations: [group], stageIndex: 0, relationIndex: 0 };
   const direct = dispatchRelationClaims(input);
-  const batch = dispatchRelationClaimBatch({ ...input, relations: [relation] })[0].dispatch;
   const staged = inspect().dispatch;
-  for (const result of [direct, batch, staged]) assert(result.facets.some(facet => facet.recipe.id === 'pf.structured'));
+  for (const result of [direct, staged]) assert(result.facets.some(facet => facet.recipe.id === 'pf.structured'));
   const frame = { workspaceForest: forest, change: { details: { derivationStageRelations: [relation] } },
     after: { workspaceForest: forest, realizations: [group] } };
   assert.deepEqual(getFrameRelations(frame)[0].pronunciationNodeIds, group.nodeIds);
@@ -292,13 +291,12 @@ test('a complete PF transfer replaces its exact live predecessor at the new mome
   }
 });
 
-test('PF transfer recovery is identical in direct, batch and staged dispatch', () => {
+test('PF transfer recovery is identical in direct and staged dispatch', () => {
   const stages = transferStages(), current = stages.at(-1), prior = stages.at(-2);
   const input = { stageIndex: 2, relationIndex: 0, relation: current.relations[0],
     currentForest: current.workspaceForest, priorForest: prior.workspaceForest,
     currentRealizations: current.realizations, priorRealizations: prior.realizations };
-  const outputs = [dispatchRelationClaims(input), dispatchRelationClaimBatch({ ...input, relations: current.relations })[0].dispatch,
-    dispatchStageRelations(stages)[2][0]];
+  const outputs = [dispatchRelationClaims(input), dispatchStageRelations(stages)[2][0]];
   for (const output of outputs) {
     const facet = output.facets.find(facet => facet.recipe.id === 'pf.structured');
     assert.deepEqual(facet.evaluation.consumedEvidence.find(ref => ref.field === 'priorAnchors'),

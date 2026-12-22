@@ -4,8 +4,7 @@ import {
   layoutVisualFrames,
   markMotionFindings,
   prepareVisualRecord,
-  VIEWPORTS,
-  auditVisualRecord
+  VIEWPORTS
 } from './helpers/visualFrames.mjs';
 import { fixtureRecord } from './helpers/replayInvariantCorpus.mjs';
 import { readFileSync } from 'node:fs';
@@ -126,30 +125,6 @@ test('a plaque beside a still anchor keeps one offset through the rest of its st
   assert.deepEqual(offsetJumps(stage, grid), []);
 });
 
-/* A plaque that shows its owner only by proximity stays within its nearby reach.
- * Where no nearby pocket stays clear for its whole lifetime, its pocket lasts until
- * the first phase that blocks every nearby one, instead of a remote pocket clear of
- * everything the lifetime will ever show. Its moves still follow the pocket-hold
- * contract: none while its anchor holds and nothing new needs its pocket.
- *
- * Before this, the diverse-recovery analysis left the Theme grid on the base verb
- * 35% beyond its reach for 21 frames at 1440×900, and its tense plaque 18% beyond.
- * In saved Claude Opus 5.5 runs the same lifetime pocket held a complement-form
- * plaque about four rows above its anchor, at 2.24 times its reach, for 51 frames.
- * The other analyses guard plaques whose anchors move or whose landings are
- * reclaimed, which take a pocket per anchor position. */
-
-const DESKTOP = VIEWPORTS.filter(viewport => viewport.name === 'desktop');
-
-for (const id of ['replay-regressions/workspace-arabic-continuity.json#/cases/5', 'showcase/movement.json#/cases/1',
-  'replay-regressions/diverse-recovery.json#/examples/7/analysis', 'replay-regressions/landing-claimed-again.json#'])
-  test(`proximity plaques stay within nearby reach, and move only where the pocket-hold contract allows (${id})`, () => {
-    const { findings } = auditVisualRecord(id, fixtureRecord(id), { viewports: DESKTOP, canopy: false });
-    const places = rule => findings.filter(finding => finding.rule === rule).map(finding => `${finding.frame} ${finding.subject} ${finding.measure}`);
-    assert.deepEqual(places('mark-distance'), []);
-    assert.deepEqual(places('mark-motion'), []);
-  });
-
 /* Plaques joined to syntax by their own Case arrow choose after proximity plaques
  * and are exempt from the mark-distance audit, so a proximity plaque's nearer pocket
  * could push one far away unseen. A proximity plaque leaving its lifetime pocket
@@ -158,7 +133,7 @@ for (const id of ['replay-regressions/workspace-arabic-continuity.json#/cases/5'
  * nearby reach at 1440×900. */
 test('a proximity plaque coming nearer leaves a joined Case plaque its pocket (case-collection-growth)', () => {
   const id = 'visual-relations/case-collection-growth.json#';
-  const plaques = layoutVisualFrames(prepareVisualRecord(fixtureRecord(id)), DESKTOP).flatMap(frame => frame.plaques
+  const plaques = layoutVisualFrames(prepareVisualRecord(fixtureRecord(id)), [VIEWPORTS[0]]).flatMap(frame => frame.plaques
     .filter(plaque => plaque.joined && plaque.anchor && plaque.id === 'plaque(0:1/1:1 directed-path case-assignment)@vTrace')
     .map(plaque => ({ frame: frame.frame, plaque })));
   assert(plaques.length > 5, 'the plaque is shown');

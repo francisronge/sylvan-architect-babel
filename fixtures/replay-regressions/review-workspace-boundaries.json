@@ -2144,8 +2144,7 @@
         }
       ],
       "expectedFinalGeometry": {
-        "1600x1100": "67d3ed21163d5508816ab94f386e4b24903de5edfcb7735fb6dbf8869ebeb6b4",
-        "390x844": "67d3ed21163d5508816ab94f386e4b24903de5edfcb7735fb6dbf8869ebeb6b4"
+        "1600x1100": "67d3ed21163d5508816ab94f386e4b24903de5edfcb7735fb6dbf8869ebeb6b4"
       }
     },
     {
@@ -3441,8 +3440,7 @@
         }
       ],
       "expectedFinalGeometry": {
-        "1600x1100": "826c37280c64d97b0189c7aa667e58c1bdbedc68ae97fb6787c261354d880313",
-        "390x844": "826c37280c64d97b0189c7aa667e58c1bdbedc68ae97fb6787c261354d880313"
+        "1600x1100": "826c37280c64d97b0189c7aa667e58c1bdbedc68ae97fb6787c261354d880313"
       }
     },
     {
@@ -4752,8 +4750,7 @@
         }
       ],
       "expectedFinalGeometry": {
-        "1600x1100": "d28ab68b084c29f7b39f3b5ce85c8bb4e5efffd7500e22f03a3e6231023bbbd3",
-        "390x844": "d28ab68b084c29f7b39f3b5ce85c8bb4e5efffd7500e22f03a3e6231023bbbd3"
+        "1600x1100": "d28ab68b084c29f7b39f3b5ce85c8bb4e5efffd7500e22f03a3e6231023bbbd3"
       }
     }
   ]

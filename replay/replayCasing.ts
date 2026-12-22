@@ -40,20 +40,6 @@ export const hasDeterminerNominalComplement = (head: SyntaxNode | null | undefin
   && Boolean(projection?.children?.some((child) => child !== head
     && ['N', 'NP'].includes(categoryLabel(child.label).toUpperCase())));
 
-/** Read lexical category context from the authored occurrence, not its unfinished projection. */
-export const authoredDeterminerHasNominalComplement = (forest: readonly SyntaxNode[], node: SyntaxNode): boolean | undefined => {
-  const origin = node.replayOrigin;
-  const id = origin?.kind === 'lexical' ? origin.authoredId : origin?.kind === 'word' ? origin.ownerId : node.id;
-  let result: boolean | undefined;
-  const visit = (candidate: SyntaxNode, parent?: SyntaxNode) => {
-    if (candidate.id === id)
-      result = hasDeterminerNominalComplement(candidate, parent);
-    candidate.children?.forEach(child => visit(child, candidate));
-  };
-  forest.forEach(root => visit(root));
-  return result;
-};
-
 type CasingLeaf = { leaf: SyntaxNode; silent: boolean };
 
 /** One frame's lexical leaves as casing reads them: visible current words in

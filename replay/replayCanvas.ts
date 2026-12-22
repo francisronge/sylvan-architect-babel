@@ -501,8 +501,6 @@ export const buildDerivationReplaySnapshot = ({
   };
 };
 
-export const EXPLICIT_NULL_TERMINAL = '∅';
-
 const buildSyntheticReplayLeafId = (parent: SyntaxNode, suffix: string, word?: string): string => {
   const parentId = typeof parent?.id === 'string' ? parent.id : '';
   const parentLabel = String(parent?.label || 'node').trim().replace(/\s+/g, '_') || 'node';
