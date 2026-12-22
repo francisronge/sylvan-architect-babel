@@ -13,7 +13,7 @@ shown at the moment it happens, next to the model's own explanation of it.
   language, and where it goes wrong.
 
 The public app will be at
-[sylvanarchitectbabel.com](https://sylvanarchitectbabel.com/). It is paused
+[sylvanbabel.com](https://sylvanbabel.com/). It is paused
 until launch. Meanwhile, browse the
 [Relation Orchard](https://francisronge.github.io/sylvan-architect-babel/research/relation-orchard/),
 Babel's catalogue of drawn syntactic relations.

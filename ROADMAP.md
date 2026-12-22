@@ -25,7 +25,7 @@ Babel. All of it is built. What remains:
    1. Remove the old `GEMINI_API_KEY`, and check the Console's monthly limit.
    2. Clear the Ignored Build Step, then unpause the project.
    3. Build `main`, check the deployment's own address, and promote it to
-      sylvanarchitectbabel.com (new builds do not take the domain themselves).
+      sylvanbabel.com (new builds do not take the domain themselves).
    4. Check that the live page's `babel-build` meta tag names the commit.
 
    Vercel allows 100 deployments a day, skipped ones included, so `vercel.json`
