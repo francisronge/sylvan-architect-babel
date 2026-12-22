@@ -75,7 +75,7 @@ step. Older Canopy and Notes saves open paused on the finished tree.
   writing here and in Catalogue search. Turn on Reduce Motion on your
   device to write without the pen. If another tab erases the book while
   you’re writing, **Download text** keeps your draft.
-- **Annotate** takes you to Annotations, the writing desk. If a book has
+- **Edit** takes you to Annotations, the writing desk. If a book has
   several analyses, choose a parse to preview it in the second book, or
   select **All analyses**. **Copy and edit** opens an independent book on
   the finished tree, paused. **Put it back** leaves without saving. Older

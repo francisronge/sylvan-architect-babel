@@ -271,7 +271,7 @@ describe('public launch screens', () => {
         const button = name => page.getByRole('button', { name, exact: true });
         await button('Tree Bank, 1 saved').click();
         await (await catalogueTitles(page)).first().press('Enter');
-        await button('Annotate').click();
+        await button('Edit').click();
         await button('Copy and edit').click();
         await button('Done').waitFor();
         assert.equal(state.requests, 1);
@@ -299,7 +299,7 @@ describe('public launch screens', () => {
         const second = await state.hold.promise;
         await button('Tree Bank, 1 saved').click();
         await (await catalogueTitles(page)).first().press('Enter');
-        await button('Annotate').click();
+        await button('Edit').click();
         const edit = button('Copy and edit');
         await edit.waitFor();
         assert.ok(await edit.isDisabled());

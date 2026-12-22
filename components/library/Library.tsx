@@ -42,7 +42,7 @@ const NO_ROOMS:Gallery[]=[];
 const GALLERY:Focus={mode:'gallery'};
 const RED:VolumeRef={kind:'catalogue'};
 const names:Record<Panel['kind'],string>={
-  gallery:'New gallery',move:'Move to gallery',copy:'Annotate',
+  gallery:'New gallery',move:'Move to gallery',copy:'Edit a copy',
   places:'The Library',backup:'Backups',import:'Import a Babel file',export:'Export',share:'Share tree',
 };
 const heading=(panel:Panel)=>panel.kind==='gallery'&&panel.gallery?'Edit gallery':names[panel.kind];
@@ -524,7 +524,7 @@ export default function Library(props:TreeBankViewProps & {initialSearch?:string
         <button disabled={!!next} onClick={()=>dialog({kind:'export'})}><Download size={15}/>Export</button>
         <button disabled={!!next} onClick={()=>dialog({kind:'share'})}><Share2 size={15}/>Share</button>
         <button onClick={()=>makeCopy(book)} disabled={busy||!!next||ready==='scene'&&!print}>
-          {book.stageCount?<><PenLine size={15}/>Annotate</>:<><Copy size={15}/>Copy</>}</button>
+          {book.stageCount?<><PenLine size={15}/>Edit</>:<><Copy size={15}/>Copy</>}</button>
         <button onClick={()=>dialog({kind:'move',books:[book]})}><FolderInput size={15}/>Move</button>
         <button className="lib-negative" onClick={()=>remove([book])}><Trash2 size={15}/>Delete</button>
       </>}

@@ -42,7 +42,7 @@ async function copyWithNote(t,phone){
   await click('Open catalogue');
   await click('Read '+sentence);
   await page.locator('.lib-tree .lib-impression svg').waitFor();
-  await click('Annotate');
+  await click('Edit');
   await click('Copy and edit');
   const graphic=page.locator('svg[data-babel-tree][data-babel-rendered-step]');
   const root=graphic.locator('.node-group .category-label').first();
@@ -122,7 +122,7 @@ test('a reader can carry a saved book to Annotations, return it untouched or kee
   await page.getByRole('textbox',{name:'Note'}).fill('Private margin');
   await click('Save note');
   await button('Edit note').waitFor();
-  await click('Annotate');
+  await click('Edit');
   const keep=button('Copy and edit');
   await keep.waitFor();
   assert.equal(await page.getByRole('combobox',{name:'Analysis'}).count(),0);
@@ -134,7 +134,7 @@ test('a reader can carry a saved book to Annotations, return it untouched or kee
   await button('Open catalogue').waitFor();
   assert.equal(await page.evaluate(async()=> (await (await import('/services/treeBankStore.ts')).library()).entries.length),1);
   await read();
-  await click('Annotate');
+  await click('Edit');
   await click('Copy and edit');
   await button('Done').waitFor();
   const graphic=page.locator('svg[data-babel-tree][data-babel-rendered-step]');
@@ -185,7 +185,7 @@ test('a phone copy keeps editing controls reachable alongside the analysis picke
   await click('Open catalogue');
   await click('Read '+readings.sentence);
   await page.locator('.lib-tree .lib-impression svg').waitFor();
-  await click('Annotate');
+  await click('Edit');
   await page.getByRole('combobox',{name:'Analysis',exact:true}).selectOption({label:'All analyses'});
   await click('Copy and edit');
   const tap=name=>button(name).tap();
@@ -366,7 +366,7 @@ test('Annotations changes the second book and saves just the selected reading', 
   await click('Open catalogue');
   await click('Read '+readings.sentence);
   await page.locator('.lib-tree .lib-impression svg').waitFor();
-  await click('Annotate');
+  await click('Edit');
   const keep=button('Copy and edit');
   await keep.waitFor();
   const choose=page.getByRole('combobox',{name:'Analysis'});
@@ -415,7 +415,7 @@ test('a failed copy leaves the selector and both ways out clear on a phone', {ti
   await click('Open catalogue');
   await click('Read '+readings.sentence);
   await page.locator('.lib-tree .lib-impression svg').waitFor();
-  await click('Annotate');
+  await click('Edit');
   const keep=button('Copy and edit');
   await keep.waitFor();
   await page.evaluate(async()=>{await (await import('/services/treeBankStore.ts')).editBooks(['book-0'],{removed:true});});
@@ -505,8 +505,8 @@ test('without WebGL a saved book has a green binding and the printed copy is rea
       if(panel?.textContent.includes('Printing…'))window.blankProof=true;
     }).observe(document.body,{subtree:true,childList:true,attributes:true,attributeFilter:['open']});
   });
-  await click('Annotate');
-  const panel=page.getByRole('dialog',{name:'Annotate'});
+  await click('Edit');
+  const panel=page.getByRole('dialog',{name:'Edit a copy'});
   const keep=panel.getByRole('button',{name:'Copy and edit'});
   await keep.click({trial:true});
   const choose=panel.getByRole('combobox',{name:'Analysis'});
@@ -575,7 +575,7 @@ test('choosing a reading in the book carries its tree through the ribbons and ba
   await click('Tree Bank, 1 saved');
   await ink.locator('[data-node-group-id="'+second+'"]').waitFor();
   assert.equal(await picker.inputValue(),'1');
-  await click('Annotate');
+  await click('Edit');
   await button('Copy and edit').waitFor();
   assert.equal(await page.getByRole('combobox',{name:'Analysis',exact:true}).inputValue(),'1');
   await click('Copy and edit');
@@ -599,7 +599,7 @@ test('the writing desk itself opens the choice of an original on touch', {timeou
   await button('Choose a book').waitFor();
   const area=await page.locator('canvas.lib-world').boundingBox();
   await page.touchscreen.tap(area.x+.5*area.width,area.y+.65*area.height);
-  await button('Annotate '+sentence).waitFor();
+  await button('Edit '+sentence).waitFor();
   await click('Close catalogue');
   assert.equal(await page.evaluate(async()=> (await (await import('/services/treeBankStore.ts')).library()).entries.length),2);
 });
@@ -612,12 +612,12 @@ test('Annotations with no book brings the selected original straight back, and l
   await click('Close catalogue');
   await click('Open catalogue');
   await click('Read Question 1');
-  await button('Annotate').waitFor({state:'visible'});
+  await button('Edit').waitFor({state:'visible'});
   await click('Put back');
   await click('Explore library');
   await click('Annotations');
   await click('Choose a book');
-  await click('Annotate Question 1');
+  await click('Edit Question 1');
   await button('Copy and edit').waitFor();
   assert.equal(await page.locator('.lib').getAttribute('data-mode'),'copy');
   assert.equal(await page.locator('.lib-folio').count(),0);
