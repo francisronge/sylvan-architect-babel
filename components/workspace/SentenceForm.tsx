@@ -7,13 +7,14 @@ interface SentenceFormProps {
   inputRef?: React.Ref<HTMLTextAreaElement>;
   value: string;
   onChange: (value: string) => void;
-  onSubmit: () => void;
+  /** Receives the text the box shows, which is always what Babel analyzes. */
+  onSubmit: (sentence: string) => void;
   loading: boolean;
 }
 
 /** The sentence box and its Analyze button. Enter submits; Shift+Enter starts a new line. */
 const SentenceForm: React.FC<SentenceFormProps> = ({ inputRef, value, onChange, onSubmit, loading }) => (
-  <form onSubmit={(event) => { event.preventDefault(); onSubmit(); }} className="flex gap-3 md:gap-4 items-end">
+  <form onSubmit={(event) => { event.preventDefault(); onSubmit(event.currentTarget.querySelector('textarea')!.value); }} className="flex gap-3 md:gap-4 items-end">
     <div className="flex-1 relative">
       <textarea
         ref={inputRef}
@@ -28,7 +29,7 @@ const SentenceForm: React.FC<SentenceFormProps> = ({ inputRef, value, onChange, 
         onKeyDown={(e) => {
           if (submitsSentence(e)) {
             e.preventDefault();
-            onSubmit();
+            onSubmit(e.currentTarget.value);
           }
         }}
         disabled={loading}

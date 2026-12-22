@@ -7,7 +7,7 @@ interface SentenceBarProps {
   inputRef: React.Ref<HTMLTextAreaElement>;
   value: string;
   onChange: (value: string) => void;
-  onSubmit: () => void;
+  onSubmit: (sentence: string) => void;
   loading: boolean;
   /** The failure of the last request, shown above the sentence box until dismissed or replaced. */
   error: GenerationError | null;

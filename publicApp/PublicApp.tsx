@@ -186,9 +186,9 @@ const PublicApp: React.FC<{startInLibrary?:boolean}> = ({startInLibrary}) => {
     }
   };
 
-  const handleParse = async () => {
+  const handleParse = async (sentence: string) => {
     if (loading) return;
-    const request = submittedGenerationRequest(input || PLACEHOLDER_SENTENCE, PUBLIC_GENERATION);
+    const request = submittedGenerationRequest(sentence || PLACEHOLDER_SENTENCE, PUBLIC_GENERATION);
     if (!request) return;
     // The box's own sentence has a finished tree. It is not the reader's work,
     // so it is never saved. Should it not load, Babel parses the sentence.
@@ -368,7 +368,7 @@ const PublicApp: React.FC<{startInLibrary?:boolean}> = ({startInLibrary}) => {
                 inputRef={sentenceInputRef}
                 value={input}
                 onChange={setInput}
-                onSubmit={() => void handleParse()}
+                onSubmit={sentence => void handleParse(sentence)}
                 loading={loading}
                 error={null}
                 onDismiss={() => { sentenceInputRef.current?.focus(); dismissFailure(); }}
