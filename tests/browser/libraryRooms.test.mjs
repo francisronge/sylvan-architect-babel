@@ -409,7 +409,7 @@ test('a phone-sized gallery compiles only binding materials for instanced books'
       return {samplers:[...samplers].sort(),lost:gl.isContextLost(),error:gl.getError()};
     }finally{world.dispose();}
   });
-  assert.deepEqual(result,{samplers:['bounce','dies','leather','spineGreen','stillRoom','timber'],lost:false,error:0});
+  assert.deepEqual(result,{samplers:['dies','irradiance','leather','spineGreen','stillRoom','timber','visible'],lost:false,error:0});
 });
 
 test('the floating catalogue resumes when the reader turns off reduced motion without touching the scene', {timeout:45_000}, async t => {

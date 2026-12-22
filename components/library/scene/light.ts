@@ -1,5 +1,5 @@
 import {
-  DoubleSide, LinearFilter, Matrix4, RepeatWrapping, ShaderMaterial, Texture, TextureLoader, Vector3, Vector4,
+  DoubleSide, LinearFilter, Matrix4, RepeatWrapping, ShaderMaterial, Texture, TextureLoader, Vector2, Vector3, Vector4,
 } from 'three';
 import {
   BASE, CEILING, DEPTH, LAMP_X, LAMP_Y, LEVEL, PITCH, ROOM, SIDE, TAN, WELL, STAIR_STEPS, STAIR_R, STAIR_INNER,
@@ -7,10 +7,11 @@ import {
 } from './architecture';
 import { COLS, LINES, coverDie, pageEdges, signatures, spineAtlas, spineDie } from './gilding';
 import { Surface } from './joinery';
+import { developed } from './exposure.ts';
 import { bitmapTexture, decode } from './decode.ts';
 
 async function grain(signal?:AbortSignal):Promise<Texture[]> {
-  const sources=['timber','floor','calf','light','twill','skin'];
+  const sources=['timber','floor','calf','light','twill','skin','bounce'];
   const result=await decode(sources,signal);
   if(result)return result.maps.map(bitmapTexture);
   // A blocked worker or a browser without bitmap transfers still gets
@@ -35,7 +36,7 @@ async function engrave(){
 export async function loadMaterials(signal?:AbortSignal) {
   const [images,dies]=await Promise.all([grain(signal),engrave()]);
   const {spines,front,boards,crimsonSpine,greenSpine,signaturesMap,cut}=dies;
-  const [wood, floor, calf, field, twill, skin]=images;
+  const [wood, floor, calf, field, twill, skin, cast]=images;
   for(const t of [wood,floor,calf,twill,skin]){
     t.wrapS=t.wrapT=RepeatWrapping;
     // The floor is viewed at a very shallow angle in the passage. Four
@@ -43,15 +44,17 @@ export async function loadMaterials(signal?:AbortSignal) {
     // The renderer caps this to the device's supported value below.
     t.anisotropy=8;
   }
-  field.flipY=false;
-  field.generateMipmaps=false;
-  field.minFilter=LinearFilter;
+  for(const map of [field,cast]){
+    map.flipY=false;
+    map.generateMipmaps=false;
+    map.minFilter=LinearFilter;
+  }
   const textures=[...images, ...Object.values(dies)];
   const uniforms = {
     signaturesMap:{value:signaturesMap},pageEdges:{value:cut},
     twill:{value:twill}, skin:{value:skin},
     spineRed:{value:crimsonSpine}, spineGreen:{value:greenSpine},
-    bounce: { value: field }, timber: { value: wood }, floorGrain: { value: floor }, leather: { value: calf },
+    visible: { value: field }, irradiance: { value: cast }, timber: { value: wood }, floorGrain: { value: floor }, leather: { value: calf },
     dies: { value: spines }, catalogue: { value: front }, boards: { value: boards },
     litBook: { value: new Vector3(0,-100,0) }, candle: { value: 0 },
     highlight:{value:new Vector4(0,0,0,0)}, sparkle:{value:0},
@@ -60,6 +63,7 @@ export async function loadMaterials(signal?:AbortSignal) {
     shaftShadow:{value:null as Texture|null}, shaftProjection:{value:new Matrix4()},
     shaftSource:{value:new Vector4()}, footsteps:{value:new Vector4()},
     leftSole:{value:new Vector4()},rightSole:{value:new Vector4()},
+    polish:{value:null as Texture|null}, polished:{value:new Vector4(0,0,1,1)}, headroom:{value:true}, screenSize:{value:new Vector2(1,1)},
     roomShift: { value: new Vector3() }, redRoom: { value: 0 },
   };
   const shader = (defines: Record<string, number> = {}) => new ShaderMaterial({
@@ -130,23 +134,37 @@ vec4 lampHalo(vec2 point,float depth) {
 }
 `;
 
-// Beyond the last visible rail the same haze continues in both directions.
-export const wellDusk = 'vec3(.018,.052,.055)';
+// Looking along the well, every storey adds its lamps to the haze. The
+// furthest ones run together into one light, above as below.
+export const wellLight = /* glsl */ `
+vec3 wellLight(float height){
+  return mix(vec3(.310,.218,.102),vec3(1.05,.82,.45),smoothstep(14.,130.,height));
+}
+// Through the doorways the lamps of every gallery beyond add up the same way.
+vec3 hallLight(float distance){
+  return mix(vec3(.082,.112,.078),vec3(.80,.60,.30),smoothstep(20.,170.,distance));
+}
+`;
 
 // Analytic light field repeated with the architecture. Each point sees the
 // two lamps on its own floor, the light returned from the polished floor and
 // a cool, indirect source in the well. The falloff is continuous at a landing.
 export const fragmentShader = /* glsl */ `
-uniform sampler2D bounce, timber, floorGrain, leather, dies, catalogue, boards, spineRed, spineGreen;
+uniform sampler2D visible, irradiance, timber, floorGrain, leather, dies, catalogue, boards, spineRed, spineGreen;
 uniform vec3 litBook, roomShift;
 #if !defined(READING) && !defined(BINDINGS)
   uniform sampler2DShadow shaftShadow;
   uniform mat4 shaftProjection;
   uniform vec4 shaftSource;
   uniform vec4 footsteps,leftSole,rightSole;
+  uniform sampler2D polish;
+  uniform vec4 polished;
 #endif
 uniform float candle, redRoom, bookLight;
 uniform bool overStill;
+// Drawn into the lens rather than straight to the screen.
+uniform bool headroom;
+uniform vec2 screenSize;
 uniform vec4 highlight;
 uniform float sparkle;
 varying vec4 ink;
@@ -229,6 +247,9 @@ float fingerShade(vec3 p,vec3 normal) {
   return max(handShade(p,normal,lamp,0),handShade(p,normal,lamp,12));
 }
 #endif
+${developed}
+${wellLight}
+const float LIGHT=3.7;
 float sat(float x) {return clamp(x,0.,1.);}
 float sq(float a){return a*a;}
 float hex(vec2 p){p=abs(p);return max(p.y,p.x*.8660254+p.y*.5);}
@@ -242,7 +263,9 @@ float edgeLight(vec3 q,float rad,vec3 n){
   if(rad>2.43 && abs(q.z)<2.5 && abs(n.y)>.6)light*=.58+.42*(1.-smoothstep(2.48,2.55,rad));
   return light;
 }
-vec3 lamp(vec3 L, vec3 V, vec3 N, vec3 base, float gloss, float metal){
+const vec3 FLAME=vec3(1.,.818,.58);
+// X is the light on a matt surface, Y the glint on a polished one.
+vec2 lamp(vec3 L, vec3 V, vec3 N, float gloss, float metal){
   float d2 = dot(L,L);
   vec3 l=normalize(L);
   vec3 h=normalize(l+V);
@@ -252,7 +275,7 @@ vec3 lamp(vec3 L, vec3 V, vec3 N, vec3 base, float gloss, float metal){
   float fres=pow(1.-sat(dot(N,V)),4.);
   float width = mix(17.,148.,gloss);
   float spec=pow(nh,width)*(.24+1.9*gloss)+pow(nh,11.)*.105;
-  return vec3(1.,.818,.58)*(base*soft*(1.-.54*metal)+spec*(.093+.14*fres+metal*.61))*(2.32/(d2+.85));
+  return vec2(soft,spec*(.093+.14*fres+metal*.61))*(2.32/(d2+.85));
 }
 vec3 grainNormal(vec3 n, vec2 slope) {
   vec3 U = abs(n.y)>.93 ? vec3(1.,0.,0.) : normalize(cross(vec3(0.,1.,0.),n));
@@ -298,6 +321,22 @@ vec3 passageIn(vec3 r){
   vec3 panels=mix(vec3(.034,.105,.082),vec3(.022,.058,.051),smoothstep(-.1,.8,r.y))*stile;
   panels=mix(panels,vec3(.155,.088,.046),smoothstep(.05,-.6,r.y));
   return panels+vec3(1.,.70,.38)*1.15*door+vec3(.62,.44,.23)*.55*pow(sat(dot(r,vec3(-.16,.974,-.16))),6.);
+}
+// The distance from the nearest wall between cells of a honeycomb whose cells
+// lie the same way as the gallery, with one of them at its centre.
+float honeycomb(vec2 p,out vec2 cell){
+  p=p.yx;
+  vec2 h=vec2(1.,1.7320508);
+  vec2 a=mod(p,h)-h*.5,b=mod(p-h*.5,h)-h*.5;
+  cell=dot(a,a)<dot(b,b)?a:b;
+  vec2 g=abs(cell);
+  return .5-max(g.x,dot(g,h*.5));
+}
+// A strip of the given half width, kept to a steady tone when it is thinner
+// than a pixel.
+float strip(float off,float width){
+  float soft=max(fwidth(off),.0004);
+  return (1.-smoothstep(width-soft*.5,width+soft,abs(off)))*min(1.,3.6*width/soft);
 }
 // The low railing stands between each lamp and the far walk. Walk from the
 // board towards the lamp to the first side of the hexagon, and see whether
@@ -362,6 +401,28 @@ vec2 imprint(float die,vec2 p) {
   return stamp;
 }
 #endif
+// Dust in the air between the eye and a surface catches the light of the two
+// lamps on this floor. The light scattered along a straight line past a small
+// source has a closed form, so the haze needs no steps and has no banding.
+float scattered(vec3 eye,vec3 ray,float reach,vec3 source){
+  vec3 to=source-eye;
+  float along=dot(to,ray);
+  float miss=sqrt(max(dot(to,to)-along*along,0.)+.012);
+  return (atan((reach-along)/miss)+atan(along/miss))/miss;
+}
+vec3 litAir(vec3 eye,vec3 ray,float reach){
+  float storey=floor((eye.y+.105)/${LEVEL})*${LEVEL}+${LAMP_Y};
+  float room=floor(eye.z/${ROOM}+.5)*${ROOM};
+  float sum=scattered(eye,ray,reach,vec3(${LAMP_X},storey,room))
+    +scattered(eye,ray,reach,vec3(-${LAMP_X},storey,room));
+  // The open well is lit from every storey at once, and stands in the room
+  // as a faint column of brighter air.
+  vec2 off=eye.xz-vec2(0.,room);
+  float a=max(dot(ray.xz,ray.xz),.0001),b=dot(off,ray.xz),c=dot(off,off)-1.75;
+  float cross=sqrt(max(b*b-a*c,0.));
+  float inside=max(0.,min(reach,(cross-b)/a)-max(0.,(-b-cross)/a));
+  return vec3(1.,.60,.25)*.0135*sum+vec3(1.,.69,.34)*.17*(1.-exp(-.07*inside));
+}
 #if !defined(READING) && !defined(BINDINGS)
 float boot(vec2 p,vec4 foot){
   vec2 v=foot.zw-foot.xy;
@@ -386,9 +447,6 @@ float penumbra(vec3 p){
 #endif
 
 vec3 graded(vec3 light, float red) {
-  // Soft knee keeps the fronts of the case out of the clipping range.
-  vec3 over=max(light-.68,0.);
-  light=min(light,vec3(.68))+.32*(1.-exp(-over*3.125));
   light=max(vec3(0.),(light-.036)*1.075);
   // Let the warm lamps keep their cores, gold highlights and deep
   // shadows while the unlit wood falls away in the lower gallery.
@@ -494,6 +552,30 @@ void main(){
       base+=vec3(.059,.049,.033)*worn;
     }
     gloss=surface==FLOOR?.37:surface==TREAD?.34:.18;
+    if(z<2.86&&(surface==FLOOR||surface==WOOD&&norm.y*(gl_FrontFacing?1.:-1.)<-.9&&q.y>${CEILING-.02})){
+      float gilt=0.;
+      if(surface==FLOOR){
+        // Two ebony bands with brass at their edges follow the well and the
+        // cases, and stop at the thresholds.
+        float open=(1.-smoothstep(.93,.95,x))*step(2.,z);
+        float inner=rad-1.575,outer=rad-2.352;
+        float band=max(strip(inner,.030),strip(outer,.017)*(1.-open));
+        base=mix(base,vec3(.105,.062,.040)*(.7+.6*grain.r),.92*band);
+        gilt=max(strip(abs(inner)-.033,.0021),strip(abs(outer)-.020,.0016)*(1.-open));
+      }else{
+        // The plan of the Library, hexagon against hexagon, runs over the
+        // flat of the ceiling in thin gilt.
+        vec2 cell;
+        float wall=honeycomb(q.xz/.262,cell)*.262;
+        float field=smoothstep(1.575,1.58,rad)*(1.-smoothstep(2.385,2.39,rad));
+        gilt=field*max(strip(wall,.0026),strip(length(cell)*.262,.0075));
+        base*=1.-.34*field*exp(-wall*95.);
+        gilt=max(gilt,max(strip(rad-1.56,.0042),strip(rad-2.405,.0042)));
+      }
+      base=mix(base,vec3(.86,.56,.24)*(.72+.5*grain.r),gilt);
+      metal=.72*gilt;
+      gloss=mix(gloss,.62,gilt);
+    }
     if(surface==GLASS){
       metal=.54;
       gloss=.68+.26*grain.r;
@@ -517,7 +599,9 @@ void main(){
     colour=mix(colour,vec3(1.,.955,.80),seed);
     colour*=.93+.07*veins*(1.-seed);
     colour*=1.-.34*smoothstep(.55,.98,skin.y);
-    gl_FragColor=vec4(mix(vec3(.05,.124,.12),colour,exp(-.026*max(d-3.,0.))),1.);
+    // The flame stands well above white and leaves the rind amber.
+    colour*=.98+1.5*pow(facing,2.4);
+    gl_FragColor=vec4(mix(vec3(.30,.20,.08),colour,exp(-.020*max(d-3.,0.))),1.);
     return;
   } else if(surface==SHADE){
     base*=.24;
@@ -536,6 +620,9 @@ void main(){
     base+=.038*(fibre.r-.5)+.03*(fox-.46);
     base*=1.-vec3(.09,.134,.19)*exp(-edge*22.)*(1.42-fibre.r);
     base*=.976+.024*smoothstep(0.,.018,edge);
+    #ifndef READING
+      base*=.62;
+    #endif
     #ifdef READING
       float gutter=.37*exp(-coords.x*38.)+.077*exp(-coords.x*11.);
       // Reflected light on an open tree plate carries the dark ink
@@ -730,7 +817,7 @@ void main(){
     #endif
   }
   vec3 volume=vec3(1.,.92,.36);
-  if(lightUV.x>0.) volume=texture2D(bounce,lightUV).rgb;
+  if(lightUV.x>0.) volume=texture2D(visible,lightUV).rgb;
   #ifdef READING
     vec3 viewNormal=n, viewEye=V;
     if(crimson<.5){n=mat3(inRoom)*n; V=mat3(inRoom)*V;}
@@ -743,32 +830,59 @@ void main(){
   float openness=volume.g;
   ao*=.24+.76*smoothstep(.01,.93,openness);
   gloss=mix(gloss,gloss*.54,metal);
-  vec3 east=lamp(vec3(${LAMP_X}-q.x,-vy,-q.z),V,n,base,gloss,metal);
-  vec3 west=lamp(vec3(-${LAMP_X}-q.x,-vy,-q.z),V,n,base,gloss,metal);
+  vec3 toEast=vec3(${LAMP_X}-q.x,-vy,-q.z), toWest=vec3(-${LAMP_X}-q.x,-vy,-q.z);
+  vec2 east=lamp(toEast,V,n,gloss,metal);
+  vec2 west=lamp(toWest,V,n,gloss,metal);
+  // The large faces carry light traced through the whole gallery, with its
+  // soft shadows and the colour it picks up from the boards and the books.
+  // The grain only tilts that light towards or away from the lamps.
+  vec3 traced=vec3(0.);
+  float mapped=0.;
+  if(lightUV.x>0.){
+    traced=texture2D(irradiance,lightUV).rgb;
+    traced*=traced*2.;
+    #ifdef READING
+      vec3 plain=n;
+    #else
+      vec3 plain=normalize(norm)*(gl_FrontFacing?1.:-1.);
+    #endif
+    float across=lamp(toEast,V,plain,gloss,metal).x+lamp(toWest,V,plain,gloss,metal).x;
+    traced*=(east.x+west.x)/max(across,.001);
+    mapped=1.;
+    #ifdef READING
+      if(falling)mapped=1.-descent;
+    #endif
+  }
   #if !defined(READING) && !defined(BINDINGS)
   if(surface==FLOOR&&rad<2.9&&d<5.5){
     // A lamp on this side of the well shines on the board directly.
     float near=.88*(1.-smoothstep(3.6,5.5,d));
-    if(q.x<.9)east*=1.-near*railShade(q,1.);
-    if(q.x>-.9)west*=1.-near*railShade(q,-1.);
+    if(q.x<.9)east.y*=1.-near*railShade(q,1.);
+    if(q.x>-.9)west.y*=1.-near*railShade(q,-1.);
   }
   #endif
-  vec3 direct=east+west;
+  // Hold back the bindings right behind a globe, which would burn out.
+  traced*=LIGHT;
+  traced/=1.+.34*max(traced.r,traced.g);
+  vec3 matt=mix(lightBias*FLAME*(east.x+west.x),traced,mapped)*(1.-.54*metal);
+  vec3 direct=base*matt+lightBias*FLAME*(east.y+west.y);
   #ifdef READING
     // The floors screen the two lamps as the next pair comes into view.
     if(falling)direct*=mix(1.,1.64*(1.-smoothstep(.24,${LEVEL/2},abs(vy))),descent);
   #endif
-  vec3 indirect=mix(vec3(.148,.187,.202),vec3(.264,.419,.409),well);
+  vec3 indirect=mix(mix(vec3(.158,.180,.176),vec3(.205,.176,.136),hall),vec3(.264,.419,.409),well);
   indirect=mix(indirect,mix(vec3(.172,.14,.127),vec3(.351,.264,.173),well),red);
   indirect*=.63+.94*volume.b;
+  // The rest of the Library is dim and cool beside the traced light.
+  indirect*=1.-.56*mapped*(1.-hall);
   indirect+=vec3(.127,.082,.043)*smoothstep(.1,1.,-n.y);
-  vec3 light = base*(indirect+glow)+lightBias*direct;
+  vec3 light = base*(indirect+glow)+direct;
   float corridor=exp(-sq((z-${ROOM/2})*.69));
   vec3 axis = vec3(1.19-q.x,0.,sign(q.z)*(4.82-z));
   float ring=length(axis.xz);
   float shaft = exp(-1.23*ring*ring);
   float glint = .22+.78*max(0.,dot(n,normalize(axis+vec3(.0,.45,.0))));
-  light+=corridor*base*vec3(.235,.262,.234)*(.68+volume.b*.7);
+  light+=corridor*base*vec3(.285,.236,.176)*(.68+volume.b*.7);
   light+=shaft*glint*(base*vec3(.87,.73,.61)*(1.-.69*metal)+metal*vec3(.041,.023,.015));
   light+=metal*shaft*vec3(.57,.432,.276)*pow(sat(dot(n,normalize(normalize(axis+vec3(.0,.71,.0))+V))),32.);
   light+=base*vec3(.19,.077,.02)*exp(-sq(q.y-.2)*.85)*(.3+well);
@@ -793,7 +907,7 @@ void main(){
     light+=vec3(1.,.79,.50)*coat*globes(q,vy,r,surface==GLASS?60.:19.,.5)*(1.-.7*hall);
   }
   #endif
-  light*=ao;
+  light*=mix(ao,sqrt(ao),mapped);
   #if !defined(READING) && !defined(BINDINGS)
   // The underside sees light reflected off the previous turn of stairs.
   // Keep the lip of each board legible even in the occluded inner corner.
@@ -842,17 +956,37 @@ void main(){
   }
   #endif
   #if !defined(READING) && !defined(BINDINGS)
-  // Waxed parquet. Follow the mirrored sight line to the two globes above
-  // this floor. The boards stretch each reflection towards the reader, and
-  // their grain breaks it up. The lit cases return a broad, dimmer sheen.
+  // Waxed parquet. The boards of this storey mirror the room above them. No
+  // two were planed quite alike, so the picture breaks from one to the next
+  // and softens where the grain is open. Further floors keep the glow of
+  // their lamps along the mirrored sight line.
   if(surface==FLOOR){
     vec3 bent=normalize(mix(vec3(0.,1.,0.),n,.34));
     vec3 r=reflect(-V,bent);
     float graze=.05+.95*pow(1.-sat(V.y),2.6);
-    float wax=globes(q,vy,r,30.,.30);
-    float cases=smoothstep(.02,.5,r.y)*(1.-smoothstep(.5,.93,r.y));
-    light+=vec3(1.,.77,.49)*wax*(.16+1.15*graze)*(.4+.6*openness)*(1.-.8*hall);
-    light+=vec3(.21,.125,.057)*cases*graze*(1.-hall)*openness;
+    float here=polished.y*(1.-smoothstep(.03,.06,abs(pos.y-polished.x)));
+    if(here<1.){
+      float wax=globes(q,vy,r,30.,.30);
+      float cases=smoothstep(.02,.5,r.y)*(1.-smoothstep(.5,.93,r.y));
+      light+=(1.-here)*vec3(1.,.77,.49)*wax*(.16+1.15*graze)*(.4+.6*openness)*(1.-.8*hall);
+      light+=(1.-here)*vec3(.21,.125,.057)*cases*graze*(1.-hall)*openness;
+    }
+    if(here>0.){
+      vec2 at=gl_FragCoord.xy/screenSize;
+      vec2 tilt=(mat3(viewMatrix)*vec3(n.x,0.,n.z)).xy;
+      at=vec2(at.x,1.-at.y)+vec2(tilt.x*.030,tilt.y*.085)/(1.+.35*d);
+      // Stretch the picture towards the reader, as a brushed coat does.
+      vec3 seen=vec3(0.);
+      float total=0.;
+      for(int i=-3;i<=3;i++){
+        float w=exp(-.16*float(i*i));
+        vec3 s=textureLod(polish,at+vec2(0.,float(i)*.0075/(1.+.2*d)),1.2).rgb;
+        seen+=w*s;total+=w;
+      }
+      seen/=total;
+      float coat=.09+.62*pow(1.-sat(V.y),3.4);
+      light=mix(light,seen,here*coat);
+    }
   }
   #endif
   vec3 toBook=pos-litBook;
@@ -906,19 +1040,22 @@ void main(){
       vertical=smoothstep(.56,.95,height/max(d,.001));
     }
   #endif
-  float fog=exp(-dist*(.048+mix(.0031,.001,vertical)*dist));
+  float fog=exp(-dist*(mix(.020,.026,vertical)+mix(.0013,.0007,vertical)*dist));
   // At a steep angle the globes themselves disappear behind each
   // floor. Their reflection on the brass still locates each storey.
   if(surface==BRASS && abs(rad-${WELL})<.09){
     float glint=exp(-sq(7.*q.z))+.29*exp(-sq(19.*q.z));
     light+=vec3(.67,.423,.171)*glint*smoothstep(3.,7.,height);
   }
-  vec3 air=vec3(.072,.168,.166);
-  light*=1.-(.46-.19*vertical)*smoothstep(2.,9.,height);
+  vec3 air=mix(hallLight(d),wellLight(height),vertical);
+  light*=1.-(.34-.24*vertical)*smoothstep(2.,9.,height);
   light=mix(air,light,fog);
-  light+=vec3(.026,.07,.066)*min(.9,dist*.204)*fog;
+  light+=vec3(.012,.034,.030)*min(.9,dist*.204)*fog;
   float veil=smoothstep(3.,12.,d)*fog;
-  light+=vec3(.038,.063,.058)*veil;
+  light+=vec3(.030,.044,.034)*veil;
+  #ifndef READING
+    light+=litAir(cameraPosition,-V,d);
+  #endif
   float edge=1.-sat(dot(-V,vec3(-viewMatrix[0].z,-viewMatrix[1].z,-viewMatrix[2].z)));
   float falloff=1.-.53*edge;
   light*=falloff;
@@ -938,9 +1075,10 @@ void main(){
       return;
     }
   #endif
-  light=mix(graded(light,red),${wellDusk},vertical*smoothstep(7.,31.,height));
+  light=mix(graded(light,red),wellLight(height),vertical*(1.-exp(-.034*max(height-6.,0.))));
   light+=.009*(hash(gl_FragCoord.xy)-.5);
   #ifdef READING
+    if(!headroom)light=developed(light);
     // The still exposure includes the lamps, but cannot include their
     // glimmer over the moving cover. Intersect this ray with the nearer
     // lamp's billboard, respecting the same depth test as a walk.

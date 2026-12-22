@@ -2,15 +2,17 @@ import {
   AdditiveBlending, BufferGeometry, Color, Group, InstancedMesh, Mesh, Object3D, PerspectiveCamera,
   BackSide, MeshBasicMaterial, PlaneGeometry, Scene, SphereGeometry, ShaderMaterial, Vector3, Vector4, WebGLRenderer,
 } from 'three';
-import { LEVEL, ROOM, LAMP_X, LAMP_Y, SIDE, COLUMNS, fieldOfView, renderDensity, type Slot, type View } from './architecture';
+import { LEVEL, ROOM, LAMP_X, LAMP_Y, SIDE, TAN, WALL, WELL, COLUMNS, fieldOfView, renderDensity, type Slot, type View } from './architecture';
 import { prepareGlass } from './glass';
 import { optics } from './optics';
+import { polish } from './polish';
+import { motes } from './motes';
 import { sightLines } from './sight';
 import { mapSurfaces } from './irradiance';
-import { gallery, shelfDepth } from './gallery';
+import { DOOR, gallery, shelfDepth } from './gallery';
 import { stair, passage } from './passage';
 import { shelve } from './bindings';
-import { lampHalo, loadMaterials, wellDusk, type Materials } from './light';
+import { lampHalo, loadMaterials, wellLight, type Materials } from './light';
 import { checkCancelled } from '../cancellation.ts';
 
 const mist = () => new ShaderMaterial({
@@ -57,10 +59,75 @@ function architecture(scene: Object3D, materials: Materials) {
     `,
     fragmentShader: `
       varying vec3 direction;
+      ${wellLight}
+      // Gallery after gallery goes on past the last doorway that is built.
+      // Step from one to the next until the sight line meets a wall or a floor.
+      vec3 galleries(vec3 ray){
+        float ahead=max(abs(ray.z),.02);
+        vec3 eye=vec3(cameraPosition.x,mod(cameraPosition.y+.105,${LEVEL})-.105,
+          (mod(cameraPosition.z+${ROOM/2},${ROOM})-${ROOM/2})*sign(ray.z));
+        vec3 seen=vec3(0.);
+        float left=1.,reach=0.;
+        for(int i=3;i<19;i++){
+          float middle=float(i)*${ROOM}-eye.z;
+          for(int side=-1;side<=1;side+=2){
+            float rail=(middle+float(side)*${WELL})/ahead,wall=(middle+float(side)*${WALL})/ahead;
+            vec2 q=eye.xy+ray.xy*rail;
+            float soft=rail*.0016;
+            float metal=(1.-smoothstep(.022,.022+soft,abs(q.y-.52)))*step(abs(q.x),${WELL*TAN});
+            vec2 w=eye.xy+ray.xy*wall;
+            // How far the sight line passes outside the doorway.
+            float past=max(abs(w.x)-${DOOR},w.y-2.18);
+            float shut=smoothstep(-.5*soft,.5*soft,past);
+            float gilt=1.-smoothstep(.011,.011+.55*soft,abs(past-.018));
+            float boards=1.-smoothstep(-soft,soft,w.y);
+            reach=wall;
+            vec3 surface=mix(vec3(.040,.075,.056),vec3(.62,.41,.17),gilt);
+            // Lamplit books stand on either side of the farther doorway.
+            if(side>0)surface=mix(surface,vec3(.34,.17,.065),smoothstep(1.55,1.75,abs(w.x)));
+            surface=mix(surface,vec3(.17,.105,.055),boards);
+            float veil=1.-exp(-.0125*reach);
+            float hit=max(shut,boards);
+            seen+=left*metal*mix(vec3(.62,.41,.17),hallLight(rail),veil);
+            left*=1.-metal;
+            seen+=left*hit*mix(surface,hallLight(wall),veil);
+            left*=1.-hit;
+          }
+          float lamps=middle/ahead;
+          vec2 q=eye.xy+ray.xy*lamps;
+          float globe=length(vec2(abs(q.x)-${LAMP_X},q.y-${LAMP_Y}));
+          seen+=left*vec3(1.4,.98,.50)*(1.-smoothstep(.10,.12+lamps*.0016,globe));
+          if(left<.01)break;
+        }
+        return seen+left*hallLight(200.);
+      }
       void main(){
         vec3 ray=normalize(direction);
-        vec3 farEnd=mix(vec3(.039,.142,.139),${wellDusk},smoothstep(.56,.95,abs(ray.y)));
-        gl_FragColor=vec4(farEnd,1.);
+        vec3 farEnd=galleries(ray);
+        float steep=smoothstep(.56,.95,abs(ray.y));
+        // The shaft goes on past the last storey that is built. Follow the ray
+        // to the side it meets, and find the railing or the open floor there.
+        vec2 p=vec2(cameraPosition.x,mod(cameraPosition.z+${ROOM/2},${ROOM})-${ROOM/2});
+        float reach=1e4;
+        for(int i=0;i<3;i++){
+          float a=float(i)*${SIDE};
+          vec2 side=vec2(sin(a),cos(a));
+          float m=dot(ray.xz,side);
+          if(abs(m)>1e-5)reach=min(reach,(sign(m)*${WELL}-dot(p,side))/m);
+        }
+        float y=cameraPosition.y+ray.y*max(reach,0.);
+        float storey=mod(y+.21,${LEVEL});
+        float soft=clamp(fwidth(y),.001,4.);
+        float wood=1.-smoothstep(.045,.045+soft,abs(storey-.745));
+        float brass=1.-smoothstep(.022,.022+soft,abs(storey-.700));
+        brass+=1.-smoothstep(.02,.02+soft,abs(storey-.29));
+        float boards=1.-smoothstep(.21,.21+soft,storey);
+        vec3 seen=mix(vec3(.30,.215,.095),vec3(.045,.085,.062),boards)+vec3(.62,.41,.17)*brass;
+        seen=mix(seen,vec3(.17,.078,.036),wood);
+        seen=mix(seen,vec3(.36,.275,.125),smoothstep(.25,1.6,soft));
+        float height=abs(y-cameraPosition.y);
+        vec3 shaft=mix(seen,wellLight(height),1.-exp(-.034*height));
+        gl_FragColor=vec4(mix(farEnd,shaft,steep),1.);
       }
     `,
   });
@@ -197,12 +264,14 @@ export async function makeWorld(canvas: HTMLCanvasElement, signal?:AbortSignal) 
   // The reflected eye sees different openings from the reader. The
   // still exposure also renders the room as a scene of its own.
   scene.onBeforeRender=room.onBeforeRender=(_renderer,_scene,eye)=>{
-    if(room.visible)sight.prepare(eye,eye!==camera);
+    if(room.visible)sight.prepare(eye.userData.sight??eye,eye!==camera);
   };
   const glints=volumes.glints!;
   scene.add(glints);
-  const {freezeSpines,stillRoom,overStill}=materials.uniforms;
-  const lens = optics(renderer);
+  const {freezeSpines,stillRoom,overStill,screenSize}=materials.uniforms;
+  const dust=motes(materials.uniforms.sparkle,screenSize);
+  scene.add(dust.dust);
+  const lens = optics(renderer), wax = polish(renderer,materials);
   const stage=new PerspectiveCamera(62,1,.008,44), actors=new Scene();
   const shelves=new Mesh(shelfDepth(),new MeshBasicMaterial({colorWrite:false}));
   // Reading uses its own depth buffer. Keep the neighbouring spines
@@ -229,6 +298,8 @@ export async function makeWorld(canvas: HTMLCanvasElement, signal?:AbortSignal) 
     camera.updateProjectionMatrix();
     renderer.setDrawingBufferSize(width,height,ratio);
     lens.resize(canvas.width,canvas.height);
+    wax.resize(canvas.width,canvas.height);
+    screenSize.value.set(canvas.width,canvas.height);
     return true;
   }
   return {
@@ -278,8 +349,10 @@ export async function makeWorld(canvas: HTMLCanvasElement, signal?:AbortSignal) 
           mesh.matrixWorldNeedsUpdate=true;
         }
       }
+      dust.follow(camera.position);
       const backdrop=scene.background;
       try {
+        if(!still||!lens.exposed(camera))wax.reflect(room,camera);
         if(still){
           freezeSpines.value=true;
           stillRoom.value=scene.background=lens.still(room,camera);
@@ -290,6 +363,7 @@ export async function makeWorld(canvas: HTMLCanvasElement, signal?:AbortSignal) 
         }else lens.release();
         lens.expose(scene,camera,focus);
       }finally{
+        wax.release();
         freezeSpines.value=false;
         stillRoom.value=null;
         glints.visible=overStill.value=false;
@@ -303,7 +377,9 @@ export async function makeWorld(canvas: HTMLCanvasElement, signal?:AbortSignal) 
       if (actors.children.length>1) {
         renderer.autoClear=false;
         renderer.clearDepth();
+        materials.uniforms.headroom.value=false;
         renderer.render(actors,stage);
+        materials.uniforms.headroom.value=true;
         renderer.autoClear=true;
       }
     },
@@ -312,6 +388,8 @@ export async function makeWorld(canvas: HTMLCanvasElement, signal?:AbortSignal) 
       shelves.material.dispose();
       releaseGeometry(scene);
       lens.dispose();
+      wax.dispose();
+      dust.dispose();
       mirror.dispose();
       materials.dispose();
       light.dispose();

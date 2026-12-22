@@ -1,9 +1,9 @@
 async function bitmap(name:string) {
   const response=await fetch('/library/'+name+'.webp');
   if(!response.ok)throw new Error('Missing library texture');
-  // WebGL ignores UNPACK_FLIP_Y for bitmaps. Only the baked light map
-  // was generated in the same orientation as its texture coordinates.
-  return createImageBitmap(await response.blob(),name==='light'?{}:{imageOrientation:'flipY'});
+  // WebGL ignores UNPACK_FLIP_Y for bitmaps. Only the two light
+  // maps were generated in the same orientation as their coordinates.
+  return createImageBitmap(await response.blob(),name==='light'||name==='bounce'?{}:{imageOrientation:'flipY'});
 }
 
 self.onmessage=async ({data}:MessageEvent<string[]>)=>{

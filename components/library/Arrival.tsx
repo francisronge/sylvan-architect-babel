@@ -7,8 +7,8 @@ import {
 // The sheet holds the room, then a quarter-height strip with the light
 // field and foreground, then all 128 bindings in four rows. Only the local
 // listing supplies their order. Neither titles nor IDs enter the cache.
-const wide='/library/arrival.webp?bindings=2';
-const narrow='/library/arrival-portrait.webp?bindings=2';
+const wide='/library/arrival.webp?bindings=3';
+const narrow='/library/arrival-portrait.webp?bindings=3';
 const cellWidth=32,cellHeight=112,columns=32;
 const portraitAspect=.8;
 const halfAngle=Math.PI/360;
