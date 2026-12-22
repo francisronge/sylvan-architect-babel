@@ -4,7 +4,7 @@ description: Mini research devlog comparing Gemini 3.1 Pro, GPT-5.5, and Claude 
 archived: true
 ---
 
-> **Archived Codex-generated research note.** Codex generated this page during an earlier phase of Babel. It preserves old project history and helps show how Babel progressed and evolved over time, but it does not represent Babel today or my current work and standards as its developer. [Browse the research archive](/sylvan-architect-babel/research/archive/).
+> **Archived Codex-generated research note.** Codex generated this page during an earlier phase of Babel. It preserves old project history and helps show how Babel progressed and evolved over time, but it does not represent Babel today or my current work and standards as its developer. [Browse the research archive](/SylvanBabel/research/archive/).
 
 <div class="paper-hero">
   <p class="paper-kicker">Mini Research Devlog</p>
@@ -29,11 +29,11 @@ archived: true
     </div>
     <div class="paper-meta-item">
       <span class="paper-meta-label">Main Site</span>
-      <a href="https://francisronge.github.io/sylvan-architect-babel/">Back to Sylvan Babel</a>
+      <a href="https://francisronge.github.io/SylvanBabel/">Back to Sylvan Babel</a>
     </div>
     <div class="paper-meta-item">
       <span class="paper-meta-label">Asset Source</span>
-      <a href="https://github.com/francisronge/sylvan-architect-babel/tree/main/docs/research/assets/provider-reasoning-effort-mia-laughed-2026-06-03">GitHub asset folder</a>
+      <a href="https://github.com/francisronge/SylvanBabel/tree/main/docs/research/assets/provider-reasoning-effort-mia-laughed-2026-06-03">GitHub asset folder</a>
     </div>
   </div>
 </div>
