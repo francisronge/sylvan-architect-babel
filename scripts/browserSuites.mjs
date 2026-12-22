@@ -20,20 +20,29 @@ export const BROWSER_SPECS = [
   { file: 'viewErrorBoundary.test.mjs', owner: 'application', ciSeconds: 1 },
   { file: 'publicLaunch.test.mjs', owner: 'application', ciSeconds: 22 },
   { file: 'publicTreeBank.test.mjs', owner: 'application', ciSeconds: 75 },
-  { file: 'library.test.mjs', owner: 'application', ciSeconds: 300 },
+  { file: 'libraryRooms.test.mjs', owner: 'application', runner: 'macos', ciSeconds: 141 },
+  { file: 'libraryCopies.test.mjs', owner: 'application', runner: 'macos', ciSeconds: 130 },
+  { file: 'librarySpread.test.mjs', owner: 'application', runner: 'macos', ciSeconds: 223 },
+  { file: 'libraryMotion.test.mjs', owner: 'application', runner: 'macos', ciSeconds: 129 },
+  { file: 'libraryCatalogue.test.mjs', owner: 'application', runner: 'macos', ciSeconds: 259 },
+  { file: 'libraryWriting.test.mjs', owner: 'application', runner: 'macos', ciSeconds: 121 },
+  { file: 'libraryExports.test.mjs', owner: 'application', runner: 'macos', ciSeconds: 84 },
   { file: 'reviewCompatibility.test.mjs', owner: 'compatibility', ciSeconds: 18 },
   { file: 'captureHarness.test.mjs', owner: 'capture', ciSeconds: 15 }
 ];
 
 // CI runs the full gate as parallel jobs, one per shard (`--suite ci:<shard>`).
 // A deterministic greedy split over `ciSeconds` (each spec's approximate
-// seconds on the CI runner, measured from its test durations) assigns every
+// seconds on its CI runner, measured from its test durations) assigns every
 // spec to exactly one shard, so the shards together run the full gate once;
 // checkShardReceipts confirms that from the receipts the jobs wrote. The
 // weights only balance the shards: a stale or missing weight never drops a spec.
-export const BROWSER_CI_SHARD_COUNT = 3;
+// The Library's 3D room needs a graphics chip, which only the macOS runners
+// have, so its specs have shards of their own, numbered after the Linux ones.
+export const BROWSER_CI_RUNNERS = { linux: 3, macos: 3 };
+export const BROWSER_CI_SHARD_COUNT = Object.values(BROWSER_CI_RUNNERS).reduce((sum, count) => sum + count);
 
-export function assignBrowserShards(specs = BROWSER_SPECS, count = BROWSER_CI_SHARD_COUNT) {
+function balanced(specs, count) {
   const shards = Array.from({ length: count }, () => ({ files: [], seconds: 0 }));
   const ordered = [...specs].sort((a, b) => (b.ciSeconds ?? 1) - (a.ciSeconds ?? 1) || (a.file < b.file ? -1 : a.file > b.file ? 1 : 0));
   for (const spec of ordered) {
@@ -41,7 +50,13 @@ export function assignBrowserShards(specs = BROWSER_SPECS, count = BROWSER_CI_SH
     lightest.files.push(spec.file);
     lightest.seconds += spec.ciSeconds ?? 1;
   }
-  return Object.fromEntries(shards.map((shard, index) => [String(index + 1), shard.files]));
+  return shards.map(shard => shard.files);
+}
+
+export function assignBrowserShards(specs = BROWSER_SPECS) {
+  const shards = Object.entries(BROWSER_CI_RUNNERS)
+    .flatMap(([runner, count]) => balanced(specs.filter(spec => (spec.runner ?? 'linux') === runner), count));
+  return Object.fromEntries(shards.map((files, index) => [String(index + 1), files]));
 }
 
 export const BROWSER_CI_SHARDS = assignBrowserShards();

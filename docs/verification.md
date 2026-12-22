@@ -216,9 +216,11 @@ releases and the corpus merge refuses shards measured on another one, so the
 `scope` job resolves one release per run and every shard and merge job
 installs exactly that release (`tests/ciChangeScope.test.mjs`, which also
 keeps each shard matrix, job name and merge at one shard count). Offline tests run as six shards balanced by the
-measured file weights in `scripts/ciTestShard.mjs`, and browser specs as three
+measured file weights in `scripts/ciTestShard.mjs`, and browser specs as six
 shards balanced by `ciSeconds` in `scripts/browserSuites.mjs`; both checks
-fail unless every file runs exactly once. GitHub's runners differ in CPU (an
+fail unless every file runs exactly once. The Library's specs have the three
+macOS shards: Linux runners have no graphics chip, and without one the first
+room takes about five times longer to draw. GitHub's runners differ in CPU (an
 older AMD EPYC 7763 audits the same shard about 1.5 times slower than a 9V45),
 so wall times vary between runs.
 

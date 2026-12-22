@@ -60,6 +60,18 @@ test('CI browser shards together select every required spec exactly once', () =>
   assert.throws(() => checkBrowserShards(BROWSER_SPECS, { ...BROWSER_CI_SHARDS, extra: [] }), /empty shards: extra/);
 });
 
+test('the workflow runs every shard, each on the runner its specs need', () => {
+  const workflow = readFileSync(new URL('../.github/workflows/browser-verification.yml', import.meta.url), 'utf8');
+  const listed = workflow.match(/shard: \[([^\]]+)\]/)[1].split(',').map(value => value.trim());
+  assert.deepEqual(listed, Object.keys(BROWSER_CI_SHARDS));
+  const lastLinux = Number(workflow.match(/matrix\.shard > (\d+) && 'macos-15' \|\| 'ubuntu-24\.04'/)[1]);
+  for (const [shard, files] of Object.entries(BROWSER_CI_SHARDS)) {
+    for (const file of files) {
+      assert.equal(BROWSER_SPECS.find(spec => spec.file === file).runner === 'macos', Number(shard) > lastLinux, `${file} in shard ${shard}`);
+    }
+  }
+});
+
 test('the CI browser split is deterministic and gives a new spec, weighted or not, exactly one shard', () => {
   assert.deepEqual(assignBrowserShards(), BROWSER_CI_SHARDS);
   assert.deepEqual(assignBrowserShards([...BROWSER_SPECS].reverse()), BROWSER_CI_SHARDS);
