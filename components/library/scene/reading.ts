@@ -2,16 +2,13 @@ import { Euler, Matrix4, PerspectiveCamera, Quaternion, Vector3 } from 'three';
 import { CRIMSON_FORMAT, DEPTH, HEIGHT, SIDE, CASE, clamp, interval, mix, slotX, slotY, softMax, spinePosition, wallPoint, type Slot } from './architecture.ts';
 import { carryPose, release, tumble, type Carry } from './carry.ts';
 import { CANT, type Volume } from './volume.ts';
-import { carriedCover, claspSpine, coverGrip, keepPlace, carryCover, REACH, HOOK, CARRY, CRADLE, RELAXED, UNCLASP, OFFER, TURN, READ } from './grasps.ts';
+import { claspSpine, coverGrip, keepPlace, REACH, HOOK, CARRY, CRADLE, RELAXED, UNCLASP, OFFER, TURN, READ } from './grasps.ts';
 import type { Grasp, Hand, Hands } from './hand.ts';
 
 import { REST_DISTANCE, type ReadingLayout } from './layout.ts';
 export { readingLayout } from './layout.ts';
 const APPROACH=.148, GRIP_TIME=.085;
 const HANDLING=2.52, FETCH=1.38;
-// The hand carries the front half over, then comes back for the rear board.
-const OVER=.90, RETURN=.84, OVERLAP=.13;
-export const PICKUP=3.52;
 export const FAMILIAR_PICKUP=1.97;
 export const CATALOGUE_TIME=1.86;
 export const PUT_BACK=1.86;
@@ -28,35 +25,18 @@ export const FETCH_TIME=APPROACH+GRIP_TIME+FETCH;
 const fractionFetched=FETCH/HANDLING;
 export const fetchAt=(t:number)=>HANDOVER*pickupAt(reachTime(t*FETCH_TIME)/HANDLING)/pickupAt(fractionFetched);
 
-// The two grips come to rest on the open boards before the book comes
-// closer. Shelving retraces the covers without the free hand.
+// Each hand keeps its own edge and the book opens between them. The grips
+// come to rest on the open boards before the book comes closer. Shelving
+// retraces all of it.
 export const LAID_OPEN=.874;
-// The right thumb has parted the pages at the marked place by PARTED. It
-// then carries everything above it to the left in one stroke of the arm.
-const PARTED=.539, CARRYING=.1, LAID=.66;
-const timeAt=(fraction:number)=>{
-  let t=fraction;
-  for(let i=0;i<6;i++)t-=(pickupAt(t)-fraction)/(.48+1.24*t-.30*t*t);
-  return t*HANDLING;
+// From the moment both hands have it, the book opens and comes closer at
+// the pace they met it. Nothing hurries at the end.
+const MET=.48, PACE=(pickupAt(MET+1e-4)-pickupAt(MET-1e-4))/2e-4;
+export const PICKUP=APPROACH+GRIP_TIME+HANDLING*(MET+(1-pickupAt(MET))/PACE);
+export const readingAt=(t:number)=>{
+  const at=reachTime(t*PICKUP)/HANDLING;
+  return at<MET?pickupAt(at):Math.min(1,pickupAt(MET)+PACE*(at-MET));
 };
-const partedTime=timeAt(PARTED);
-function strokeAt(time:number){
-  const over=interval(time,0,OVER);
-  // The arm leads. The wrist rolls round the fore edge late in the return,
-  // so that part is given more of the time.
-  const back=interval(clamp((time-OVER+OVERLAP)/RETURN)**.62,0,1);
-  return CARRYING+(LAID-CARRYING)*over+(1-LAID)*back;
-}
-
-export function readingAt(t:number) {
-  const elapsed=reachTime(t*PICKUP);
-  const time=elapsed-partedTime;
-  // The book keeps coming towards the eye while the cover swings, and
-  // again once the left thumb holds the page.
-  const fraction=time<0?pickupAt(elapsed/HANDLING):
-    mix(PARTED,LAID_OPEN,clamp(time/OVER))+(1-LAID_OPEN)*interval(t*PICKUP,PICKUP-.62,PICKUP);
-  return {fraction,leaf:strokeAt(time)};
-}
 
 // Keep enough time for the cover and the push even on a quick
 // change of books. A transfer starts with a closed volume. The last
@@ -215,7 +195,7 @@ export function holdRight(t:number,book:Volume,returning:boolean,solo=false,tran
     // Come around the lower corner before closing on the fore edge.
     const around=interval(approach,.077,.58);
     palm.position.x+=.101*interval(approach,0,.444)+.038*approach+.041*around;
-    palm.position.y-=(.36+.197*approach)*approach-.092*around;
+    palm.position.y-=(.36+.197*approach)*approach-.106*around;
   }else{
     // On release or handover, clear the fore edge sideways before
     // lowering the wrist to the hip.
@@ -325,15 +305,11 @@ export type Taking = {
   catalogue: boolean;
   returning?: boolean;
   carry?: Carry;
-  leaf?: number;
 };
 
+// The thumbs part the fore edge before the covers swing.
 const PARTING=.047;
-const parting=(t:number)=>PARTING*interval(t,.458,.537);
-// Shelving and copying close or open the cover on the clock of the book.
-export const coverAngle=(t:number)=>parting(t)+(1-PARTING)*interval(t,PARTED,LAID_OPEN);
-// Taken down to read, it opens exactly as far as the right hand has carried it.
-const coverInHand=(t:number,stroke:number)=>parting(t)+(1-PARTING)*carriedCover(stroke);
+export const coverAngle=(t:number)=>PARTING*interval(t,.458,.537)+(1-PARTING)*interval(t,.508,LAID_OPEN);
 
 // A single page fills the phone only after the frontispiece has come
 // into view. Borrow a little time from the approach for that last pan.
@@ -394,9 +370,8 @@ export function present(input: Taking,time: number) {
   const lift=interval(t,returning?.20:.284,returning?.324:.372);
   const turn=interval(t,returning?.283:.332,carry?HANDOVER:.501);
   const roll=interval(t,returning?.283:.332,carry?HANDOVER:.458);
-  const opening=input.leaf===undefined?coverAngle(t):coverInHand(t,input.leaf);
-  const leaf=input.leaf??1;
-  const read=input.leaf===undefined?interval(t,.784,1):clamp((t-LAID_OPEN)/(1-LAID_OPEN));
+  const opening=coverAngle(t);
+  const read=interval(t,.70,1);
   const focus=interval(t,.271,.709)*(1-(carry?.lowered??0));
   const short=layout.single;
   const focalLength=REST_DISTANCE*layout.unit;
@@ -412,10 +387,13 @@ export function present(input: Taking,time: number) {
   const angle=Math.sin(Math.PI*opening);
   const ready=rotation(-.19+opening*.145,.174*(1-opening)-CANT*opening,.056*(1-opening));
   // A portrait screen needs both edges until the fingers let go.
-  const breadth=short?.26+.055*interval(t,.675,LAID_OPEN)*(1-interval(leaf,.72,1)):.18;
-  const fit=softMax(HEIGHT*.5/.60,breadth/stage.aspect,.03);
-  const spread=softMax(.64,fit/Math.tan(framing*Math.PI/360),.26);
-  const centred=new Vector3(-.117*(1-opening),-.023-.011*angle,-spread-.157*angle);
+  const breadth=short?mix(.197,.26,opening):.18;
+  const fit=softMax(HEIGHT*.5/.74,breadth/stage.aspect,.03);
+  const spread=softMax(.46,fit/Math.tan(framing*Math.PI/360),.26);
+  // Hold it low, so the arms leave the frame just behind the cuffs. A tall
+  // screen has more room to fill below the book.
+  const low=.046+.2*spread*Math.tan(framing*Math.PI/360)*interval(stage.aspect,1.05,.62);
+  const centred=new Vector3(-.117*(1-opening),-low-.011*angle,-spread-.157*angle);
   // Rock the book slightly about its front foot. It stays on the wood
   // until the hand has slid down from the cap and can bear its weight.
   const tip=returning?0:.103*interval(t,PURCHASE,.18)*(1-interval(t,.255,.343));
@@ -430,10 +408,8 @@ export function present(input: Taking,time: number) {
     pull.x-=.019*guide;
   }
   pos.add(pull);
-  // Ease the size of the spread as seen by the reader. Equal steps in
-  // depth alone accelerate the type just before it stops, especially
-  // when the camera crosses to one leaf on a narrow screen.
-  const closer=input.leaf===undefined?read:read*centred.z/mix(target.z,centred.z,read);
+  // Close the distance evenly in the picture, not in the room.
+  const closer=read*centred.z/mix(target.z,centred.z,read);
   pos.lerp(centred,turn).lerp(target,closer);
   // Pivot around the supporting hand as the book turns broadside.
   // Both hands and the cover share this arc once clear of the shelf.
@@ -482,10 +458,9 @@ export function present(input: Taking,time: number) {
     right.position.sub(pos).applyQuaternion(local);
     right.rotation.premultiply(local.multiply(ready));
   }
-  carryCover(left,right,leaf);
-  const hold=input.leaf===undefined?interval(t,LAID_OPEN,.96):1;
-  keepPlace(left,hold*interval(leaf,.625,.696));
-  keepPlace(right,hold*interval(leaf,.932,1));
+  const hold=interval(t,.838,LAID_OPEN);
+  keepPlace(left,hold);
+  keepPlace(right,hold);
   apply(hands.left,left);
   apply(hands.right,right);
   group.updateWorldMatrix(true,true);
@@ -525,7 +500,7 @@ export function present(input: Taking,time: number) {
 // this reduces to the identity, so inputs and live type stay pixel sharp.
 export function paperProjection(input: Taking,time:number) {
   const {stage,book,layout,width,height}=input;
-  const opening=input.catalogue?unfold(catalogueAt(time,layout)):input.leaf===undefined?coverAngle(time):coverInHand(time,input.leaf);
+  const opening=input.catalogue?unfold(catalogueAt(time,layout)):coverAngle(time);
   const angle=(1-opening)*(Math.PI/2-CANT);
   const frame=book.group.matrixWorld.clone().multiply(new Matrix4().makeRotationY(CANT+angle));
   const f=height*.5/Math.tan(stage.fov*Math.PI/360);

@@ -43,7 +43,7 @@ export interface Visitors {
 }
 
 type Shot = { seconds: number; draw: (t: number) => void; end?: () => void; opensCatalogue?:boolean };
-type Pose = { ref: VolumeRef; fraction: number; returning: boolean; leaf?:number; carry?:Carry };
+type Pose = { ref: VolumeRef; fraction: number; returning: boolean; carry?:Carry };
 type Bound = Extract<VolumeRef,{kind:'book'}>;
 type Shelving = {slot:Slot; ids:string[]; arrive:()=>void};
 type Shelves = {ids:string[];below?:boolean;next?:string[];previous?:string[]};
@@ -197,7 +197,7 @@ export async function enterLibrary(canvas: HTMLCanvasElement, events: Visitors, 
       // reader is already moving. Project its fixed pose into this view.
       if(catalogue&&view!==ARRIVAL)source.premultiply(fixed.matrixWorld).premultiply(camera.matrixWorldInverse);
       const taking={camera,stage,source,book,hands:pair,layout:readingLayout(width,height,catalogue),
-        width,height,catalogue,returning,leaf:active.leaf,carry:active.carry};
+        width,height,catalogue,returning,carry:active.carry};
       focus=present(taking,fraction);
       book.paint.uniforms.tabCount.value=0;
       // A saved tree is already being drawn during the walk. Give the
@@ -210,17 +210,13 @@ export async function enterLibrary(canvas: HTMLCanvasElement, events: Visitors, 
       }
       if(fraction>(catalogue?.403:.57)) {
         const {spread,inkWeight}=book.paint.uniforms;
-        const leaf=active.leaf??1;
-        const reveal=interval(leaf,.71,1);
-        const live=spread.value?interval(fraction,.931,.992):interval(fraction,.757,.865)*reveal;
+        const live=spread.value?interval(fraction,.931,.992):interval(fraction,.757,.865);
         inkWeight.value=spread.value?1-live:0;
-        // Let the free hand clear the edge before drawing out the tabs.
-        const tabsAt=mix(.79,fraction,interval(leaf,.828,1));
         // The turning sheet already carries the ink. A second perspective
         // layer for the hidden controls stalls WebKit as the cover opens.
-        const showing=tabsAt>.79;
+        const showing=fraction>.79;
         const page=running&&(live>0||showing)?paperProjection(taking,fraction):undefined;
-        if(showing)tabs.place(book,stage,taking.layout,width,height,tabsAt,catalogue,page?.projection);
+        if(showing)tabs.place(book,stage,taking.layout,width,height,fraction,catalogue,page?.projection);
         if(running)ink.project(page?.transform,live,showing);
       }
     } else {
@@ -341,7 +337,7 @@ export async function enterLibrary(canvas: HTMLCanvasElement, events: Visitors, 
       shot.end?.();
     }
     if(!frames.length) {
-      if(running&&!skip&&active?.ref.kind==='book'&&active.ref.id&&active.leaf===1)openedTree=true;
+      if(running&&!skip&&active?.ref.kind==='book'&&active.ref.id&&active.fraction===1&&!active.returning)openedTree=true;
       finish();
     }
   }
@@ -466,12 +462,12 @@ export async function enterLibrary(canvas: HTMLCanvasElement, events: Visitors, 
     const known=!back&&!transfer&&familiar(ref);
     const put=back&&ref.kind==='book'&&transfer!=='depart'?shelving(seconds,transfer==='shelve'?HANDOVER:1):undefined;
     return {seconds:known?FAMILIAR_PICKUP:put?.seconds??seconds,opensCatalogue:!back&&ref.kind==='catalogue',draw(t){
-      let fraction:number,leaf:number|undefined;
+      let fraction:number;
       if(ref.kind==='catalogue')fraction=back?1-t:t;
       else if(put)fraction=put.at(t);
       else if(transfer==='depart')fraction=mix(1,HANDOVER,t+.41*t*t*(1-t));
       else if(transfer==='fetch')fraction=fetchAt(t);
-      else ({fraction,leaf}=readingAt(t));
+      else fraction=readingAt(t);
       if(ref.kind==='book'){
         view=shelfView(ref.slot,fraction,back);
         const detail=bindingDetail(fraction,back);
@@ -487,7 +483,7 @@ export async function enterLibrary(canvas: HTMLCanvasElement, events: Visitors, 
       }
       const opening=!back&&!transfer&&(inView===ref||fraction>.04);
       setPages(opening||fraction>(ref.kind==='catalogue'?.407:.58)?ref:undefined);
-      active={ref,fraction,leaf,returning:back&&ref.kind==='book',carry:transfer?{lowered:0}:undefined};
+      active={ref,fraction,returning:back&&ref.kind==='book',carry:transfer?{lowered:0}:undefined};
     },end(){
       if(!back||transfer==='depart')return;
       active=undefined;

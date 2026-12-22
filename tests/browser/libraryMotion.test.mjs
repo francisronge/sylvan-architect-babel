@@ -54,7 +54,7 @@ test('the first reach uses linked materials and moves the page without restyling
     still:new DOMMatrix(getComputedStyle(folio).transform).isIdentity,
   }));
   assert.deepEqual(covered,{ink:'0',tabs:'0',still:true});
-  for(const ms of [2600,3500])await paint(arrival+ms);
+  for(const ms of [2200,2700])await paint(arrival+ms);
   async function sample(beforeEnd){
     await paint(arrival+1000*PICKUP-beforeEnd);
     return pageInk.evaluate(paperPose);
