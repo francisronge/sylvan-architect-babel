@@ -147,6 +147,12 @@ describe('Pairing labels and participants', () => {
     const claim = { relation, anchors: { predicate: 'v', argumentPhrase: 'to-john', roleBearer: 'john' }, values: { role: 'goal' } };
     const items = compileRelationRenderPlan([{ statement: 'state', stageRecord: 'record', relations: [claim], workspaceForest: nested }]).frames[0].items;
     assert.deepEqual(rows(items.find(item => item.plaqueStyle === 'theta-grid')), [['john', 'goal']]);
+    // Of the two ends of a chain, the lower one bears it.
+    const occurrence = (id, extra) => ({ ...leaf(id), lineageId: 'book', ...extra });
+    const moved = [{ id: 'tp', label: 'T', children: [occurrence('book'), { id: 'vp', label: 'V', children: [leaf('v', 'V'), occurrence('trace', { silent: true })] }] }];
+    const chain = { relation, anchors: { predicate: 'v', chainHead: 'book', argumentPosition: 'trace' }, values: { role: 'Theme' } };
+    const chainItems = compileRelationRenderPlan([{ statement: 'state', stageRecord: 'record', relations: [chain], workspaceForest: moved }]).frames[0].items;
+    assert.deepEqual(rows(chainItems.find(item => item.plaqueStyle === 'theta-grid')), [['trace', 'Theme']]);
     // One role and two separate candidates stay neutral; without a stated role the field names are the roles.
     assert.equal(grid({ relation: 'theta assignment', anchors: { predicate: 'v', one: 'subject', other: 'object' }, values: { role: 'goal' } }), undefined);
     assert.deepEqual(rows(grid({ relation: 'theta assignment', anchors: { predicate: 'v', speaker: 'subject', content: 'object' } })),

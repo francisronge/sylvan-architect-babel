@@ -33,7 +33,7 @@
       ]
     },
     "movement/clause-context.json#/cases/1": {
-      "frames": "8-0nhK3Y bKdlBl62 -WpUcdUg YFlAsrSW tQ45BHBO 2ciQhatR yjvX1AsT IAwMIHd2 ff33nro1 V4cxw5lj lYaJOrGy J5SGKKwn J_KgwRg8 6dfUPVNc bsjukrc7 HGK1PrRN 33gq4Miy zQVm8yiq ca9EDAj8 Zb0edFGs hPjslNKS 809XTvji e9Jvy4eC fZDnplzJ _LtKrtb6 icCzttfe IeDGa2Y_ 9YGh00tZ JsRPBcYY Toy4szq3 yP5HLc8e snaFQoKO",
+      "frames": "8-0nhK3Y bKdlBl62 -WpUcdUg YFlAsrSW tQ45BHBO 2ciQhatR yjvX1AsT IAwMIHd2 ff33nro1 V4cxw5lj lYaJOrGy J5SGKKwn J_KgwRg8 6dfUPVNc bsjukrc7 HGK1PrRN 33gq4Miy zQVm8yiq ca9EDAj8 Zb0edFGs hPjslNKS 809XTvji e9Jvy4eC fZDnplzJ _LtKrtb6 icCzttfe IeDGa2Y_ 2jelanDK XUlPFhsL kwlqbR3i zKvBvGUG qU4qotji",
       "canopy": "U6VsqrUn",
       "tiers": [
         "0:0 T3 fallback",
@@ -209,7 +209,7 @@
       ]
     },
     "movement/displayed-endpoints.json#/2": {
-      "frames": "KH2jIuWQ eC8jh_2V Vin9qvhU itPzamD_ GXRvc75K ZBWYdz46 g97Ga470 uNLej39o -vJjrTV6 gAlo884P trh88tbG omxrjQb_ QNjKPqH3 -XYlePQP F3J5qWam j4rayW1U C1O84tHT TOkFSaSO n9_MQukx g2XV7Qml juBhbhPF asQzocUu Vs9Mtcn7 K5drUnMy 4d03K3QR EB2WOlcJ 4GR96PUz vYEGqhBQ jd814ZYQ 9x-mCDjv IktPcCKY oithiR97 NZsj5gQa Vl9UgIuc DYb5oIWc n_KWYkCH OBCfsjnK 5pB7BRWf zGYTwU3t",
+      "frames": "KH2jIuWQ eC8jh_2V Vin9qvhU itPzamD_ GXRvc75K ZBWYdz46 g97Ga470 uNLej39o -vJjrTV6 gAlo884P trh88tbG omxrjQb_ QNjKPqH3 -XYlePQP F3J5qWam j4rayW1U C1O84tHT TOkFSaSO n9_MQukx rVu72ML- JSzSNVm9 lDoOI66R _7NyoTTy C-9UDxFo qEijE8Is cVTaLHfL 43nS0xir AkqO39D5 nhdtqm5_ rWlNY7Ve T2Drytra 34bAor-8 s5VQPm-o 3vEkLrI1 IK2jqDAN c9g0N1LI nQfYsIsD URlzRgYv r2WQQ8Vx",
       "canopy": "wfpVAQXv",
       "tiers": [
         "0:0 T1 node-badges theta.grid",
@@ -221,8 +221,6 @@
         "0:3 T3 fallback",
         "1:0 T3 fallback",
         "1:1 T1 trajectory trajectory.a-movement",
-        "1:2 T1 node-badges theta.grid",
-        "1:2 T1 node-plaque theta.grid",
         "1:3 T2 directed-path tier2.feature-dependency feature.dependency",
         "2:0 T2 trajectory tier2.movement-path movement.path",
         "2:0 T3 fallback",
@@ -4783,7 +4781,7 @@
       ]
     },
     "replay-regressions/workspace-swedish-continuity.json#/record": {
-      "frames": "KH2jIuWQ eC8jh_2V Vin9qvhU itPzamD_ GXRvc75K ZBWYdz46 g97Ga470 uNLej39o -vJjrTV6 gAlo884P trh88tbG omxrjQb_ QNjKPqH3 -XYlePQP F3J5qWam j4rayW1U C1O84tHT TOkFSaSO n9_MQukx g2XV7Qml juBhbhPF asQzocUu Vs9Mtcn7 K5drUnMy 4d03K3QR EB2WOlcJ 4GR96PUz vYEGqhBQ jd814ZYQ 9x-mCDjv IktPcCKY oithiR97 NZsj5gQa Vl9UgIuc DYb5oIWc n_KWYkCH OBCfsjnK 5pB7BRWf zGYTwU3t",
+      "frames": "KH2jIuWQ eC8jh_2V Vin9qvhU itPzamD_ GXRvc75K ZBWYdz46 g97Ga470 uNLej39o -vJjrTV6 gAlo884P trh88tbG omxrjQb_ QNjKPqH3 -XYlePQP F3J5qWam j4rayW1U C1O84tHT TOkFSaSO n9_MQukx rVu72ML- JSzSNVm9 lDoOI66R _7NyoTTy C-9UDxFo qEijE8Is cVTaLHfL 43nS0xir AkqO39D5 nhdtqm5_ rWlNY7Ve T2Drytra 34bAor-8 s5VQPm-o 3vEkLrI1 IK2jqDAN c9g0N1LI nQfYsIsD URlzRgYv r2WQQ8Vx",
       "canopy": "wfpVAQXv",
       "tiers": [
         "0:0 T1 node-badges theta.grid",
@@ -4795,8 +4793,6 @@
         "0:3 T3 fallback",
         "1:0 T3 fallback",
         "1:1 T1 trajectory trajectory.a-movement",
-        "1:2 T1 node-badges theta.grid",
-        "1:2 T1 node-plaque theta.grid",
         "1:3 T2 directed-path tier2.feature-dependency feature.dependency",
         "2:0 T2 trajectory tier2.movement-path movement.path",
         "2:0 T3 fallback",

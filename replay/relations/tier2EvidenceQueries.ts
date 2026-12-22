@@ -358,16 +358,26 @@ export const literalThetaRoles = (evidence: Tier2FacetEvidence): Array<{ nodeId:
 // Capitalises the first UTF-16 code unit, not the first code point as caseSurfaceInitial does.
 const anchorNameRoleLabel = (key: string): string => key.charAt(0).toUpperCase() + key.slice(1);
 
-/** Drops every node that contains another listed one: of "to John" and "John", John. */
-const innermost = <T extends { nodeId: string }>(forest: readonly SyntaxNode[], candidates: T[]): T[] => {
-  const containing = new Set<string>();
-  const visit = (node: SyntaxNode, ancestors: string[]) => {
-    const id = String(node.id ?? '');
-    if (candidates.some(({ nodeId }) => nodeId === id)) ancestors.filter(ancestor => ancestor !== id).forEach(ancestor => containing.add(ancestor));
-    node.children?.forEach(child => visit(child, [...ancestors, id]));
+/**
+ * The candidates that can bear one stated role: of a phrase and the argument
+ * inside it ("to John" and "John"), the argument; of the occurrences of one
+ * chain, the lowest, where the role was assigned.
+ */
+const roleBearers = <T extends { nodeId: string }>(forest: readonly SyntaxNode[], candidates: T[]): T[] => {
+  const passedOver = new Set<string>();
+  const listed = (nodes: SyntaxNode[]): SyntaxNode[] => nodes.flatMap(node =>
+    [...(candidates.some(({ nodeId }) => nodeId === node.id) ? [node] : []), ...listed(node.children ?? [])]);
+  const visit = (node: SyntaxNode) => {
+    const children = node.children ?? [];
+    if (listed(children).length) passedOver.add(String(node.id ?? ''));
+    children.forEach(child => {
+      const lower = listed(children.filter(sister => sister !== child));
+      if (child.lineageId && lower.some(({ lineageId }) => lineageId === child.lineageId)) passedOver.add(String(child.id ?? ''));
+      visit(child);
+    });
   };
-  forest.forEach(root => visit(root, []));
-  return candidates.filter(({ nodeId }) => !containing.has(nodeId));
+  forest.forEach(visit);
+  return candidates.filter(({ nodeId }) => !passedOver.has(nodeId));
 };
 
 /**
@@ -405,7 +415,7 @@ export function nativeThetaRoles(evidence: Tier2FacetEvidence): { roles: Array<{
     }));
   }
   if (!roles.length && unnamed.length) {
-    const bearers = innermost(evidence.currentForest, unnamed);
+    const bearers = roleBearers(evidence.currentForest, unnamed);
     if (bearers.length !== 1 || statedRoles.length !== 1 || !statedRoles[0].trim()) {
       return { error: 'A stated theta role requires one argument that can bear it' };
     }
