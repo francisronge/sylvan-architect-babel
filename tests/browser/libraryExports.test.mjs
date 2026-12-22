@@ -6,7 +6,7 @@ import { contrast } from '../helpers/contrast.mjs';
 import { library, readExport, bundle, sentence } from '../helpers/libraryBrowser.mjs';
 
 test('a shared link opens the actual Replay offline and writes only when its reader chooses to save', {timeout:85_000},async t=>{
-  const {page,browser,click}=await library(t);
+  const {page,browser,click}=await library(t,1,undefined,{},{...bundle,modelUsed:'Claude Opus 5.6'});
   await page.evaluate(async()=>{
     const {editBooks}=await import('/services/treeBankStore.ts');
     await editBooks(['book-0'],{note:'A private note',title:'My private title'});
@@ -31,6 +31,7 @@ test('a shared link opens the actual Replay offline and writes only when its rea
   assert.equal(route.url(),url.split('#')[0]);
   const tree=reader.locator('svg[data-babel-tree][data-babel-rendered-step]');
   await tree.waitFor({timeout:14000});
+  await reader.getByText('Grown by Claude Opus 5.6',{exact:true}).waitFor();
   const step=Number(await tree.getAttribute('data-babel-rendered-step'));
   assert.ok(step>1);
   assert.equal(step,Number(await reader.locator('.derivation-slider').getAttribute('max')));
