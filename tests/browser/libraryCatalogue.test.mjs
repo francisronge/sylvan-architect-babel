@@ -110,6 +110,37 @@ test('a new Library opens with the Crimson Hexagon shelved, and an erased book s
   assert.equal(await page.getByRole('button',{name:'Read The farmer ate the pig.'}).count(),0);
 });
 
+test('a tree chosen just as the room finishes loading still opens', {timeout:45_000},async t=>{
+  const {page,click}=await library(t,2);
+  // Hold the finished room, then hand it over in the frame that prints the
+  // chosen page: the reader has left the catalogue, React has yet to draw it.
+  await page.addInitScript(()=>{
+    window.roomMayOpen=new Promise(open=>{
+      const read=Element.prototype.getAnimations;
+      Element.prototype.getAnimations=function(...args){
+        if(this.closest('.lib-press'))open();
+        return read.apply(this,args);
+      };
+    });
+  });
+  await page.route('**/library/scene/director.ts*',async route=>{
+    const url=new URL(route.request().url());
+    if(url.searchParams.has('held'))return route.continue();
+    url.searchParams.set('held','');
+    await route.fulfill({contentType:'text/javascript',body:`import {enterLibrary as enter} from ${JSON.stringify(url.pathname+url.search)};
+      export async function enterLibrary(...args){const room=await enter(...args);window.roomBuilt=true;await window.roomMayOpen;return room;}`});
+  });
+  await page.reload();
+  await click('Tree Bank, 2 saved');
+  await click('Open catalogue');
+  await page.waitForFunction(()=>window.roomBuilt);
+  assert.equal(await page.locator('.lib').getAttribute('data-engine'),'waiting');
+  await click('Read Question 1');
+  await page.locator('.lib[data-engine=scene]').waitFor();
+  await page.locator('.lib[data-mode=reading] .lib-title-edit').waitFor({timeout:4000});
+  assert.equal(await page.locator('.lib-title-edit').innerText(),'Question 1');
+});
+
 test('a second click skips a Catalogue walk straight to the chosen printed page', {timeout:35_000},async t=>{
   const {page,click,button}=await library(t,2);
   await click('Open catalogue');
