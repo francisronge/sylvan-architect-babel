@@ -7,7 +7,8 @@ const ORIGIN = 'https://babel.example';
 Object.assign(process.env, {
   NODE_ENV: 'production', BABEL_SAVE_PROVIDER_RAW: '0', BABEL_ALLOWED_ORIGINS: ORIGIN,
   BABEL_PARSE_API_TOKEN: '', BABEL_REQUIRE_ORIGIN: '1', BABEL_ALLOW_NO_ORIGIN: '0',
-  OPENAI_API_KEY: 'offline-test-key', BABEL_PROVIDER_MODEL_TIMEOUT_MS: '', BABEL_PROVIDER_REQUEST_BUDGET_MS: '',
+  // The hosted site answers every visitor with the public model.
+  BABEL_PUBLIC_REQUEST_ONLY: '1', ANTHROPIC_API_KEY: 'offline-test-key', BABEL_PROVIDER_MODEL_TIMEOUT_MS: '', BABEL_PROVIDER_REQUEST_BUDGET_MS: '',
   // One instance in one process may count its allowances in memory.
   BABEL_PARSE_COUNTER: 'memory'
 });
@@ -28,7 +29,7 @@ const hostedExchange = () => {
   });
   const req = { method: 'POST', aborted: false,
     headers: { origin: ORIGIN, host: 'babel.example', 'content-type': 'application/json' },
-    body: { sentence: 'Mia laughed.', framework: 'xbar', modelId: 'openai:gpt-6-sol' } };
+    body: { sentence: 'Mia laughed.' } };
   return { req, res };
 };
 
@@ -72,7 +73,7 @@ test('the hosted function stops waiting for the provider at its deadline and ans
   assert.equal(providerCalls, 1, 'Babel never retries automatically');
   assert.equal(res.statusCode, 504);
   assert.equal(res.body.error.code, 'PROVIDER_TIMEOUT');
-  assert.match(res.body.error.message, /^Generation took too long: OpenAI timed out before a result was received\. You can try again\.$/);
+  assert.match(res.body.error.message, /^Generation took too long: Anthropic timed out before a result was received\. You can try again\.$/);
   assert.equal(res.body.error.failure.ruleId, 'PROVIDER_TIMEOUT');
   assert.ok(Date.now() < HOSTED_FUNCTION_MAX_DURATION_MS, 'Babel answers before Vercel would stop the function');
 });
