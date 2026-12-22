@@ -1,8 +1,7 @@
-import { DoubleSide, ShaderMaterial, Vector3, type MeshStandardMaterial, type SkinnedMesh } from 'three';
+import { DoubleSide, ShaderMaterial, type MeshStandardMaterial, type SkinnedMesh } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { EYE, LAMP_X, LAMP_Y, LEVEL, ROOM, type View } from './architecture.ts';
+import type { View } from './architecture.ts';
 import { articulate } from './articulate.ts';
-import { silhouette, silhouetteVertex as vertexShader } from './silhouette.ts';
 import type { Stride } from './route';
 import { checkCancelled } from '../cancellation.ts';
 
@@ -13,6 +12,19 @@ function embeddedFigure() {
   const raw=atob(url.slice(url.indexOf(',')+1));
   return Uint8Array.from(raw,c=>c.charCodeAt(0)).buffer;
 }
+
+// One dark shape and nothing inside it. Zero alpha marks the figure for the
+// glass, which lights the outline.
+const vertexShader=/* glsl */ `
+  #include <common>
+  #include <skinning_pars_vertex>
+  void main(){
+    #include <skinbase_vertex>
+    #include <begin_vertex>
+    #include <skinning_vertex>
+    gl_Position=projectionMatrix*modelViewMatrix*vec4(transformed,1.);
+  }
+`;
 
 async function unpack(bytes:ArrayBuffer) {
   if(typeof DecompressionStream==='undefined'){
@@ -31,10 +43,9 @@ export async function librarian(signal?:AbortSignal,bytes?:ArrayBuffer) {
   const body=root.getObjectByName('scholar') as SkinnedMesh;
   (body.material as MeshStandardMaterial).dispose();
   const player=articulate(root);
-  const lamp=new Vector3(),bounce=new Vector3();
   const material=new ShaderMaterial({
-    side:DoubleSide,vertexShader,fragmentShader:silhouette,
-    uniforms:{galleryLamp:{value:lamp},stairLamp:{value:bounce}},
+    side:DoubleSide,vertexShader,
+    fragmentShader:'void main(){gl_FragColor=vec4(.0045,.0085,.0075,0.);}',
   });
   const shadow=new ShaderMaterial({
     side:DoubleSide,vertexShader,colorWrite:false,
@@ -47,10 +58,6 @@ export async function librarian(signal?:AbortSignal,bytes?:ArrayBuffer) {
   if(body.geometry.boundingSphere)body.boundingSphere=body.geometry.boundingSphere.clone();
   function pose(camera:View,time:number,stride?:Stride,standing=0) {
     player.pose(camera,time,stride,standing);
-    const north=camera.z<0?-ROOM:0;
-    const level=LEVEL*Math.round((camera.y-EYE)/LEVEL);
-    lamp.set(-LAMP_X,level+LAMP_Y,north);
-    bounce.set(LAMP_X,level+LAMP_Y,north+ROOM);
   }
   function dispose() {
     root.removeFromParent();
