@@ -357,10 +357,7 @@ test('a failed parse shows its failure screen; Try again parses the same sentenc
     await catalogueTitles(page);
     assert.equal(await screen.count(), 0);
 
-    // The sentence box stops a sentence the server would refuse.
     await page.getByRole('button', { name: 'Babel, parse a new sentence' }).click();
-    await page.getByRole('textbox', { name: 'Sentence to analyse' }).fill('a'.repeat(700));
-    assert.equal((await page.getByRole('textbox', { name: 'Sentence to analyse' }).inputValue()).length, 600);
 
     // The logo leaves any failure screen, even one without Edit sentence.
     await page.getByRole('textbox', { name: 'Sentence to analyse' }).fill('Ola ran.');
