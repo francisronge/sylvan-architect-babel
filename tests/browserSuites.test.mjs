@@ -22,7 +22,7 @@ const actual = BROWSER_SPECS.map(spec => spec.file);
 const names = specs => specs.map(spec => spec.file);
 
 test('a browser spec without an owner, or an owned spec that is missing, fails every suite', () => {
-  assert.equal(selectBrowserSuite(actual).specs.length, actual.length);
+  assert.equal(selectBrowserSuite(actual).length, actual.length);
   assert.throws(() => selectBrowserSuite([...actual, 'new-unowned.test.mjs']), /unowned: new-unowned/);
   assert.throws(() => selectBrowserSuite(actual.slice(1), 'ci:1'), new RegExp(`Missing: ${actual[0]}`));
   assert.throws(() => checkBrowserOwnership(actual, [...BROWSER_SPECS, BROWSER_SPECS[0]]), /repeats a spec/);

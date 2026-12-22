@@ -242,8 +242,7 @@ balanced by `ciSeconds` in `scripts/browserSuites.mjs`. Both fail unless every
 file (for browsers, every selected one) runs exactly once. The Library's specs
 take the macOS shards: Linux runners have no graphics chip, and without one the
 first room takes about five times longer to draw. A shard serves each app once
-for all its specs; Linux shards run two spec files at a time, macOS shards one,
-because they time the room's own frames. GitHub's runners differ in CPU (an
+for all its specs and runs one spec file at a time. GitHub's runners differ in CPU (an
 older AMD EPYC 7763 audits the same shard about 1.5 times slower than a 9V45),
 so wall times vary between runs.
 
