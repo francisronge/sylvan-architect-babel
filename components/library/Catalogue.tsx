@@ -205,7 +205,7 @@ export function Catalogue({books,illustration,rooms,room,choose,create,read,prin
             return <li key={book.id}>
             <button className="lib-title" onClick={event=>take(book,event.detail===0)}
               data-cursor={(opening?opening===book:active===start+i)||undefined} aria-busy={opening===book||undefined}
-              disabled={!!preparing} aria-label={(choosing?'Copy ':selected?'Select ':'Read ')+titleOf(book)}
+              disabled={!!preparing} aria-label={(choosing?'Annotate ':selected?'Select ':'Read ')+titleOf(book)}
               aria-current={typeof position!=='number'&&position.id===book.id?'location':undefined}
               aria-description={info} aria-pressed={selected?selected.has(book.id):undefined} title={titleOf(book)}>
               {selected?<span className="lib-check">{selected.has(book.id)&&<Check size={14}/>}</span>:<em>{start+i+1}.</em>}
@@ -244,7 +244,7 @@ export function Catalogue({books,illustration,rooms,room,choose,create,read,prin
         <Fleuron/>
         <h2>Catalogue <em>of catalogues</em></h2>
         <Plate illustration={illustration} single={single}/>
-        {choosing?<em>The copying closet</em>:<button onClick={()=>showMap(true)}>The galleries <ChevronRight size={15}/></button>}
+        {choosing?<em>Annotations</em>:<button onClick={()=>showMap(true)}>The galleries <ChevronRight size={15}/></button>}
         <Fleuron/>
       </div>}
     </Leaf>

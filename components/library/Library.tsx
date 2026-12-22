@@ -2,7 +2,7 @@ import {
   lazy, Suspense, useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, type DragEvent,
 } from 'react';
 import {
-  BookOpen, CheckCheck, Compass, Copy, Download, FolderInput, Map as MapIcon,
+  BookOpen, CheckCheck, Compass, Copy, Download, FolderInput, Map as MapIcon, PenLine,
   Play, RotateCcw, Share2, Trash2, Undo2, X,
 } from 'lucide-react';
 import type { TreeBankViewProps } from '../TreeBankView';
@@ -42,13 +42,13 @@ const NO_ROOMS:Gallery[]=[];
 const GALLERY:Focus={mode:'gallery'};
 const RED:VolumeRef={kind:'catalogue'};
 const names:Record<Panel['kind'],string>={
-  gallery:'New gallery',move:'Move to gallery',copy:'Make a copy',
+  gallery:'New gallery',move:'Move to gallery',copy:'Annotate',
   places:'The Library',backup:'Backups',import:'Import a Babel file',export:'Export',share:'Share tree',
 };
 const heading=(panel:Panel)=>panel.kind==='gallery'&&panel.gallery?'Edit gallery':names[panel.kind];
 const shortcuts=['gallery','well','mirror','stair','copy'];
 const nameOf:Partial<Record<Destination['kind'],string>>={mirror:'Mirror',
-  copy:'Copying closet',passage:'Next gallery',well:'The well'};
+  copy:'Annotations',passage:'Next gallery',well:'The well'};
 
 type Message={text:string;undo?:string[];arrival?:boolean};
 type Plate={id:string;workHash?:string;page:PrintedPage;resumed:boolean;next?:Saved};
@@ -480,7 +480,7 @@ export default function Library(props:TreeBankViewProps & {initialSearch?:string
       if(!editable){
         await copyTreeBankEntry(original,index);
         close();
-        notify('Copy saved with a fresh note');
+        notify('Copy saved with a blank note');
         return;
       }
       const copied=await copyAndEdit(original,index);
@@ -523,8 +523,8 @@ export default function Library(props:TreeBankViewProps & {initialSearch?:string
         <button className="lib-negative" onClick={()=>onDelete(book)}><Trash2 size={15}/>Erase</button></>:<>
         <button disabled={!!next} onClick={()=>dialog({kind:'export'})}><Download size={15}/>Export</button>
         <button disabled={!!next} onClick={()=>dialog({kind:'share'})}><Share2 size={15}/>Share</button>
-        <button aria-label="Make a copy" onClick={()=>makeCopy(book)} disabled={busy||!!next||ready==='scene'&&!print}>
-          <Copy size={15}/>Copy</button>
+        <button onClick={()=>makeCopy(book)} disabled={busy||!!next||ready==='scene'&&!print}>
+          {book.stageCount?<><PenLine size={15}/>Annotate</>:<><Copy size={15}/>Copy</>}</button>
         <button onClick={()=>dialog({kind:'move',books:[book]})}><FolderInput size={15}/>Move</button>
         <button className="lib-negative" onClick={()=>remove([book])}><Trash2 size={15}/>Delete</button>
       </>}

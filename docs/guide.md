@@ -75,11 +75,11 @@ step. Older Canopy and Notes saves open paused on the finished tree.
   writing here and in Catalogue search. Turn on Reduce Motion on your
   device to write without the pen. If another tab erases the book while
   you’re writing, **Download text** keeps your draft.
-- **Copy** takes you to the copying closet. If a book has several analyses,
-  choose a parse to preview it in the second book, or select **All analyses**.
-  **Copy and edit** opens an independent book on the finished tree, paused.
-  **Put it back** leaves without saving. Older books with no Replay stages
-  can still be copied with **Keep the copy**.
+- **Annotate** takes you to Annotations, the writing desk. If a book has
+  several analyses, choose a parse to preview it in the second book, or
+  select **All analyses**. **Copy and edit** opens an independent book on
+  the finished tree, paused. **Put it back** leaves without saving. Older
+  books with no Replay stages offer **Copy** and **Keep the copy** instead.
 - **Delete** moves a book to **Recently deleted**. Undo the move or take
   the spiral stair down to restore it later. **Erase** there asks you to
   confirm with **Erase permanently**.
@@ -99,7 +99,7 @@ it, along with **Add relation** and **Edit source**. To add a relation,
 choose an illustrated example, then tap any other participants it needs.
 Before you add it, tap a participant's name to change your pick. Movement
 draws its arrow and leaves the branches in place. A relation added to the
-finished tree plays just before it, so the last frame shows everything lit.
+finished tree plays just before it, so the last frame shows every mark.
 Tap a plaque to change its rows. Removing a relation removes its marks
 throughout the copy.
 

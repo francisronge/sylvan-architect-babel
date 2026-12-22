@@ -19,7 +19,7 @@ const SentenceForm: React.FC<SentenceFormProps> = ({ inputRef, value, onChange, 
       <textarea
         ref={inputRef}
         dir="auto"
-        aria-label="Sentence to analyze"
+        aria-label="Sentence to analyse"
         // The parse route refuses longer sentences (MAX_SENTENCE_LENGTH in server/parseApi.js).
         maxLength={600}
         className="block w-full bg-black/40 border border-white/10 rounded-2xl p-3 md:p-4 text-emerald-50 serif italic placeholder:text-emerald-500/75 focus:outline-none focus:ring-2 focus:ring-emerald-500/10 transition-all resize-none h-16 md:h-20 text-base md:text-lg shadow-inner leading-relaxed"
@@ -37,7 +37,7 @@ const SentenceForm: React.FC<SentenceFormProps> = ({ inputRef, value, onChange, 
     </div>
     <button
       type="submit"
-      aria-label={loading ? 'Analyzing sentence' : 'Analyze sentence'}
+      aria-label={loading ? 'Analysing sentence' : 'Analyse sentence'}
       disabled={loading}
       className="moss-gradient hover:brightness-110 disabled:opacity-60 text-white font-black w-16 h-16 md:w-20 md:h-20 rounded-2xl flex items-center justify-center shadow-[0_10px_20px_rgba(0,0,0,0.4)] active:scale-90 transition-all group shrink-0"
     >

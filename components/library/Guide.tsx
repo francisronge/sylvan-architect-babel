@@ -8,7 +8,7 @@ import { Fleuron } from './Engraving';
 const places = [
   {letter:'A',name:'The well',goal:{kind:'well'},x:99,y:398,u:190,v:333,
     zone:'M150 255H265L312 321L267 404H140L99 319Z'},
-  {letter:'B',name:'Copying closet',goal:{kind:'copy',side:-1},x:267,y:79,u:345,v:200,
+  {letter:'B',name:'Annotations',goal:{kind:'copy',side:-1},x:267,y:79,u:345,v:200,
     zone:'M296 137L376 117V250L315 269Z'},
   {letter:'C',name:'Mirror & backups',goal:{kind:'mirror',side:-1},x:378,y:45,u:406,v:159,
     zone:'M376 117L426 98L435 222L376 248Z'},
@@ -25,7 +25,7 @@ export function Guide({travel,stair,next,below}:{
   const [open,setOpen]=useState<string>();
   const notes={
     well:'Look up or down the shaft. Deleted books fall through it.',
-    copy:'Copy a tree with its Replay and a blank note of your own.',
+    copy:'Edit a copy: nodes, relations, triangles and notes.',
     mirror:'Save your Tree Bank to a file or import a backup.',
     stair:below?'Climb back up to your saved trees.':'Go down to restore deleted trees or erase them for good.',
     passage:next,
@@ -55,7 +55,7 @@ export function Guide({travel,stair,next,below}:{
               <span className="lib-landmark" style={{left:x/740*100+'%',top:y/524*100+'%'}}><i>{letter}</i></span>
             </span>
           </button>
-          <button className="lib-disclosure" aria-label={'About '+(about.startsWith('the ')?about:'the '+about)}
+          <button className="lib-disclosure" aria-label={'About '+(name==='Annotations'||about.startsWith('the ')?about:'the '+about)}
             aria-expanded={expanded} aria-controls={noteId} onClick={e=>{
               // WebKit leaves focus on the dialog after a tap, so Escape
               // would close the entire map along with the note.
