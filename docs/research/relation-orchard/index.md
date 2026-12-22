@@ -4,10 +4,10 @@ permalink: /research/relation-orchard/
 ---
 
 <nav class="research-nav" aria-label="Research navigation">
-  <a class="btn" href="/sylvan-architect-babel/">Research home</a>
-  <a class="btn" href="/sylvan-architect-babel/research/">Current work</a>
+  <a class="btn" href="/SylvanBabel/">Research home</a>
+  <a class="btn" href="/SylvanBabel/research/">Current work</a>
   <a class="btn" href="./orchard.html">Relation Orchard</a>
-  <a class="btn" href="/sylvan-architect-babel/research/archive/">Archive</a>
+  <a class="btn" href="/SylvanBabel/research/archive/">Archive</a>
 </nav>
 
 <div class="paper-hero">

@@ -4,7 +4,7 @@ permalink: /research/
 ---
 
 <nav class="research-nav" aria-label="Research navigation">
-  <a class="btn" href="/sylvan-architect-babel/">Research home</a>
+  <a class="btn" href="/SylvanBabel/">Research home</a>
   <a class="btn" href="./relation-orchard/orchard.html">Relation Orchard</a>
   <a class="btn" href="./archive/">Archive</a>
 </nav>

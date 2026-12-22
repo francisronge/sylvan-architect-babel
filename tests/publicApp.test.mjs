@@ -30,7 +30,7 @@ test('the public first screen is the sentence box and Analyze, without the inter
   assert.match(html, /aria-label="Analyse sentence"/);
   assert.match(html, /aria-label="Library, 0 saved"/);
   assert.match(html, /aria-label="Babel, parse a new sentence"/, 'the logo returns to the sentence box');
-  assert.match(html, /href="https:\/\/github\.com\/francisronge\/sylvan-architect-babel\/blob\/main\/PRIVACY\.md"/, 'the public input links its privacy notice');
+  assert.match(html, /href="https:\/\/github\.com\/francisronge\/SylvanBabel\/blob\/main\/PRIVACY\.md"/, 'the public input links its privacy notice');
   assert.ok((await readFile(path.join(root, 'PRIVACY.md'), 'utf8')).length > 0, 'and the notice exists');
   for (const absent of ['Arboretum Link', 'Constituent Glyphing', 'Minimalist Program', 'X-Bar Theory',
     'Save to Library', 'Reasoning', 'Hide Control Panel', 'Canopy', 'Notes', 'API Key',
