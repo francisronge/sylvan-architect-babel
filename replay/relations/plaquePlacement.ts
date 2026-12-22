@@ -1025,6 +1025,8 @@ type PlaqueLifetime = {
   reconsider?: ReadonlySet<number>;
   /** Reconsidered claims whose prior pocket is an incumbent instead. */
   relocating?: ReadonlySet<number>;
+  /** Claims that choose their pockets before every other claim. */
+  first?: ReadonlySet<number>;
   spaceFor: (index: number, anchor: Node, allocated: Map<number, PlaquePlacement>) => PlaqueSpace;
   /** Offered each newly searched pocket. A returned lifetime is searched again at
    * once, at its `syntaxGap` if it names one, keeping this pocket as the incumbent,
@@ -1126,7 +1128,9 @@ export function placeStagePlaques(items: RelationPlanItem[], nodes: Node[], obst
   // Case arrow or collector joins to its owner, which can still reach a farther pocket.
   // A realized-form plate is no relation's claim; it takes what their plaques leave.
   const joined = (request: PlaqueRequest) => Number(Boolean(request.caseAssignment || request.collectionRows?.length));
-  requests.sort((a, b) => Number(Boolean(a.realizedForm)) - Number(Boolean(b.realizedForm))
+  // Any plaque the caller names chooses before all of them (`first`).
+  const waits = (request: PlaqueRequest) => Number(!lifetime?.first?.has(request.index));
+  requests.sort((a, b) => waits(a) - waits(b) || Number(Boolean(a.realizedForm)) - Number(Boolean(b.realizedForm))
     || Number(!fitsLocalPocket(a)) - Number(!fitsLocalPocket(b)) || joined(a) - joined(b)
     || a.index - b.index);
   for (const request of requests) {

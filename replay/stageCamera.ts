@@ -627,7 +627,7 @@ export function buildReplayPlaqueSchedule(input: StageLayoutInput, coordinates?:
       Math.max(0, anchorDistance(anchor, box) / nearbyPlaqueReach(reachOf(box, request)) - 1);
     /** Proximity plaques a pass gave a nearer pocket, with the excess of the pocket they left. */
     let left = new Map<number, number>();
-    const pass = () => {
+    const pass = (first?: ReadonlySet<number>) => {
       left = new Map();
       // A relocated plaque starts a new lifetime when an authored movement carries its
       // anchor; its old pocket becomes its incumbent. That pocket stays reserved like any
@@ -642,7 +642,7 @@ export function buildReplayPlaqueSchedule(input: StageLayoutInput, coordinates?:
         && (geometryBoundary(phaseIndex, request, participantIds(request, phaseIndex)) || relocating.has(request.index)))
         .map(request => request.index));
       const layout = placeStagePlaques(phase.items, nodes, obstacles, remembered, input.measurePlaqueText, {
-        sizes, collectionsOnly, reconsider, relocating, caseSources,
+        sizes, collectionsOnly, reconsider, relocating, caseSources, first,
         spaceFor: (index, anchor, allocated) => lifetimeSpace(index, anchor, allocated, relocatedKeys.has(keyOf(index)),
           undefined, phaseIndex, carriedAgain.has(index)),
         relocate: (index, anchor, allocated, box) => {
@@ -662,12 +662,13 @@ export function buildReplayPlaqueSchedule(input: StageLayoutInput, coordinates?:
           const unchanged = () => untilMovement && !relocated ? { space: whole() } : undefined;
           // Each choice below needs a nearby pocket in this phase, at least at the
           // second look's narrower gap from syntax.
-          const first = lifetimeSpace(index, anchor, allocated, untilMovement, phaseIndex + 1, phaseIndex, true);
-          if (!nearbyIn(index, anchor, request, first, DETACHED_PLAQUE_GAP)) return unchanged();
+          const here = lifetimeSpace(index, anchor, allocated, untilMovement, phaseIndex + 1, phaseIndex, true);
+          if (!nearbyIn(index, anchor, request, here, DETACHED_PLAQUE_GAP)) return unchanged();
           // A clearly nearer pocket at that gap, as the second look allows (bringNear),
-          // serves the whole lifetime.
+          // serves the whole lifetime. So does any nearby one for a plaque that chooses
+          // first because it stood too far (`stranded`).
           const detached = nearbyIn(index, anchor, request, reservedWhole(), DETACHED_PLAQUE_GAP);
-          if (detached && anchorDistance(anchor, detached) <= MIN_RELOCATION_GAIN * anchorDistance(anchor, box)) {
+          if (detached && (first?.has(index) || anchorDistance(anchor, detached) <= MIN_RELOCATION_GAIN * anchorDistance(anchor, box))) {
             left.set(index, excess(anchor, box, request));
             return { space: reservedWhole(), syntaxGap: DETACHED_PLAQUE_GAP };
           }
@@ -676,8 +677,8 @@ export function buildReplayPlaqueSchedule(input: StageLayoutInput, coordinates?:
           // The plaque changes pocket there only where syntax and marks leave it a nearby
           // pocket, at most as near them as the second look allows; otherwise it keeps
           // the one pocket that serves its whole lifetime.
-          if (phaseIndex + 1 >= end || !nearbyIn(index, anchor, request, first)) return unchanged();
-          let served = { space: first, end: phaseIndex + 1 }, low = phaseIndex + 2, high = end - 1;
+          if (phaseIndex + 1 >= end || !nearbyIn(index, anchor, request, here)) return unchanged();
+          let served = { space: here, end: phaseIndex + 1 }, low = phaseIndex + 2, high = end - 1;
           while (low <= high) {
             const middle = (low + high) >> 1, space = lifetimeSpace(index, anchor, allocated, untilMovement, middle, phaseIndex, true);
             if (nearbyIn(index, anchor, request, space)) { served = { space, end: middle }; low = middle + 1; }
@@ -723,6 +724,31 @@ export function buildReplayPlaqueSchedule(input: StageLayoutInput, coordinates?:
       left.forEach((value, index) => { if (!moved.has(index)) moved.set(index, value); });
       if (beyondReach(again, moved) < beyondReach(first.layout, moved) - 1e-6) layout = again;
       else restore(first.state);
+    }
+    // A plaque with room elsewhere can take the one nearby pocket another plaque has.
+    // Where a proximity plaque then stands too far from its owner, and a plaque that
+    // chose its pocket in this phase stands within its nearby reach, the phase is
+    // allocated again with the far plaque choosing first, and keeps that allocation when
+    // it leaves less beyond reach in all and pushes no other plaque farther beyond its own.
+    const standing = (placements: ReadonlyMap<number, PlaquePlacement>) => [...placements].flatMap(([index, placement]) => {
+      const request = requestsByIndex(phaseIndex).get(index), anchor = sceneNodes(phase).get(placement.attachmentNodeId);
+      return request && anchor && proximityOnly(request) ? [{ index, request, anchor, placement, beyond: excess(anchor, placement, request) }] : [];
+    });
+    const tooFar = ({ beyond }: { beyond: number }) => beyond > FORESEEN_REACH - 1;
+    const total = (plaques: ReturnType<typeof standing>) => plaques.reduce((sum, { beyond }) => sum + beyond, 0);
+    const placed = collectionsOnly ? [] : standing(layout), stranded = new Set(placed.filter(far => tooFar(far) && placed.some(near => {
+      const prior = remembered.get(keyOf(near.index));
+      return near !== far && !(prior && sameOffset(prior, near.placement))
+        && !beyondNearbyReach(anchorDistance(far.anchor, near.placement), reachOf(far.placement, far.request));
+    })).map(({ index }) => index));
+    if (stranded.size) {
+      const kept = state();
+      restore(initial);
+      const again = pass(stranded), found = standing(again);
+      const before = new Map(placed.map(({ index, beyond }) => [index, beyond]));
+      const pushed = found.some(({ index, beyond }) => !stranded.has(index) && beyond > (before.get(index) ?? 0) + 1e-6);
+      if (!pushed && total(found) < total(placed) - 1e-6) layout = again;
+      else restore(kept);
     }
     layout.forEach((placement, index) => {
       const key = keyOf(index), prior = remembered.get(key), nearby = nearbyEnds.get(key);

@@ -8,6 +8,7 @@ import { nearbyPlaqueReach, PLAQUE_GAP, plaqueAnchorPoint, plaqueIdentity, plaqu
 import { buildRenderableDerivationCanvasData } from '../replay/replayCanvas.ts';
 import { buildReplayPlaqueSchedule, buildStageLayoutGroups, measureStagePlaqueSpace } from '../replay/stageCamera.ts';
 import { indexHierarchyNodesByIdAndAliases } from '../replay/replayCanvas.ts';
+import { prepareTreeLabelRuns } from '../replay/prepareTreeLabelRuns.ts';
 import { fixtureRecord } from './helpers/replayInvariantCorpus.mjs';
 import { prepareVisualRecord, TEXT_METRICS, VIEWPORTS } from './helpers/visualFrames.mjs';
 
@@ -88,6 +89,35 @@ test('no stage or step delivered early changes when later remote runs are decide
   assert(deliveries.length > 1, 'stages are delivered one by one');
   for (const { stage, steps: early } of deliveries) for (const [index, value] of early)
     assert.equal(key(schedule.steps.get(index)), value, `frame ${index + 1}, delivered with stage ${stage}, keeps its plaques`);
+});
+
+// The bundled Quicksand lacks ⁰ and ′. Chromium's fallback sets them narrower than the
+// audit's estimate (0.27em and 0.33em against 0.55em), which leaves the nominative
+// plaque two pockets. It chose first and took the
+// one between DP and I′, the only pocket near såg; the verb's grid stood 1.3 reaches away.
+test('a plaque with room elsewhere leaves the one nearby pocket another plaque has', () => {
+  const over = text => [...String(text)].reduce((sum, char) => sum + ({ '⁰': 11.8, '′': 9.1, '₂': 11.5 }[char] ?? 0), 0);
+  const narrow = text => TEXT_METRICS.measureCategoryText(text) - over(text);
+  const measureTreeInk = (text, style) => {
+    const run = TEXT_METRICS.measureTreeInk(text, style);
+    return run && { ...run, width: run.width - over(text), right: run.right - over(text) };
+  };
+  const measureTreeLabel = runs => {
+    const box = TEXT_METRICS.measureTreeLabel(runs), extra = over(runs.text);
+    return box && { ...box, x: box.x + extra / 2, width: box.width - extra };
+  };
+  const { prepared, protectedNodeIds } = prepareVisualRecord(fixtureRecord('replay-regressions/visual-human-catalog.json#/cases/1/analyses/0'));
+  const steps = prepared.playbackSteps, stages = prepared.replayDerivationFrames;
+  const input = { plan: prepared.relationRenderPlan, protectedNodeIds, ...TEXT_METRICS, measureCategoryText: narrow, measureTreeInk, measureTreeLabel, steps, stageIndex: 0,
+    treeLabelRuns: prepareTreeLabelRuns(prepared, narrow, { includeRelationIndices: true }),
+    completedCanvas: buildRenderableDerivationCanvasData(stages.at(-1).workspaceForest), width: VIEWPORTS[0].width,
+    height: VIEWPORTS[0].height, layoutGroups: buildStageLayoutGroups(steps, stages) };
+  const landed = steps.findIndex(step => step.replayFrameIndex === 1 && step.replayKind === 'relation');
+  const left = steps.findIndex(step => step.replayFrameIndex === 2 && step.replayKind === 'relation');
+  const pockets = pocketsOf({ replay: prepared, input }, buildReplayPlaqueSchedule(input), key => grid(key, 'v'))
+    .filter(({ stepIndex }) => stepIndex >= landed && stepIndex <= left);
+  assert(pockets.length > 4, 'the grid is shown while its verb stands in I');
+  for (const { stepIndex, reach } of pockets) assert(reach <= 1.1, `frame ${stepIndex + 1} keeps the grid within a tenth of its reach (${reach.toFixed(3)})`);
 });
 
 // Half the gap from a movement arrow is under a pixel when a phone fits this
