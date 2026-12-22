@@ -460,7 +460,7 @@ export default function AnnotatedReplay({visit,index,step,paused,exitGuard,onSte
         available={nodesOf(reading.derivationStages[stage]).filter(n=>n.id&&visible.has(n.id))} select={next=>participants(panel,next)}/>;
       if(recipe.fields&&ids.length===recipe.roles.length)
         lens=<PlaqueLens key={recipe.relation} host={host} title={recipe.title} point={point} examples={recipe.examples}
-          rows={recipe.fields.map(key=>({key,value:recipe.initial?.[key]??''}))} fixed={recipe.symbol==='theta'}
+          rows={recipe.fields.map(key=>({key,value:recipe.initial?.[key]??''}))} fixed={recipe.relation==='ThetaAssignment'}
           leave={()=>show(null)} keep={rows=>relate(recipe,flipped?[...ids].reverse():ids,rows)}/>;
       break;
     }

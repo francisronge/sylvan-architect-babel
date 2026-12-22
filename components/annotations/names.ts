@@ -1,6 +1,6 @@
 import type { SyntaxNode } from '../../types.ts';
 
-export function nodeWords(n:SyntaxNode):string {
+function nodeWords(n:SyntaxNode):string {
   return n.word||n.children?.filter(c=>!c.silent).map(nodeWords).filter(Boolean).join(' ')||'';
 }
 export function nodeName(node:SyntaxNode):string {

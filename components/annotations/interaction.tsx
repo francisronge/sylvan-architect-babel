@@ -4,7 +4,7 @@ import type { Point, TreeNote } from '../../services/annotations.ts';
 import type { Picked } from './scene';
 
 export type Host = RefObject<HTMLDivElement|null>;
-export const tree = (host:Host) => host.current?.querySelector<SVGSVGElement>('svg[data-babel-tree]');
+const tree = (host:Host) => host.current?.querySelector<SVGSVGElement>('svg[data-babel-tree]');
 export const surface = (host:Host) => {
   const svg=tree(host);
   return svg && world(svg);
@@ -125,7 +125,7 @@ export function useFollow(host:Host, position:(root:SVGGElement,box:DOMRect)=>vo
   });
 }
 // Frame the SVG text in place so indices, italics and zoom always match the tree.
-export function selectedLabel(root:SVGGElement,participant?:string) {
+function selectedLabel(root:SVGGElement,participant?:string) {
   const text=root.querySelector(participant?'[data-node-group-id="'+CSS.escape(participant)+'"] text':'.node-group[data-edit-selected] text');
   if(!text)return;
   const b=text.getBoundingClientRect();

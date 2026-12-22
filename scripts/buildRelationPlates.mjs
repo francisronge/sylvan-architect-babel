@@ -1,7 +1,7 @@
 // Draws the relation catalogue of the annotation desk: each relation the desk
 // can add, on a small tree, painted by Replay's own renderer. Run it after a
 // change to how relations are drawn:
-//   node scripts/buildRelationPlates.mjs
+//   npm run plates:build
 import { writeFile } from 'node:fs/promises';
 import { chromium } from 'playwright';
 import { createServer } from 'vite';

@@ -138,7 +138,7 @@
 @keyframes ann-stroke {from {scale:0 1}}
 .ann-label-lens>* {grid-area:1/1;white-space:pre;padding-inline:3px}
 .ann-label-lens>span {visibility:hidden;overflow:hidden}
-.ann .ann-label-lens input {width:100%;text-align:center;padding-inline:3px}
+.ann .ann-label-lens input {width:0;min-width:100%;text-align:center;padding-inline:3px}
 .ann-note-lens svg {position:absolute;left:50%;top:50%;width:1px;height:1px;overflow:visible;pointer-events:none}
 .ann-note-lens path {fill:#09241c;stroke:#78cba7;stroke-linejoin:round;filter:drop-shadow(0 4px 14px #0009)}
 .ann .ann-note-lens textarea {

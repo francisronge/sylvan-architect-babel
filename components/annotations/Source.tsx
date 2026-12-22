@@ -9,7 +9,7 @@ import { nodeName } from './names';
 import { SourceText } from './SourceText';
 
 export type Scope = {stage:number; field:string};
-export function scopeFor(target:Picked):Scope {
+function scopeFor(target:Picked):Scope {
   return {stage:target.stage,field:target.kind==='relation'?'r:'+target.index:'n:'+target.id};
 }
 
