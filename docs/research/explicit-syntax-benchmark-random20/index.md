@@ -4,7 +4,7 @@ description: "Mini Paper v1: A paired 20-case Babel benchmark of Gemini 3.1 Pro 
 archived: true
 ---
 
-> **Archived Codex-generated research note.** Codex generated this page during an earlier phase of Babel. It preserves old project history and helps show how Babel progressed and evolved over time, but it does not represent Babel today or my current work and standards as its developer. [Browse the research archive](/sylvan-architect-babel/research/archive/).
+> **Archived Codex-generated research note.** Codex generated this page during an earlier phase of Babel. It preserves old project history and helps show how Babel progressed and evolved over time, but it does not represent Babel today or my current work and standards as its developer. [Browse the research archive](/SylvanBabel/research/archive/).
 
 <div class="paper-hero">
   <p class="paper-kicker">Mini Paper v1</p>
