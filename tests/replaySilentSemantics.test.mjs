@@ -1,6 +1,7 @@
 import { materializeReplayPreterminals } from '../replay/replayCanvas.ts';
 import { buildMovementArrowsFromLinks } from '../replay/movementPresentation.ts';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { hierarchy } from 'd3';
 
@@ -8,6 +9,7 @@ import { buildAuthoredRelationLinksForFrames } from '../replay/frameRelations.ts
 import { buildDerivationReplaySnapshot } from '../replay/replayCanvas.ts';
 import { buildReplaySupportLines } from '../replay/replayPanel.ts';
 import { buildResolvedLinkChainIndices } from '../replay/movementIndices.ts';
+import { prepareReplay } from '../replay/prepareReplay.ts';
 
 // Every chain index shown, on a word (`terminals`) or a category label (`phrases`).
 const buildResolvedLinkTraceIndexMap = (...args) => {
@@ -591,4 +593,21 @@ test('authored relation display indices are derived without prescribing index sy
   assert.match(links[0].identityKey, /who-chain/);
   assert.match(links[1].identityKey, /what-chain/);
   assert.notEqual(links[0].identityKey, links[1].identityKey);
+});
+
+test('an elided phrase falls silent whole, though an earlier claim names a phrase inside it', () => {
+  const record = JSON.parse(readFileSync(new URL('../fixtures/replay-regressions/adjunct-attachment-continuity.json', import.meta.url), 'utf8'));
+  const words = step => {
+    const spoken = [];
+    const read = (node, silent) => {
+      const quiet = silent || node.silent === true;
+      if (node.word && !node.children?.length && !quiet) spoken.push(node.word);
+      node.children?.forEach(child => read(child, quiet));
+    };
+    read(step.replayCanvasData, false);
+    return spoken.join(' ');
+  };
+  const spoken = prepareReplay({ ...record, includePlayback: true }).playbackSteps.map(words);
+  const full = 'Nora revised the article and Felix revise the article';
+  assert.equal(spoken[spoken.lastIndexOf(full) + 1], 'Nora revised the article and Felix');
 });

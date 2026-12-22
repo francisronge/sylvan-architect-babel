@@ -216,6 +216,15 @@ export const createStageRelationSnapshots = (
     if (nonMovementTransitionForest !== workspaceRoots) {
       const rewrittenLater = new Set([...fallbackTransitionOwnership.keys()].filter(relationIndex => !activeRelationIndexes.has(relationIndex))
         .flatMap(relationIndex => getRelationAllAnchorNodeIds(frameRelationSteps[relationIndex])));
+      // A phrase that a later claim silences, such as an elided one, falls silent
+      // whole: an earlier claim that names a word inside it leaves that word sounding.
+      const silencedLater = new Set(frameRelationSteps.flatMap((relation, relationIndex) => activeRelationIndexes.has(relationIndex) ? []
+        : getRelationAllAnchorNodeIds(relation).filter(nodeId => findExactNodeByIdInForest(workspaceRoots, nodeId)?.silent
+          && !findExactNodeByIdInForest(previousFrameWorkspaceRoots, nodeId)?.silent)));
+      const silencedWithPhrase = (nodeId: string): boolean => {
+        const parentId = silencedLater.size ? findParentNodeIdInForest(workspaceRoots, nodeId) : '';
+        return Boolean(parentId) && (silencedLater.has(parentId) || silencedWithPhrase(parentId));
+      };
       frameRelationSteps.forEach((relation, relationIndex) => {
         if (!activeRelationIndexes.has(relationIndex))
           return;
@@ -225,7 +234,8 @@ export const createStageRelationSnapshots = (
           const current = findExactNodeByIdInForest(workspaceRoots, nodeId);
           if (shown && prior && current && shown.label === prior.label)
             shown.label = current.label;
-          if (shown && prior && current?.silent && !prior.silent && !shown.silent && !pendingMovementNodeIds.has(nodeId) && !rewrittenLater.has(nodeId))
+          if (shown && prior && current?.silent && !prior.silent && !shown.silent && !pendingMovementNodeIds.has(nodeId) && !rewrittenLater.has(nodeId)
+            && !silencedWithPhrase(nodeId))
             shown.silent = true;
         });
       });
