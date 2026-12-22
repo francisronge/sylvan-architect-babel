@@ -124,17 +124,17 @@ function legacySummary(v: any): TreeBankEntrySummary {
     !Array.isArray(v.bundle?.analyses) ||
     !v.bundle.analyses.length
   )
-    throw new Error("Invalid legacy Tree Bank entry.");
+    throw new Error("Invalid legacy Library entry.");
   // Version-1 bundles predate record validation; any analysis can be selected.
   for (const analysis of v.bundle.analyses) {
     if (!isObject(analysis))
-      throw new Error("Invalid legacy Tree Bank analysis.");
+      throw new Error("Invalid legacy Library analysis.");
     const stages = analysis.derivationStages;
     if (
       stages !== undefined &&
       (!Array.isArray(stages) || !stages.every(isObject))
     )
-      throw new Error("Invalid legacy Tree Bank derivation stages.");
+      throw new Error("Invalid legacy Library derivation stages.");
   }
   const i =
     Number.isInteger(v.activeParseIndex) &&
@@ -147,7 +147,7 @@ function legacySummary(v: any): TreeBankEntrySummary {
       v[field] !== undefined &&
       (typeof v[field] !== "string" || !Number.isFinite(Date.parse(v[field])))
     ) {
-      throw new Error(`Invalid legacy Tree Bank ${field}.`);
+      throw new Error(`Invalid legacy Library ${field}.`);
     }
   }
   const stages = v.bundle.analyses[i].derivationStages;
@@ -206,7 +206,7 @@ export function completeTreeBankTransaction<T>(
       transaction.onabort = () => {
         db.close();
         reject(
-          failure || transaction.error || new Error("Tree Bank transaction aborted."),
+          failure || transaction.error || new Error("Library transaction aborted."),
         );
       };
       transaction.onerror = () => {
@@ -244,7 +244,7 @@ export function createTreeBankStore(
   const listeners = new Set<() => void>();
   let channel: BroadcastChannel | undefined;
   const notificationError = (error: unknown) => {
-    console.error("Tree Bank change notification failed.", error);
+    console.error("Library change notification failed.", error);
   };
   const emit = () => {
     for (const fn of listeners) {
@@ -290,12 +290,12 @@ export function createTreeBankStore(
         blocked = true;
         reject(
           new Error(
-            "Tree Bank upgrade is blocked by another tab. Close older Babel tabs and retry.",
+            "Library upgrade is blocked by another tab. Close older Babel tabs and retry.",
           ),
         );
       };
       r.onerror = () =>
-        reject(r.error || new Error("Failed to open Tree Bank."));
+        reject(r.error || new Error("Failed to open Library."));
       r.onupgradeneeded = (event) => {
         const db = r.result;
         if (!db.objectStoreNames.contains(STORE))
@@ -523,7 +523,7 @@ export function createTreeBankStore(
         abstractionMode: false,
       };
     }
-    if (!data.work) throw new Error("Saved Tree Bank entry was not found.");
+    if (!data.work) throw new Error("Saved Library entry was not found.");
     const bundle = await restoreTreeBankBundle(data.work, data.records.map(r => r.result));
     assertBundleDisplayable(bundle, data.work.sentence);
     return {
@@ -587,7 +587,7 @@ export function createTreeBankStore(
   // written only if the stored bytes are still the ones it was built from.
   const setTreeBankEntryKept = async (id: string, kept: boolean) => {
     const stored = await get("savedWorks", id);
-    if (!stored) throw new Error("Saved Tree Bank entry was not found.");
+    if (!stored) throw new Error("Saved Library entry was not found.");
     const next = await setTreeBankWorkKept(stored, kept);
     const bytes = jsonBytes(stored);
     await transaction<void>(["savedWorks"], "readwrite", (tx, set, fail) => {

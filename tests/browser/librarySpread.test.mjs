@@ -719,7 +719,7 @@ test('branches leave the inside of enlarged printed categories clear', {timeout:
   assert.deepEqual(changed.hits,{});
 });
 
-test('Tree Bank restores a printed book on the first frame back from Replay', {timeout:45_000},async t=>{
+test('Library restores a printed book on the first frame back from Replay', {timeout:45_000},async t=>{
   const {page,click,button}=await library(t);
   await click('Open catalogue');
   await click('Read '+sentence);
@@ -736,9 +736,9 @@ test('Tree Bank restores a printed book on the first frame back from Replay', {t
     const r=el.getBoundingClientRect();
     return r.top>0&&r.left>0&&r.bottom<innerHeight&&r.right<innerWidth;
   }),'the first selected word is in view');
-  assert.equal(await button('Back to book').count(),0,'the Tree Bank button is the return action');
+  assert.equal(await button('Back to book').count(),0,'the Library button is the return action');
   const paint=await paperClock(page);
-  await button('Tree Bank, 1 saved').dispatchEvent('click');
+  await button('Library, 1 saved').dispatchEvent('click');
   await page.waitForFunction(()=>document.querySelector('.lib'),null,{polling:20});
   const pageState=()=>page.evaluate(()=>{
     const page=document.querySelector('.lib-impression');
@@ -913,7 +913,7 @@ test('a tap enlarges the tree, holding or pinching studies a detail and only the
   await click('Replay');
   await page.locator('svg[data-babel-tree][data-babel-rendered-step]').first().waitFor();
   assert.equal(await page.locator('.lib').count(),0);
-  await click('Tree Bank, 1 saved');
+  await click('Library, 1 saved');
   await tree.waitFor();
   assert.equal(await page.locator('.lib-title-edit').innerText(),sentence);
 });

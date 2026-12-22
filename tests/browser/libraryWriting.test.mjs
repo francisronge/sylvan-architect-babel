@@ -527,7 +527,7 @@ test('turning away from an open note or title cannot lose the draft', {timeout:5
 test('leaving the library through the header protects unfinished writing', {timeout:45_000},async t=>{
   const {page,button,click}=await library(t,1,{width:390,height:844});
   const home='Babel, parse a new sentence';
-  for (const [field,exit] of [['note',home],['title','Tree Bank, open']]) {
+  for (const [field,exit] of [['note',home],['title','Library, open']]) {
     await click('Open catalogue');
     await click('Read '+sentence);
     await click(field==='note'?'Add a note':'Edit title');
@@ -555,7 +555,7 @@ test('leaving the library through the header protects unfinished writing', {time
     await click(exit);
     await click('Discard changes');
     await page.getByRole('textbox',{name:'Sentence to analyse'}).waitFor();
-    await click('Tree Bank, 1 saved');
+    await click('Library, 1 saved');
   }
   await click('Open catalogue');
   await click('Read '+sentence);

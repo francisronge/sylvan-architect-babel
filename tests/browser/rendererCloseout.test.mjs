@@ -66,7 +66,7 @@ test('the app preserves multiple roots, revised plaques and malformed relation e
         const outlines = await page.locator('input[aria-label="Replay frame"], [data-babel-tree="true"]').evaluateAll(elements =>
           elements.map(element => ({ width: getComputedStyle(element).outlineWidth, style: getComputedStyle(element).outlineStyle })));
         assert(outlines.every(outline => outline.style === 'none' || outline.width === '0px'));
-        await page.getByRole('button', { name: 'Save to Tree Bank', exact: true }).click();
+        await page.getByRole('button', { name: 'Save to Library', exact: true }).click();
         await page.getByRole('button', { name: 'Saved', exact: true }).waitFor();
         const stored = await readTreeBankSnapshot(page);
         assert.equal(stored.savedWorks.length, 1);
@@ -77,7 +77,7 @@ test('the app preserves multiple roots, revised plaques and malformed relation e
         assert.equal(record.kind, 'analysis');
         assert.deepEqual(record.payload.derivationStages, stages);
         await page.reload();
-        await page.getByTitle('Open Tree Bank', { exact: true }).click();
+        await page.getByTitle('Open the Library', { exact: true }).click();
         await replaySavedTitle(page);
         await page.getByRole('slider', { name: 'Replay frame' }).waitFor();
         await go(moment(2));

@@ -72,8 +72,8 @@ test('each failure Babel can send shows the screen for what happened, with the a
     // A provider refusing Babel's request is not the visitor's sentence.
     [{ code: 'INVALID_REQUEST', failure: failure('transport_serialization', 'PROVIDER_REQUEST') }, 'noAnswer', /busy/, ['retry', 'edit']],
     // Today's parses are used up: only tomorrow helps.
-    [{ code: 'RATE_LIMITED_DAILY' }, 'visitorLimit', /Tree Bank/, ['treeBank']],
-    [{ code: 'NETWORK_CAPACITY_REACHED' }, 'siteLimit', /Tree Bank/, ['treeBank']],
+    [{ code: 'RATE_LIMITED_DAILY' }, 'visitorLimit', /Library/, ['treeBank']],
+    [{ code: 'NETWORK_CAPACITY_REACHED' }, 'siteLimit', /Library/, ['treeBank']],
     [{ code: 'DAILY_CAPACITY_REACHED' }, 'siteLimit', /Come back tomorrow/, ['treeBank']],
     [{ code: 'MONTHLY_CAPACITY_REACHED' }, 'siteLimit', /Come back on the first/, ['treeBank']],
     // A provider's 429 is usually throttling a short wait clears, not Babel's daily limit.
@@ -110,7 +110,7 @@ test('failure screens escape the sentence, hide provider details and offer only 
   const yours = render({ code: 'RATE_LIMITED_DAILY' });
   const babels = render({ code: 'DAILY_CAPACITY_REACHED' });
   for (const resting of [yours, babels]) {
-    assert.match(resting, />Open Tree Bank</);
+    assert.match(resting, />Open the Library</);
     assert.ok(!resting.includes('Try again'), 'no retry that cannot work until tomorrow');
   }
 });

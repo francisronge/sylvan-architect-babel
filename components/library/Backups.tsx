@@ -22,9 +22,9 @@ export function Backups({busy,save,choose,gallery,visit}:Props){
   }
   return <>
     <p>Your trees live in this browser. A full backup includes all galleries, private notes and recently deleted trees.</p>
-    {forgetfulBrowser()&&<p>Safari deletes them if you use it for seven days without visiting Babel. A backup file is safe.</p>}
+    {forgetfulBrowser()&&<p>This browser deletes them after seven days of use without visiting Babel. A backup file is safe.</p>}
     <div className="lib-options">
-      <button disabled={busy} onClick={save}><Download size={15}/>Save Tree Bank</button>
+      <button disabled={busy} onClick={save}><Download size={15}/>Save the whole Library</button>
       {gallery&&<button disabled={busy} onClick={gallery}><Download size={15}/>Save this gallery</button>}
       <button disabled={busy} onClick={choose}><Upload size={15}/>Import a Babel file</button>
     </div>

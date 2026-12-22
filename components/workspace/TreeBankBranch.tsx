@@ -18,7 +18,7 @@ const HEIGHT = 30;
 
 /**
  * A small grove of syntax trees, one per saved analysis up to five, the
- * newest on the right in green. An empty Tree Bank shows one faint tree.
+ * newest on the right in green. An empty Library shows one faint tree.
  */
 const Grove: React.FC<{ count: number; open: boolean }> = ({ count, open }) => {
   const shown = Math.max(1, Math.min(count, MOST_TREES));
@@ -46,8 +46,8 @@ const Grove: React.FC<{ count: number; open: boolean }> = ({ count, open }) => {
 };
 
 /**
- * Public Babel's way into the Tree Bank, beside the title: the grove and a
- * label set like the title. The count is in the spoken label; the Tree Bank
+ * Public Babel's way into the Library, beside the title: the grove and a
+ * label set like the title. The count is in the spoken label; the Library
  * screen shows the rest.
  */
 const TreeBankBranch: React.FC<TreeBankBranchProps> = ({ open, count, onToggle, progress }) => (
@@ -55,13 +55,13 @@ const TreeBankBranch: React.FC<TreeBankBranchProps> = ({ open, count, onToggle, 
     type="button"
     onClick={onToggle}
     aria-current={open ? 'page' : undefined}
-    aria-label={progress ? `Tree Bank, ${progress}` : open ? 'Tree Bank, open' : `Tree Bank, ${count} saved`}
+    aria-label={progress ? `Library, ${progress}` : open ? 'Library, open' : `Library, ${count} saved`}
     className="tree-bank-branch group flex items-center gap-1.5 md:gap-2 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/60 focus-visible:ring-offset-4 focus-visible:ring-offset-black"
   >
     <Grove count={count} open={open} />
     <span className="flex flex-col items-start text-left">
       <span className={`text-lg md:text-xl font-bold tracking-tighter serif leading-tight transition-colors ${open ? 'text-white' : 'text-emerald-50/85 group-hover:text-white'}`}>
-        Tree Bank
+        Library
       </span>
       <span className="relative h-[6px] md:h-[7px] w-full">
         {progress && <span role="status" className="absolute left-0 top-0 whitespace-nowrap text-emerald-200 text-[11px] leading-none">{progress}</span>}

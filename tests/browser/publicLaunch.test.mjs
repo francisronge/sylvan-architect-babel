@@ -103,7 +103,7 @@ describe('public launch screens', () => {
           document.dispatchEvent(new Event('visibilitychange'));
         });
         await submit();
-        await page.getByRole('button', { name: 'Tree Bank, 1 saved' }).waitFor();
+        await page.getByRole('button', { name: 'Library, 1 saved' }).waitFor();
         await page.locator('.node-group').first().waitFor();
         await page.clock.runFor(2300);
         assert.equal(await page.getByRole('slider').inputValue(), '0');
@@ -269,7 +269,7 @@ describe('public launch screens', () => {
         await page.getByRole('slider').waitFor();
         assert.ok(state.downloads > failed);
         const button = name => page.getByRole('button', { name, exact: true });
-        await button('Tree Bank, 1 saved').click();
+        await button('Library, 1 saved').click();
         await (await catalogueTitles(page)).first().press('Enter');
         await button('Edit').click();
         await button('Copy and edit').click();
@@ -292,12 +292,12 @@ describe('public launch screens', () => {
         await page.goto('https://babel.test/');
         const button = name => page.getByRole('button', { name, exact: true });
         await submit();
-        await button('Tree Bank, 1 saved').waitFor();
+        await button('Library, 1 saved').waitFor();
         await button('Babel, parse a new sentence').click();
         state.hold = Promise.withResolvers();
         await submit();
         const second = await state.hold.promise;
-        await button('Tree Bank, 1 saved').click();
+        await button('Library, 1 saved').click();
         await (await catalogueTitles(page)).first().press('Enter');
         await button('Edit').click();
         const edit = button('Copy and edit');

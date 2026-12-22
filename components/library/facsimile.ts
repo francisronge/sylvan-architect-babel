@@ -18,7 +18,7 @@ export async function facsimile(book:Book,plate:SVGSVGElement) {
   for (const offset of [0,900]) {
     const left=offset+73,right=offset+827;
     pen.textAlign=offset?'left':'right';
-    pen.fillText(offset?'Tree Bank':'The Library of Babel',offset?left:right,86);
+    pen.fillText(offset?'Syntax Trees':'The Library of Babel',offset?left:right,86);
     pen.beginPath();
     pen.moveTo(left,112);
     pen.lineTo(right,112);

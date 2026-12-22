@@ -47,7 +47,7 @@ test('public Babel saves every finished parse and honours earlier stars without 
       await replayShown(page);
 
       // Saved as it arrives, unstarred, with nothing pressed.
-      await page.getByRole('button', { name: 'Tree Bank, 1 saved', exact: true }).waitFor();
+      await page.getByRole('button', { name: 'Library, 1 saved', exact: true }).waitFor();
       const [first] = await works(page);
       assert.equal(first.sentence, 'Mia laughed.');
       assert.equal(first.framework, 'minimalism');
@@ -66,13 +66,13 @@ test('public Babel saves every finished parse and honours earlier stars without 
       // A second parse is a second entry, unstarred.
       await page.getByRole('button', { name: 'Babel, parse a new sentence' }).click();
       await page.getByRole('button', { name: 'Analyse sentence', exact: true }).click();
-      await page.getByRole('button', { name: 'Tree Bank, 2 saved', exact: true }).waitFor();
+      await page.getByRole('button', { name: 'Library, 2 saved', exact: true }).waitFor();
       assert.equal(await starButton(page).count(),0);
       assert.deepEqual((await works(page)).map(work => work.kept === true).sort(), [false, true]);
 
       // Reading it after a reload preserves the stored flag and order.
       await page.reload();
-      await page.getByRole('button', { name: 'Tree Bank, 2 saved', exact: true }).click();
+      await page.getByRole('button', { name: 'Library, 2 saved', exact: true }).click();
       const starredIndex = (await works(page)).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt) || 0)
         .findIndex(work => work.kept === true);
       await replaySavedTitle(page,starredIndex);
@@ -115,7 +115,7 @@ test('retrying a failed automatic save keeps the existing analysis and starts no
   assert.equal((await works(page)).length,0);
   const replay=await page.locator('[data-babel-replay-panel]').elementHandle();
   await page.getByRole('button',{name:'Retry save'}).click();
-  await page.getByRole('button',{name:'Tree Bank, 1 saved',exact:true}).waitFor();
+  await page.getByRole('button',{name:'Library, 1 saved',exact:true}).waitFor();
   assert.equal(await replay.evaluate(p=>p.isConnected),true);
   assert.equal(await page.getByRole('alert').count(),0);
   const [saved]=await works(page);
@@ -148,15 +148,15 @@ test('retry keeps every failed save across focus and later results without dupli
     if(i>1)await button('Babel, parse a new sentence').click();
     await button('Analyse sentence').click();
     await replayShown(page);
-    if(i===3)await button('Tree Bank, 1 saved').waitFor();
+    if(i===3)await button('Library, 1 saved').waitFor();
     await button(i===1?'Retry save':'Retry saves').waitFor();
     await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
   }
   assert.ok(await warn());
   await button('Retry saves').click();
-  await button('Tree Bank, 2 saved').waitFor();
+  await button('Library, 2 saved').waitFor();
   await button('Retry save').click();
-  await button('Tree Bank, 3 saved').waitFor();
+  await button('Library, 3 saved').waitFor();
   await page.getByRole('alert').waitFor({state:'detached'});
   assert.equal(await warn(),false);
   const saved=await page.evaluate(async()=>{
@@ -181,7 +181,7 @@ test('public Babel opens former Notes and Canopy books at the finished tree and 
     }
   },JSON.parse(JSON.stringify(bundle)));
   for(let i=0;i<3;i++){
-    await page.getByRole('button',{name:'Tree Bank, 3 saved'}).click();
+    await page.getByRole('button',{name:'Library, 3 saved'}).click();
     await replaySavedTitle(page,i);
     await replayShown(page);
     const slider=page.getByRole('slider',{name:'Replay frame'});
@@ -209,7 +209,7 @@ test('Analyze on the empty box fills in its sentence and plays it at once, with 
   await box.fill('');
   await analyse.click();
   await replayShown(page);
-  await page.getByRole('button', { name: 'Tree Bank, 0 saved', exact: true }).waitFor();
+  await page.getByRole('button', { name: 'Library, 0 saved', exact: true }).waitFor();
   assert.deepEqual([requests, await works(page)], [0, []]);
 });
 
@@ -240,7 +240,7 @@ test('a reload while the tree grows picks the same parse back up, with no second
     assert.match(await page.locator('[data-babel-waiting-tree]').textContent(), /Mia laughed\./, 'the waiting screen names the resumed sentence');
     finished = true;
     await replayShown(page);
-    await page.getByRole('button', { name: 'Tree Bank, 1 saved', exact: true }).waitFor();
+    await page.getByRole('button', { name: 'Library, 1 saved', exact: true }).waitFor();
     assert.equal(sent.filter(body => body.start).length, 1, 'one start across the reload');
     await page.waitForFunction(() => !Object.keys(localStorage).some(key => key.startsWith('babel.pendingParse.')));
     assert.deepEqual(errors, []);
@@ -267,7 +267,7 @@ test('a tab closed while the tree grows leaves it for the next visit', { timeout
     const next = await context.newPage();
     await next.goto(server.url);
     await replayShown(next);
-    await next.getByRole('button', { name: 'Tree Bank, 1 saved', exact: true }).waitFor();
+    await next.getByRole('button', { name: 'Library, 1 saved', exact: true }).waitFor();
     assert.equal(starts, 1);
     await next.waitForFunction(() => !Object.keys(localStorage).some(key => key.startsWith('babel.pendingParse.')));
   } finally { await browser.close(); }
@@ -338,7 +338,7 @@ test('a failed parse shows its failure screen; Try again parses the same sentenc
     await retry.click();
     await replayShown(page);
     assert.equal(sent[1].sentence, 'Mia laughed.', 'Try again parses the same sentence');
-    await page.getByRole('button', { name: 'Tree Bank, 1 saved', exact: true }).waitFor();
+    await page.getByRole('button', { name: 'Library, 1 saved', exact: true }).waitFor();
 
     // No answer: Edit returns to the sentence box with the sentence.
     await page.getByRole('button', { name: 'Babel, parse a new sentence' }).click();
@@ -349,11 +349,11 @@ test('a failed parse shows its failure screen; Try again parses the same sentenc
     assert.equal(await page.getByRole('textbox', { name: 'Sentence to analyse' }).inputValue(), 'Nia smiled.');
     assert.equal(await screen.count(), 0);
 
-    // Today's parses are used: no retry, the Tree Bank instead.
+    // Today's parses are used: no retry, the Library instead.
     await page.getByRole('button', { name: 'Analyse sentence', exact: true }).click();
     await page.locator('[data-babel-failure-screen="visitorLimit"]').waitFor();
     assert.equal(await page.getByRole('button', { name: 'Try again', exact: true }).count(), 0);
-    await page.getByRole('button', { name: 'Open Tree Bank', exact: true }).click();
+    await page.getByRole('button', { name: 'Open the Library', exact: true }).click();
     await catalogueTitles(page);
     assert.equal(await screen.count(), 0);
 

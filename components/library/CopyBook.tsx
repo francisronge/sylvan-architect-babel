@@ -22,7 +22,7 @@ export function CopyBook({book,page,busy,opening,cancel,keep,reprint}:Props) {
   const [summary,announce]=useState('');
   const back=<button disabled={busy} onClick={cancel}>{reprint?'Put it back':'Cancel'}</button>;
   function actions(original:string|Saved,index?:number,pending=false){
-    // Early Tree Bank files could contain a still with no Replay stages.
+    // Early Library files could contain a still with no Replay stages.
     const editable=typeof original==='string' ? book.stageCount>0 : (index===undefined
       ? original.bundle.analyses.every(parse=>parse.derivationStages?.length)
       : !!original.bundle.analyses[index].derivationStages?.length);

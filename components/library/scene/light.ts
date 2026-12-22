@@ -375,7 +375,7 @@ float railShade(vec3 q,float side){
   return max(max(bars*step(height,.52),hand),kerb);
 }
 #endif
-// One of eight recessed dies frames each Tree Bank volume. The typeset
+// One of eight recessed dies frames each Library volume. The typeset
 // letters come from the same alphabet as the rest of the Library.
 #if defined(READING) || defined(BINDINGS)
 float spineGleam(float die,float foil) {

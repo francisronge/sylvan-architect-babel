@@ -12,7 +12,7 @@ import type { GenerationError } from '../../services/generationState';
  *   offers another try too.
  * - visitorLimit / siteLimit: today's parses are used up, for this visitor or
  *   for everyone, or the month's are. Trying again cannot work until the limit
- *   resets, so it offers the Tree Bank instead.
+ *   resets, so it offers the Library instead.
  * - sentence: Babel would not send the sentence. It offers editing it.
  *
  * It reads only Babel's own error code and failure class, which production
@@ -52,21 +52,21 @@ export const describeFailure = (error: GenerationError): FailureCopy => {
   const code = error.code ?? '';
   if (code === 'NETWORK_CAPACITY_REACHED') {
     return { kind: 'siteLimit', headline: 'This network has reached its daily limit.',
-      explanation: 'You can still use your Tree Bank. Try a new sentence tomorrow.', actions: ['treeBank'] };
+      explanation: 'You can still use the Library. Try a new sentence tomorrow.', actions: ['treeBank'] };
   }
   if (code === 'RATE_LIMITED_DAILY') {
     return { kind: 'visitorLimit', headline: "That's all your trees for today.",
-      explanation: "They're saved in your Tree Bank. You can grow more tomorrow.", actions: ['treeBank'] };
+      explanation: "They're saved in the Library. You can grow more tomorrow.", actions: ['treeBank'] };
   }
   // Only Babel's own daily limit means tomorrow. A provider's 429 (PROVIDER_QUOTA)
   // is usually throttling that a short wait clears, so it reads as no answer.
   if (code === 'DAILY_CAPACITY_REACHED') {
     return { kind: 'siteLimit', headline: 'Babel has grown all its trees for today.',
-      explanation: 'It makes a set number each day. Come back tomorrow; your Tree Bank is still here.', actions: ['treeBank'] };
+      explanation: 'It makes a set number each day. Come back tomorrow; the Library is still open.', actions: ['treeBank'] };
   }
   if (code === 'MONTHLY_CAPACITY_REACHED') {
     return { kind: 'siteLimit', headline: 'Babel has grown all its trees this month.',
-      explanation: 'It makes a set number each month. Come back on the first; your Tree Bank is still here.', actions: ['treeBank'] };
+      explanation: 'It makes a set number each month. Come back on the first; the Library is still open.', actions: ['treeBank'] };
   }
   // Babel's own check of the request names a REQUEST_ rule; a provider refusing
   // Babel's request is not the visitor's sentence, so it reads as no answer.
@@ -87,5 +87,5 @@ export const describeFailure = (error: GenerationError): FailureCopy => {
 export const FAILURE_ACTION_LABELS: Record<FailureAction, string> = {
   retry: 'Try again',
   edit: 'Edit sentence',
-  treeBank: 'Open Tree Bank'
+  treeBank: 'Open the Library'
 };

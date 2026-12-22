@@ -658,7 +658,7 @@ export default function Library(props:TreeBankViewProps & {initialSearch?:string
       {panel.kind==='backup'&&props.footer}
       {panel.kind==='copy'&&book&&<CopyBook book={book} page={print?.page} busy={busy} opening={opening} cancel={dismiss} keep={keepCopy}/>}
       {panel.kind==='import'&&<>
-        <p>{panel.file.name}</p><p>Existing copies keep their notes and titles. A tree edited here since the file was saved comes in again as a separate book. A damaged file stops the import.</p>
+        <p>{panel.file.name}</p><p>Existing copies keep their notes and titles. A tree edited here since the file was saved is added as a separate book. A damaged file stops the import.</p>
         <footer><button onClick={dismiss} disabled={busy}>Cancel</button><button className="lib-primary" disabled={busy}
           onClick={()=>void run(async()=>{
             const {added,skipped}=await restore(await panel.file.text());

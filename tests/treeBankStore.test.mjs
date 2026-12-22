@@ -23,7 +23,7 @@ function database() {
   return { db, tx, request, closed: () => closed };
 }
 
-test("Tree Bank waits for commit after a successful write request", async () => {
+test("Library waits for commit after a successful write request", async () => {
   const state = database();
   let resolved = false;
   const promise = completeTreeBankRequest(state.db, "readwrite", (store) =>
@@ -40,7 +40,7 @@ test("Tree Bank waits for commit after a successful write request", async () => 
   assert.equal(state.closed(), true);
 });
 
-test("Tree Bank rejects a transaction aborted after request success", async () => {
+test("Library rejects a transaction aborted after request success", async () => {
   const state = database();
   const promise = completeTreeBankRequest(state.db, "readwrite", (store) =>
     store.put({ id: "one" }),
@@ -51,7 +51,7 @@ test("Tree Bank rejects a transaction aborted after request success", async () =
   assert.equal(state.closed(), true);
 });
 
-test("Tree Bank preserves storage errors and closes after abort", async () => {
+test("Library preserves storage errors and closes after abort", async () => {
   const state = database();
   const promise = completeTreeBankRequest(state.db, "readwrite", (store) =>
     store.put({ id: "one" }),
@@ -63,7 +63,7 @@ test("Tree Bank preserves storage errors and closes after abort", async () => {
   assert.equal(state.closed(), true);
 });
 
-test("Tree Bank closes when starting the operation throws", async () => {
+test("Library closes when starting the operation throws", async () => {
   const state = database();
   await assert.rejects(
     completeTreeBankRequest(state.db, "readwrite", () => {

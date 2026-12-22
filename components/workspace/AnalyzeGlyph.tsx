@@ -1,6 +1,6 @@
 import React from 'react';
 
-// Light bark for the branches and mint for the words, as in the Tree Bank's grove.
+// Light bark for the branches and mint for the words, as in the Library's grove.
 const BARK = '#c9a46a';
 const MINT = '#a7f3d0';
 

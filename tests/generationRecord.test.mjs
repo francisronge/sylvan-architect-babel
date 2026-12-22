@@ -147,7 +147,7 @@ test('pure request builders retain the current provider wire shapes', () => {
   assert.equal(bodies.grok.max_output_tokens, 8192);
 });
 
-test('Tree Bank snapshots preserve generationRecord as bundle metadata', () => {
+test('Library snapshots preserve generationRecord as bundle metadata', () => {
   const generationRecord = recordFor({
     provider: 'gpt',
     sentRequest: requestBodies().gpt

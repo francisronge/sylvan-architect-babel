@@ -13,7 +13,7 @@ limitations; they never justify a language-specific syntactic rule.
 ## Current work order
 
 Launch means public Babel at `/`: the sentence box, Replay, and the Library of
-Babel as the Tree Bank. All of it is built. What remains:
+Babel. All of it is built. What remains:
 
 1. **Give Vercel the Anthropic key** (Francis): set `ANTHROPIC_API_KEY` in the
    project's production environment. Public Babel sends Claude Opus 5.6 at medium
@@ -83,7 +83,7 @@ Settled. Do not propose these again without new evidence.
 - Canopy, Notes, X-bar, model controls or a research route in the public app.
 - Automatic repair of unbalanced JSON brackets, and the payload transcriber.
 - A model-authored final tree, a notes ledger or a fixed relation ontology.
-- Server-side Tree Bank storage, accounts, collaboration or hosted sync.
+- Server-side Library storage, accounts, collaboration or hosted sync.
 - Uploading parses from self-hosted copies or forks.
 - Side-by-side comparison of analyses.
 - Provider calls in default verification.

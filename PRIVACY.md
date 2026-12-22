@@ -23,7 +23,7 @@ started and its finished tree under random names for a day, so that your
 browser can collect them. The research archive receives none of these
 identifiers.
 
-**Your Tree Bank** stays in this browser. Babel keeps your saved analyses,
+**Your Library** stays in this browser. Babel keeps your saved analyses,
 titles, notes, galleries and recently deleted trees here. A full backup
 includes all of them. Keep backup files private. Clearing site data can erase
 your library, even if the browser grants persistent storage. Safari, and every

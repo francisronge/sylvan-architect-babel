@@ -69,7 +69,7 @@ const WaitingTree: React.FC<{ sentence: string; startedAt: number }> = ({ senten
         })}
       </svg>
       <p role="status" className="serif italic text-[16px] md:text-[17px] leading-relaxed text-emerald-300/90 text-center max-w-[22rem] shrink-0 mb-auto">
-        Usually about a minute. Switch tabs or get a coffee; your tree will be in your Tree Bank.
+        Usually about a minute. Switch tabs or get a coffee; your tree will be in the Library.
       </p>
     </div>
   );

@@ -114,7 +114,7 @@ export function useTreeBank(screen?: 'input' | 'tree' | 'treeBank') {
         }
       } catch (error) {
         if (!cancelled && currentRevision === revision) {
-          setTreeBankError(treeBankFailureMessage(error, 'Tree Bank could not be loaded.'));
+          setTreeBankError(treeBankFailureMessage(error, 'The Library could not be loaded.'));
         }
       } finally {
         if (!cancelled && currentRevision === revision) setTreeBankLoaded(true);
@@ -163,8 +163,8 @@ export function useTreeBank(screen?: 'input' | 'tree' | 'treeBank') {
       }, 2200);
       return saved;
     } catch (err) {
-      console.error('Tree Bank save failed', err);
-      setTreeBankError(treeBankFailureMessage(err, 'Unable to save this tree to Tree Bank.'));
+      console.error('Library save failed', err);
+      setTreeBankError(treeBankFailureMessage(err, 'Unable to save this tree to the Library.'));
       return null;
     } finally {
       setTreeBankSaving(false);

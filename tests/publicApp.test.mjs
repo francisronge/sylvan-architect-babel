@@ -28,12 +28,12 @@ test('the public first screen is the sentence box and Analyze, without the inter
   assert.match(html.match(/<textarea\b[^>]*>.*?<\/textarea>/s)?.[0] ?? '',
     /placeholder="The farmer ate the pig\."[^>]*><\/textarea>/, 'the example belongs in the empty field');
   assert.match(html, /aria-label="Analyse sentence"/);
-  assert.match(html, /aria-label="Tree Bank, 0 saved"/);
+  assert.match(html, /aria-label="Library, 0 saved"/);
   assert.match(html, /aria-label="Babel, parse a new sentence"/, 'the logo returns to the sentence box');
   assert.match(html, /href="https:\/\/github\.com\/francisronge\/sylvan-architect-babel\/blob\/main\/PRIVACY\.md"/, 'the public input links its privacy notice');
   assert.ok((await readFile(path.join(root, 'PRIVACY.md'), 'utf8')).length > 0, 'and the notice exists');
   for (const absent of ['Arboretum Link', 'Constituent Glyphing', 'Minimalist Program', 'X-Bar Theory',
-    'Save to Tree Bank', 'Reasoning', 'Hide Control Panel', 'Canopy', 'Notes', 'API Key',
+    'Save to Library', 'Reasoning', 'Hide Control Panel', 'Canopy', 'Notes', 'API Key',
     'Fullscreen']) {
     assert.ok(!html.includes(absent), `the public first screen shows no "${absent}"`);
   }
@@ -46,11 +46,11 @@ test('the sentence in the empty box has a finished tree', async t => {
   assert.equal(analysis.sentenceCheck, undefined, 'its words are in order');
 });
 
-test('the Tree Bank announces the saved count and open state', async () => {
+test('the Library announces the saved count and open state', async () => {
   const TreeBankBranch = await loadComponent('components/workspace/TreeBankBranch.tsx');
   const render = (count, open = false) => renderToStaticMarkup(React.createElement(TreeBankBranch, { count, open, onToggle() {} }));
-  assert.match(render(12), /aria-label="Tree Bank, 12 saved"/);
-  assert.match(render(12, true), /aria-label="Tree Bank, open"/);
+  assert.match(render(12), /aria-label="Library, 12 saved"/);
+  assert.match(render(12, true), /aria-label="Library, open"/);
   for (const count of [0, 1, 12]) assert.ok(!/\btrees?\b/.test(render(count).replace(/<[^>]*>/g, ' ')), 'no count is printed');
 });
 
@@ -74,7 +74,7 @@ test('the waiting screen escapes the sentence and announces where to find the re
   const WaitingTree = await loadComponent('components/workspace/WaitingTree.tsx');
   const html = renderToStaticMarkup(React.createElement(WaitingTree, { sentence: 'Mia <laughed>.', startedAt: Date.now() }));
   assert.match(html, /“Mia &lt;laughed&gt;\.”/);
-  assert.match(html, /role="status"[^>]*>[^<]*Tree Bank/);
+  assert.match(html, /role="status"[^>]*>[^<]*Library/);
   assert.ok(!/\d:\d\d/.test(html.replace(/<[^>]*>/g, ' ')), 'no timer');
 });
 

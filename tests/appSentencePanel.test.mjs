@@ -29,7 +29,7 @@ test('icon and toggle controls expose their visible names and states to assistiv
   assert.match(button('Constituent Glyphing'), /aria-pressed="false"/);
   assert.match(shown, /<button[^>]*title="Parse a new sentence"[^>]*aria-label="Babel, parse a new sentence"/,
     'the logo is the way back to the sentence box, named for what it does');
-  for (const kept of ['Minimalist Program', 'Save to Tree Bank', 'Tree Bank (0)', 'Fullscreen']) {
+  for (const kept of ['Minimalist Program', 'Save to Library', 'Library (0)', 'Fullscreen']) {
     assert.ok(button(kept), `the internal app keeps "${kept}"`);
   }
 });

@@ -37,7 +37,7 @@ test('the catalogue is the only search surface and keeps input while the gallery
   const latch=new Promise(r=>{release=r;});
   await page.route('**/library/hand.glb',async route=>{await latch;await route.continue();});
   await page.reload();
-  await click('Tree Bank, 8 saved');
+  await click('Library, 8 saved');
   await button('Open catalogue').waitFor();
   const input=page.getByRole('searchbox',{name:'Find a tree'});
   try{
@@ -57,7 +57,7 @@ test('the catalogue is the only search surface and keeps input while the gallery
   assert.equal(await page.locator('.lib-title-edit').innerText(),'Question 2');
   await click('Replay');
   await page.locator('[data-babel-replay-panel]').waitFor();
-  await click('Tree Bank, 8 saved');
+  await click('Library, 8 saved');
   await page.locator('.lib-title-edit').waitFor();
   assert.equal(await page.locator('.lib-title-edit').innerText(),'Question 2');
   await click('Catalogue');
@@ -70,7 +70,7 @@ test('a search started while the library code loads continues in the same catalo
   const latch=new Promise(r=>{release=r;});
   await page.route('**/components/library/Library.tsx*',async route=>{await latch;await route.continue();});
   await page.reload();
-  await click('Tree Bank, 3 saved');
+  await click('Library, 3 saved');
   const input=page.getByRole('searchbox',{name:'Find a tree'});
   try{
     await page.locator('.library-shell .library-loading').waitFor();
@@ -104,7 +104,7 @@ test('a new Library opens with the Crimson Hexagon shelved, and an erased book s
     await removeTreeBankEntry('hexagon-farmer');
   });
   await page.reload();
-  await click('Tree Bank, 11 saved');
+  await click('Library, 11 saved');
   await click('Open catalogue');
   await page.getByRole('button',{name:'Read John seems to be sick.'}).waitFor();
   assert.equal(await page.getByRole('button',{name:'Read The farmer ate the pig.'}).count(),0);
@@ -131,7 +131,7 @@ test('a tree chosen just as the room finishes loading still opens', {timeout:45_
       export async function enterLibrary(...args){const room=await enter(...args);window.roomBuilt=true;await window.roomMayOpen;return room;}`});
   });
   await page.reload();
-  await click('Tree Bank, 2 saved');
+  await click('Library, 2 saved');
   await click('Open catalogue');
   await page.waitForFunction(()=>window.roomBuilt);
   assert.equal(await page.locator('.lib').getAttribute('data-engine'),'waiting');
@@ -246,7 +246,7 @@ test('Greek and Hindi titles use the book fonts and fit the same catalogue line 
       createdAt:'2026-10-12T12:00:00Z',updatedAt:'2026-10-12T12:00:00Z'});
   }
   await page.reload();
-  await click('Tree Bank, 3 saved');
+  await click('Library, 3 saved');
   await click('Open catalogue');
   const titles=page.locator('button .lib-row-title');
   await titles.first().waitFor();
@@ -308,7 +308,7 @@ test('catalogue results distinguish repeated titles and explain matches outside 
     await saveTreeBankEntry({id:'second',bundle,sentence:bundle.sentence,framework:'minimalism',activeParseIndex:0,createdAt:date,updatedAt:date});
   },bundle);
   await page.reload();
-  await click('Tree Bank, 3 saved');
+  await click('Library, 3 saved');
   await page.getByRole('button',{name:'Open catalogue'}).waitFor();
   await page.keyboard.press('/');
   const field=page.getByRole('searchbox');
@@ -545,7 +545,7 @@ test('returning from Replay resumes the filtered catalogue at the book, even on 
     requestAnimationFrame(frame);
     return pages;
   });
-  await click('Tree Bank, 28 saved');
+  await click('Library, 28 saved');
   await page.locator('.lib[data-engine=scene]').waitFor();
   assert.equal(await page.locator('.lib-title-edit').innerText(),name);
   assert.equal(await page.getByRole('button',{name:'Enlarge tree'}).evaluate(el=>el.matches(':focus-visible')),false,
@@ -564,9 +564,9 @@ test('returning from Replay resumes the filtered catalogue at the book, even on 
   if(process.env.BABEL_BROWSER_EVIDENCE)await page.screenshot({path:join(process.env.BABEL_BROWSER_EVIDENCE,'returned-catalogue.png')});
   assert.deepEqual(await reads.jsonValue(),[],'the same listing should still know its syntax after Replay');
   await click('Close catalogue');
-  await click('Tree Bank, open');
+  await click('Library, open');
   await page.locator('[data-babel-replay-panel]').waitFor();
-  await click('Tree Bank, 28 saved');
+  await click('Library, 28 saved');
   await click('Open catalogue');
   assert.equal(await field.inputValue(),'','closing a resumed search leaves it closed');
 });
@@ -587,7 +587,7 @@ test('returning from Replay finds a later catalogue result after the list change
   assert.ok(destination.inBook&&destination.name?.includes('Replay')&&destination.name.includes(sentence),
     'keyboard entry should announce Replay and its sentence, got '+JSON.stringify(destination));
   await page.evaluate(async()=>{await (await import('/services/treeBankStore.ts')).editBooks(['book-1'],{removed:true});});
-  await button('Tree Bank, 33 saved').press('Enter');
+  await button('Library, 33 saved').press('Enter');
   assert.equal(await page.locator('.lib-title-edit').innerText(),'Question 30');
   assert.ok(await button('Enlarge tree').evaluate(el=>el===document.activeElement),
     'returning by keyboard should resume at the tree and its spoken outline');
@@ -604,7 +604,7 @@ test('returning from Replay finds a later catalogue result after the list change
   await click('Read Question 30');
   await click('Replay');
   await page.locator('[data-babel-replay-panel]').waitFor();
-  await click('Tree Bank, 33 saved');
+  await click('Library, 33 saved');
   assert.equal(await page.locator('.lib-title-edit').innerText(),'Question 30');
   await click('Catalogue');
   await inView();
@@ -626,7 +626,7 @@ test('the Catalogue can narrow a sentence by exact node case, a relation phrase 
     await bank.editBooks(['little'],{title:'Light verb',note:'My private seminar reading'});
   },other);
   await page.reload();
-  await click('Tree Bank, 2 saved');
+  await click('Library, 2 saved');
   await click('Open catalogue');
   const field=page.getByRole('searchbox');
   const rows=page.locator('.lib-title');
@@ -720,7 +720,7 @@ test('syntax survives a reload without reopening saved trees, and a damaged cach
   };
   const reopen=async()=>{
     await page.reload();
-    await click('Tree Bank, 8 saved');
+    await click('Library, 8 saved');
     await page.locator('.lib[data-engine=scene]').waitFor();
     return find();
   };
@@ -880,7 +880,7 @@ test('the catalogue can undo a deletion or restore it after reload without losin
   await move('Delete');
   await page.getByRole('button',{name:'Undo'}).waitFor();
   await page.reload();
-  await click('Tree Bank, 1 saved');
+  await click('Library, 1 saved');
   await click('Open catalogue');
   await click('Recently deleted');
   await move('Restore');

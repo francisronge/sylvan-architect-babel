@@ -115,7 +115,7 @@ export function TreeBankDeleteDialog({ entry, error, onConfirm, onCancel }: Tree
       <div className="library-confirm-text">
         {entry.title&&<strong dir="auto">{entry.title}</strong>}
         <p id={descriptionId}>
-          This will permanently remove <span className="italic">"{entry.sentence}"</span> from Tree Bank. This cannot be undone.
+          This will permanently remove <span className="italic">"{entry.sentence}"</span> from the Library. This cannot be undone.
         </p>
         {entry.note&&<blockquote dir="auto">{entry.note}</blockquote>}
       </div>

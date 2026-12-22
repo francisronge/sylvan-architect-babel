@@ -75,7 +75,7 @@ test('Opus h1-093: a word that spells its token across a space times alike on ev
     .map(step => [(step.replayRealizations ?? []).some(entry => JSON.stringify(entry) === key), step.replayRealizationDiagnostics ?? []]);
   const expected = timing(live);
   assert.deepEqual(timing(qualification), expected, 'qualification normalization');
-  assert.deepEqual(timing(saved), expected, 'Tree Bank snapshot');
+  assert.deepEqual(timing(saved), expected, 'Library snapshot');
   assert.deepEqual(expected.flatMap(([, diagnostics]) => diagnostics), []);
   // It turns on only where a stage starts or at a relation that covers Erg1.
   const steps = buildReplayPlayback({ ...live, sentence }).steps;

@@ -57,10 +57,10 @@ test('the labelled native dialog distinguishes permanent erasure from reversible
   assert.match(html, /This cannot be undone\./);
   assert.match(html, />Erase permanently<\/button>/);
   assert.doesNotMatch(html, /Delete Tree|Delete saved tree/);
-  assert.match(html, /This will permanently remove <span[^>]*>&quot;Sentence 0&quot;<\/span> from Tree Bank\./);
+  assert.match(html, /This will permanently remove <span[^>]*>&quot;Sentence 0&quot;<\/span> from the Library\./);
 });
 
-test('an in-view Tree Bank error is announced, since the header alert is hidden in this view', () => {
+test('an in-view Library error is announced, since the header alert is hidden in this view', () => {
   const html = renderToStaticMarkup(React.createElement(Library, {
     entries: [], loading: false, error: 'Unable to open saved tree.', opening: false, onOpen: async () => {}, onDelete: () => {}
   }));

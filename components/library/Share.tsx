@@ -10,7 +10,7 @@ export default function Share({saved}:{saved:Saved}){
     try{return shareTree(saved,saved.entry.activeParseIndex);}
     catch{return null;}
   },[saved]);
-  if(!tree)return <p role="alert">This analysis is incomplete. You can keep the original in a Tree Bank backup.</p>;
+  if(!tree)return <p role="alert">This analysis is incomplete. You can keep the original in a Library backup.</p>;
   return <ShareOptions tree={tree}/>;
 }
 

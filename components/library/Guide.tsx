@@ -26,7 +26,7 @@ export function Guide({travel,stair,next,below}:{
   const notes={
     well:'Look up or down the shaft. Deleted books fall through it.',
     copy:'Edit a copy: nodes, relations, triangles and notes.',
-    mirror:'Save your Tree Bank to a file or import a backup.',
+    mirror:'Save the Library to a file or import a backup.',
     stair:below?'Climb back up to your saved trees.':'Go down to restore deleted trees or erase them for good.',
     passage:next,
   };

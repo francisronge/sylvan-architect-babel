@@ -84,7 +84,7 @@ export async function library(t, count = 1, viewport = {width: 960, height: 760}
     }
   }, {bundle:example,count});
   await page.goto(server.url);
-  await click('Tree Bank, ' + count + ' saved');
+  await click('Library, ' + count + ' saved');
   await page.locator('.lib[data-engine=scene]').waitFor();
   return {page,button,click,browser};
 }

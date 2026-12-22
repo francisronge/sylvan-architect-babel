@@ -166,13 +166,13 @@ test('a reader can carry a saved book to Annotations, return it untouched or kee
   await click('Discard');
   await button('Edit copy').waitFor();
   assert.equal(await page.evaluate(async()=> (await (await import('/services/treeBankStore.ts')).library()).entries.length),2);
-  await click('Tree Bank, 2 saved');
+  await click('Library, 2 saved');
   await page.locator('.lib-tree .category-label,.lib-tree text').filter({hasText:'My CP'}).first().waitFor();
   await button('Add a note').waitFor();
   await click('Replay');
   await button('Edit copy').waitFor();
   await top.filter({hasText:'My CP'}).waitFor();
-  await click('Tree Bank, 2 saved');
+  await click('Library, 2 saved');
   await button('Catalogue').waitFor();
   await click('Catalogue');
   await click('Read ' + sentence);
@@ -345,7 +345,7 @@ test('dragging a note across a phone moves it the full distance and tapping it a
   await button('Undo').tap();
   await note.waitFor();
   await button('Done').tap();
-  await button('Tree Bank, 2 saved').tap();
+  await button('Library, 2 saved').tap();
   const printed=page.locator('.lib-tree .lib-impression [data-note-text]').first();
   await printed.waitFor();
   const box=await printed.evaluate(el=>el.getBoundingClientRect().toJSON());
@@ -393,7 +393,7 @@ test('Annotations changes the second book and saves just the selected reading', 
   await choose.selectOption('1');
   await click('Copy and edit');
   await button('Done').waitFor();
-  await click('Tree Bank, 2 saved');
+  await click('Library, 2 saved');
   await page.getByRole('region',{name:/Copy of .*Parse 2/}).waitFor();
   await page.locator('.lib-tree .lib-impression svg').waitFor();
   const books=await page.evaluate(async()=>{
@@ -447,7 +447,7 @@ test('a close-up stays on the same ink when the 3D room arrives or loses its con
   let original,zoomed,stop;
   try{
     await page.reload();
-    await click('Tree Bank, 1 saved');
+    await click('Library, 1 saved');
     await click('Open catalogue');
     await click('Read '+sentence);
     await word.waitFor();
@@ -572,7 +572,7 @@ test('choosing a reading in the book carries its tree through the ribbons and ba
   await page.locator('svg[data-babel-tree][data-babel-rendered-step] [data-node-group-id]').first().waitFor();
   await page.getByRole('slider',{name:'Replay frame'}).press('End');
   await page.locator('svg[data-babel-tree] [data-node-group-id="'+second+'"]').waitFor();
-  await click('Tree Bank, 1 saved');
+  await click('Library, 1 saved');
   await ink.locator('[data-node-group-id="'+second+'"]').waitFor();
   assert.equal(await picker.inputValue(),'1');
   await click('Edit');
@@ -623,7 +623,7 @@ test('Annotations with no book brings the selected original straight back, and l
   assert.equal(await page.locator('.lib-folio').count(),0);
   await click('Copy and edit');
   await button('Done').waitFor();
-  await click('Tree Bank, 3 saved');
+  await click('Library, 3 saved');
   await click('Catalogue');
   await button('Read Copy of Question 1').waitFor();
   assert.equal(await page.locator('.lib-title').count(),3);

@@ -93,7 +93,7 @@ const INVISIBLE = /[\u00ad\u061c\u200b\u200e\u200f\u202a-\u202e\u2060\u2066-\u20
 /**
  * The request a submitted draft makes, or null for a blank draft. Outer
  * whitespace and invisible characters are not part of the sentence: the server echoes the sentence it
- * receives, and the workspace and Tree Bank keep this same sentence.
+ * receives, and the workspace and Library keep this same sentence.
  */
 export const submittedGenerationRequest = (
   draft: string,

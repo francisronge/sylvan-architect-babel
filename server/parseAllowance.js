@@ -221,7 +221,7 @@ export const createParseAllowance = ({
       // In the order a full one is reported: a used-up month outlasts a used-up day.
       const counts = [
         { key: `babel:parses:${today}:${browser ?? network}`, limit: perVisitorPerDay, ttl: DAY_KEY_SECONDS,
-          refused: ['RATE_LIMITED_DAILY', `You have used today's ${perVisitorPerDay} parses. Your Tree Bank keeps them; please come back tomorrow.`] },
+          refused: ['RATE_LIMITED_DAILY', `You have used today's ${perVisitorPerDay} parses. The Library keeps them; please come back tomorrow.`] },
         counted(totalPerMonth) && { key: monthKey(), limit: totalPerMonth, ttl: MONTH_KEY_SECONDS,
           refused: ['MONTHLY_CAPACITY_REACHED', 'Babel has made all the parses it can this month. Please come back next month.'] },
         { key: `babel:parses:${today}:all`, limit: totalPerDay, ttl: DAY_KEY_SECONDS,
