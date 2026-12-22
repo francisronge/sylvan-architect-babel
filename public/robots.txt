@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://sylvanarchitectbabel.com/sitemap.xml
+Sitemap: https://sylvanbabel.com/sitemap.xml
