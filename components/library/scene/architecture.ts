@@ -36,6 +36,12 @@ export const MIRROR_H = 2.085;
 export const MIRROR_Y = 1.196;
 export const GLASS_X = MIRROR_X + .065;
 export const CLOSET_Z = 1.417;
+// The writing desk, in its own frame. X runs to the reader's right and
+// Z towards the reader, with the origin on the floor under the jamb.
+export const DESK = 1.019;
+export const SLOPE = {foot:-.118,head:-.476,low:.021,high:.142,half:.302};
+export const LEDGE = .118;
+export const INKWELL = {x:.283,z:-.566};
 export const STAIR_X = 1.19;
 export const STAIR_R = .91;
 export const STAIR_INNER = .275;

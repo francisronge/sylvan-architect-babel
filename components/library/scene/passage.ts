@@ -2,8 +2,10 @@ import {
   CEILING, LEVEL, ROOM, STAIR_R, STAIR_STEPS, STAIR_X, TAU, WALL,
   MIRROR_X, MIRROR_Y, MIRROR_W, MIRROR_H, CLOSET_Z,
   STAIR_INNER, STAIR_THICKNESS, STAIR_POST_ANGLE, INNER_RAIL, OUTER_RAIL,
+  DESK, SLOPE, LEDGE, INKWELL, mix,
 } from './architecture.ts';
-import { Joinery, Surface, type XYZ } from './joinery.ts';
+import { Joinery, Surface, type Finish, type XYZ } from './joinery.ts';
+import { feather } from './quill.ts';
 
 export { MIRROR_X, MIRROR_W, CLOSET_Z };
 export const EAST = 1.098;
@@ -224,7 +226,7 @@ function stairPanels(g:Joinery,back:number,left:number,right:number) {
 // A standing desk fits entirely behind the west jamb. The eastern
 // recess opposite it must remain clear from floor to lintel.
 function writingDesk(g: Joinery) {
-  const top=1.019, brassEdge=0xc29251;
+  const top=DESK, brassEdge=0xc29251;
   g.place(MIRROR_X,0,CLOSET_Z,Math.PI/2);
   g.box(0,top-.032,-.399,.812,.064,.576,0x704425);
   g.box(0,top-.021,-.111,.807,.007,.009,brassEdge,brass);
@@ -241,41 +243,41 @@ function writingDesk(g: Joinery) {
   g.box(0,1.119,-.68,.658,.018,.024,walnut);
   g.box(0,1.137,-.679,.63,.004,.022,gilt,brass);
 
-  const pad=top+.007;
-  g.box(0,pad-.0035,-.366,.671,.007,.434,0x0f523e,Surface.leather);
-  for(const s of [-1,1])for(const inset of [.011,.016]){
-    g.box((.336-inset)*s,pad+.0006,-.366,.0017,.0012,.434-2*inset,brassEdge,brass);
-    g.box(0,pad+.0006,-.366+s*(.217-inset),.672-2*inset,.0012,.0017,brassEdge,brass);
+  // The copyist writes on a slope. The original stands open on the
+  // ledge behind it, under the lamp.
+  const {foot,head,low,high,half}=SLOPE;
+  const at=(x:number,t:number,lift=0):XYZ=>[x,top+mix(low,high,t)+lift,mix(foot,head,t)];
+  const leaf=(l:number,r:number,b:number,t:number,lift:number,colour:number,finish:Finish)=>
+    g.quad(at(l,b,lift),at(r,b,lift),at(r,t,lift),at(l,t,lift),colour,finish);
+  leaf(-half,half,0,1,0,0x704425,Surface.wood);
+  leaf(-half+.03,half-.03,.055,.945,.0012,0x0f523e,Surface.leather);
+  for(const inset of [.012,.018]){
+    const l=half-.03-inset,b=.055+inset/.4,t=.945-inset/.4;
+    for(const s of [-1,1])leaf(s*l-.0009,s*l+.0009,b,t,.0019,brassEdge,brass);
+    leaf(-l,l,b,b+.0045,.0019,brassEdge,brass);
+    leaf(-l,l,t-.0045,t,.0019,brassEdge,brass);
   }
+  g.quad([-half,top,foot],[half,top,foot],at(half,0),at(-half,0),walnut);
+  g.quad([half,top,head],[-half,top,head],at(-half,1),at(half,1),walnut);
+  for(const s of [-1,1]){
+    const side:[XYZ,XYZ,XYZ,XYZ]=[[s*half,top,head],[s*half,top,foot],at(s*half,0),at(s*half,1)];
+    if(s>0)side.reverse();
+    g.quad(...side,walnut);
+  }
+  // A narrow strip keeps the foot of the book from sliding off.
+  g.box(0,top+low+.006,foot+.003,2*half,.026,.011,walnut);
+  g.box(0,top+low+.0195,foot+.003,2*half-.004,.0015,.007,gilt,brass);
+  const pad=top+LEDGE;
+  g.box(0,top+LEDGE/2,(head-.687)/2,.79,LEDGE,head+.687,0x5c3820);
+  g.box(0,pad-.004,head+.002,.79,.004,.003,gilt,brass);
   // The inkwell and the two vanes of a split quill.
-  g.lathe(.237,pad,-.488,[[0,.047],[.006,.05],[.012,.048],[.015,.036]],gilt,brass,16);
-  g.lathe(.237,pad,-.488,[[.014,.035],[.019,.042],[.025,.044],[.063,.041],[.067,.038],[.081,.024]],0x0b2927,Surface.glass,10);
-  g.lathe(.237,pad,-.488,[[.025,.045],[.027,.045],[.028,.044]],gilt,brass,10);
-  g.lathe(.237,pad,-.488,[[.062,.042],[.065,.042],[.066,.04]],gilt,brass,10);
-  g.lathe(.237,pad,-.488,[[.086,.019],[.086,0]],0x081819,Surface.shade,16);
-  g.lathe(.237,pad,-.488,[[.08,.025],[.086,.024],[.088,.029],[.096,.029],[.096,.018],[.074,.016]],brassEdge,brass,16);
-  const nib=(t:number,w=0):XYZ=>[.237+.036*t+.058*t*t+w,pad+.083+.321*t-w*.4,-.488-.058*t+Math.abs(w)*.64];
-  for(let j=0;j<12;j++){
-    const a=j/12,b=(j+1)/12;
-    const shaft=(t:number,side:number):XYZ=>{
-      const [x,y,z]=nib(t,side*(.0031-.00262*t));
-      return [x,y,z+.0009];
-    };
-    g.quad(shaft(a,-1),shaft(a,1),shaft(b,1),shaft(b,-1),0xe4b76d,brass);
-  }
-  for(const sign of [-1,1]){
-    const vane=(t:number,cut=false)=>nib(t+.128*(1-t)*Math.min(1,(t-.202)*31),
-      (sign<0?-.034:.025)*Math.pow(Math.max(0,Math.sin(Math.PI*(t-.202)/.798)),.64)*(cut?.49:1));
-    for(let i=0;i<32;i++){
-      const a=.202+.798*i/32, b=.202+.798*(i+1)/32;
-      g.quad(nib(a),vane(a),vane(b,(i+sign*3)%9===1),nib(b),sign<0?0xd3bd86:0xf1e6d3,
-        Surface.feather,[[0,a],[1,a],[1,b],[0,b]]);
-    }
-  }
-  for(let i=0;i<3;i++){
-    const a=-.16+i*.106,y=pad+.001+i*.002;
-    g.place(MIRROR_X-.363,0,CLOSET_Z+.048+i*.003,Math.PI/2+a);
-    g.quad([-.108,y,.156],[.108,y,.156],[.108,y,-.156],[-.108,y,-.156],
-      0xf4dfb1,Surface.vellum,[[0,0],[1,0],[1,1],[0,1]]);
-  }
+  const jar=INKWELL;
+  g.lathe(jar.x,pad,jar.z,[[0,.047],[.006,.05],[.012,.048],[.015,.036]],gilt,brass,16);
+  g.lathe(jar.x,pad,jar.z,[[.014,.035],[.019,.042],[.025,.044],[.063,.041],[.067,.038],[.081,.024]],0x0b2927,Surface.glass,10);
+  g.lathe(jar.x,pad,jar.z,[[.025,.045],[.027,.045],[.028,.044]],gilt,brass,10);
+  g.lathe(jar.x,pad,jar.z,[[.062,.042],[.065,.042],[.066,.04]],gilt,brass,10);
+  g.lathe(jar.x,pad,jar.z,[[.086,.019],[.086,0]],0x081819,Surface.shade,16);
+  g.lathe(jar.x,pad,jar.z,[[.08,.025],[.086,.024],[.088,.029],[.096,.029],[.096,.018],[.074,.016]],brassEdge,brass,16);
+  g.place(MIRROR_X+jar.z,pad+.083,CLOSET_Z-jar.x,Math.PI/2);
+  feather(g);
 }

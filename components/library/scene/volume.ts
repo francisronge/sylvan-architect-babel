@@ -17,6 +17,9 @@ const FOOT = HEIGHT / 2;
 const PAPER = FOOT - .006;
 const CUT = END - .007;
 const ANGLE = Math.PI / 2 - CANT;
+// Held open, the boards keep a shallow V. Laid on a desk, they go this
+// much further and both lie flat.
+export const FLAT = Math.PI / 2 / ANGLE;
 const EDGE = .002;
 const CLEARANCE = .014;
 
@@ -230,13 +233,13 @@ export function volume(materials: Materials, catalogue: boolean) {
   const light=leaves.geometry.getAttribute('illumination');
 
   function open(fraction: number,falling=false) {
-    const next=clamp(fraction);
+    const next=clamp(fraction,0,FLAT);
     if (next===t&&falling===paint.uniforms.falling.value) return;
     paint.uniforms.falling.value=falling;
     t=next;
     a=ANGLE*t;
     c=Math.cos(a); s=Math.sin(a);
-    paint.uniforms.fan.value=falling?.88*Math.sin(t*Math.PI):t===1?0:Math.sin(t*Math.PI)**2;
+    paint.uniforms.fan.value=falling?.88*Math.sin(t*Math.PI):t>=1?0:Math.sin(t*Math.PI)**2;
     offset=LEAVES*c+CLEARANCE*s;
     ox=SHOULDER*c;
     oz=-LEAVES*s;

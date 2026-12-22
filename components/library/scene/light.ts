@@ -3,8 +3,9 @@ import {
 } from 'three';
 import {
   BASE, CEILING, DEPTH, LAMP_X, LAMP_Y, LEVEL, PITCH, ROOM, SIDE, TAN, WELL, STAIR_STEPS, STAIR_R, STAIR_X, STAIR_INNER, MIRROR_X,
-  STAIR_THICKNESS, STAIR_POST_ANGLE, INNER_RAIL, OUTER_RAIL, TAU,
+  STAIR_THICKNESS, STAIR_POST_ANGLE, INNER_RAIL, OUTER_RAIL, TAU, DESK, INKWELL, LEDGE,
 } from './architecture';
+import { WRITING } from './quill.ts';
 import { COLS, LINES, coverDie, pageEdges, signatures, spineAtlas, spineDie } from './gilding';
 import { Surface } from './joinery';
 import { developed } from './exposure.ts';
@@ -58,6 +59,7 @@ export async function loadMaterials(signal?:AbortSignal) {
     dies: { value: spines }, catalogue: { value: front }, boards: { value: boards },
     litBook: { value: new Vector3(0,-100,0) }, candle: { value: 0 },
     highlight:{value:new Vector4(0,0,0,0)}, sparkle:{value:0},
+    quillTaken:{value:false},
     palmShadow:{value:new Vector4(0,0,0,0)}, tipShadow:{value:new Vector3()},
     stillRoom:{value:null as Texture|null}, overStill:{value:false},freezeSpines:{value:false},
     shaftShadow:{value:null as Texture|null}, shaftProjection:{value:new Matrix4()},
@@ -180,6 +182,7 @@ uniform bool freezeSpines;
 uniform vec4 palmShadow;
 uniform vec3 tipShadow;
 #endif
+uniform bool quillTaken;
 ${declarations}
 
 #ifdef READING
@@ -623,9 +626,10 @@ void main(){
   } else if(surface==SHADE){
     base*=.24;
   } else if(surface==FEATHER) {
+    if(quillTaken)discard;
     float vane=coords.y*.91+coords.x*(.058-.035*coords.y);
-    float barbs=sin(vane*598.)*(1.-smoothstep(.002,.007,fwidth(vane)));
-    base*=.91+.07*barbs+.09*hash(floor(vec2(vane*291.,0.)))-.22*coords.x;
+    float barbs=sin(vane*1460.)*(1.-smoothstep(.0009,.0028,fwidth(vane)));
+    base*=.94+.05*barbs+.022*sin(vane*61.+4.*coords.x)-.22*coords.x;
     gloss=.34;
   }
   #endif
@@ -676,10 +680,12 @@ void main(){
       if(written>0. && facePage){
         vec2 page=vec2(.5+(.5-ink.r)*coords.x,coords.y);
         vec3 marks=texture2D(impression,page).rgb;
-        float row=(1.-page.y)*24.;
-        float advance=(floor(row)+.78*page.x+.22*fract(row))/24.;
-        float dry=smoothstep(advance-.006,advance+.013,written);
-        float wet=smoothstep(advance-.015,advance+.001,written)-dry;
+        // The nib crosses the spread from the head of the verso to the foot
+        // of the tree. The ink runs out to either side of it.
+        float advance=clamp(${WRITING.across}*(page.x-${WRITING.from[0]})+${WRITING.down}*(${WRITING.from[1]}-page.y)
+          +.014*sin(page.x*41.)*sin(page.y*57.),.004,1.);
+        float dry=smoothstep(advance,advance+.045,written);
+        float wet=smoothstep(advance-.012,advance+.012,written)-dry;
         base*=mix(vec3(1.),marks,dry);
         base+=vec3(.54,.283,.013)*wet*(1.-marks);
       }
@@ -954,20 +960,18 @@ void main(){
     vec3 desk=r-vec3(.296,-.123,0.);
     float reflected=exp(-sq(desk.x*2.7)-sq(desk.y*4.9)-sq(desk.z*2.54));
     light+=shaftSource.w*base*vec3(.626,.576,.512)*reflected*(.41+.59*max(n.y,0.));
-    vec2 jar=desk.xz-vec2(-.127,-.237);
-    if(surface==LEATHER){
-      // The skew of the bottom leaf determines where the paper meets the pad.
-      vec2 stack=abs(mat2(.987,-.159,.159,.987)*(desk.xz-vec2(-.002,.048)))-vec2(.155,.107);
+    vec2 jar=pos.xz-vec2(${MIRROR_X+INKWELL.z},shaftSource.z+.226-${INKWELL.x});
+    float stand=pos.y-footsteps.y-${DESK+LEDGE};
+    if(surface==WOOD&&abs(stand)<.01){
       vec2 penumbraOffset=jar+vec2(.04,-.002);
-      float shade=.51*exp(-length(max(stack,vec2(0.)))*117.);
-      shade+=.76*exp(-max(length(jar)-.049,0.)*98.)+.45*exp(-sq(penumbraOffset.x*14.)-sq(penumbraOffset.y*22.));
+      float shade=.76*exp(-max(length(jar)-.049,0.)*98.)+.45*exp(-sq(penumbraOffset.x*14.)-sq(penumbraOffset.y*22.));
       light*=1.-min(shade,.9);
-    }else if(surface==GLASS && length(jar)<.05 && abs(desk.y)<.095){
+    }else if(surface==GLASS && length(jar)<.05 && abs(stand)<.095){
       // The two narrow bright edges come from the doorway.
       vec3 reflection=reflect(-V,n);
       float reflectedDoor=exp(-sq(4.6*(abs(reflection.z)-.63)))*smoothstep(-.2,.76,reflection.x);
-      light+=vec3(.189,.204,.191)*reflectedDoor*(.5+.5*smoothstep(.023,.055,desk.y));
-      light+=vec3(.032,.089,.062)*exp(-sq(42.*(desk.y-.042)));
+      light+=vec3(.189,.204,.191)*reflectedDoor*(.5+.5*smoothstep(.031,.063,stand));
+      light+=vec3(.032,.089,.062)*exp(-sq(42.*(stand-.05)));
     }
     light*=1.-.69*shaftSource.w*footsteps.w*contact;
   }

@@ -397,15 +397,16 @@ test('Annotations changes the second book and saves just the selected reading', 
   const pages=async()=>{
     const canvas=page.locator('.lib-world');
     const {x,y,width,height}=await canvas.boundingBox();
-    const clip={x,y:y+height*.4,width:width/2,height:height*.43};
-    return [await page.screenshot({clip}),await page.screenshot({clip:{...clip,x:x+width/2}})];
+    // The original stands behind the copy, clear of the hands and the quill.
+    const clip=(from,to)=>({x:x+width*.38,y:y+height*from,width:width*.22,height:height*(to-from)});
+    return [await page.screenshot({clip:clip(.18,.44)}),await page.screenshot({clip:clip(.52,.72)})];
   };
   const [original,initial]=await pages();
   await choose.selectOption('1');
   await keep.click({trial:true});
-  const [left,right]=await pages();
-  assert.ok(original.equals(left),'the original book changed');
-  assert.ok(!initial.equals(right),'the new book still shows the first reading');
+  const [above,below]=await pages();
+  assert.ok(original.equals(above),'the original book changed');
+  assert.ok(!initial.equals(below),'the new book still shows the first reading');
   const description=page.getByRole('status').filter({hasText:readings.analyses[1].derivationStages.at(-1).statement});
   assert.equal(await description.count(),1,'the completed second reading should be announced');
   assert.match(await description.ariaSnapshot(),/4 stages/);

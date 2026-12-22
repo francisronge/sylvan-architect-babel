@@ -23,7 +23,7 @@ export function glass(side: number): View {
   return {x:-.406,y:EYE,z:side*HALL,yaw:Math.PI/2,pitch:-.129};
 }
 export function recess(side: number,copy: boolean): View {
-  return {x:copy?-.683:.792,y:EYE,z:side*HALL+CLOSET_Z,yaw:copy?Math.PI/2:-Math.PI/2,pitch:copy?-.406:-.172};
+  return {x:copy?-.61:.792,y:EYE,z:side*HALL+CLOSET_Z,yaw:copy?Math.PI/2:-Math.PI/2,pitch:copy?-.406:-.172};
 }
 export function well(from: View,above=false): View {
   const facing=Math.atan2(from.x,from.z);

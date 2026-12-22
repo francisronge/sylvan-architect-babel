@@ -149,11 +149,11 @@ export function optics(renderer: WebGLRenderer) {
   strip.frustumCulled=false;
   scene.add(strip);
   return {
-    compile(world: Scene,camera: Camera){
+    compile(world: Object3D,camera: Camera,within?: Scene){
       const before=renderer.getRenderTarget();
       try{
         renderer.setRenderTarget(full);
-        return renderer.compileAsync(world,camera);
+        return renderer.compileAsync(world,camera,within);
       }finally{renderer.setRenderTarget(before);}
     },
     resize(w: number,h: number){
