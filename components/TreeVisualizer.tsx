@@ -36,8 +36,6 @@ import { paintTreeNotes } from './annotations/noteInk';
 import type { Annotation } from '../services/annotations.ts';
 import ReplayPanel, { type ReplayKeep } from './ReplayPanel';
 import LoadingMark from './LoadingMark';
-import ReplayGrowthMark from './ReplayGrowthMark';
-import { replayGrowthLevel } from '../replay/replayPanel.ts';
 import { createTreeInkTextMeasure } from './treeInkTextMeasure';
 import { createTreeLabelMeasure } from './treeLabelMeasure.ts';
 import { createViewportSettler } from './treeViewport.ts';
@@ -835,11 +833,7 @@ const TreeVisualizer: React.FC<TreeVisualizerProps> = ({
 
   const canStepBackward = animated && playbackSteps.length > 0 && activeStepIndex > 0;
   const canStepForward = animated && playbackSteps.length > 0 && activeStepIndex < playbackSteps.length - 1;
-  const activeDerivationStepLabel = String(currentReplayStep?.stepId || '');
-  const activeReplayProgressLabel = String(currentReplayStep?.replayProgressLabel || '').trim();
-  const replayCountOnly = Boolean(animated && !sentenceCheck && !abstractionMode && playbackSteps.length > 0);
-  const activeStageDisplayLabel = activeReplayProgressLabel
-    || (activeDerivationStepLabel ? `Derivation Step ${activeDerivationStepLabel}` : '');
+  const plainReplay = Boolean(animated && !sentenceCheck && !abstractionMode && playbackSteps.length > 0);
 
   const handlePrevStep = () => {
     setIsScrubbing(false);
@@ -953,24 +947,16 @@ const TreeVisualizer: React.FC<TreeVisualizerProps> = ({
         ref={replayHeaderRef}
         data-babel-replay-header="true"
         className="babel-replay-header absolute pointer-events-none z-10 opacity-75 select-none"
-        // The camera fits the tree below the header's bottom edge. Showing only
-        // the step count, it keeps the 36.5px of the two lines it replaced, so
-        // the fitted area is unchanged.
-        style={{ top: Math.max(24, uiBounds.top), right: uiBounds.right, minHeight: replayCountOnly ? 36.5 : undefined }}
+        // The camera fits the tree below the header's bottom edge. A valid
+        // analysis in Replay has no header line, but keeps its 36.5px: a taller
+        // fit enlarges the tree and carries moving words past the canvas.
+        style={{ top: Math.max(24, uiBounds.top), right: uiBounds.right, minHeight: plainReplay ? 36.5 : undefined }}
       >
-        {/* While Replay plays a valid analysis, the step count is the header's only line. */}
-        {!replayCountOnly && <div className={`text-[10px] font-black uppercase tracking-[0.6em] flex items-center gap-3 ${sentenceCheck ? 'text-amber-400' : 'text-emerald-500'}`}>
+        {!plainReplay && <div className={`text-[10px] font-black uppercase tracking-[0.6em] flex items-center gap-3 ${sentenceCheck ? 'text-amber-400' : 'text-emerald-500'}`}>
           <div className={`w-2 h-2 rounded-full ${abstractionMode || sentenceCheck ? 'bg-amber-500 shadow-[0_0_15px_#f59e0b]' : 'bg-emerald-500 shadow-[0_0_15px_#10b981]'}`}></div>
           {sentenceCheck ? `INVALID ANALYSIS \u00b7 ${outOfOrderCount} ${outOfOrderCount === 1 ? 'WORD' : 'WORDS'} OUT OF ORDER`
             : abstractionMode ? 'CONSTITUENT GLYPHING ACTIVE' : 'ARBORETUM CANOPY'}
         </div>}
-        {animated && playbackSteps.length > 0 && (
-          <div className={`${replayCountOnly ? 'text-[10px] md:text-[11px] flex items-center gap-3' : 'text-[9px] mt-2'} font-black text-emerald-500 uppercase tracking-[0.35em]`}>
-            {replayCountOnly && <ReplayGrowthMark level={replayGrowthLevel(activeStepIndex, playbackSteps.length)} complete={activeStepIndex >= playbackSteps.length - 1} />}
-            Replay Frame {activeStepIndex + 1}/{playbackSteps.length}
-            {activeStageDisplayLabel ? ` \u00b7 ${activeStageDisplayLabel}` : ''}
-          </div>
-        )}
         {sentenceCheck && showsSentenceCheck && (
           <dl data-babel-sentence-check="true" className="mt-3 grid grid-cols-[auto,1fr] items-baseline gap-x-4 gap-y-0.5">
             <dt className="text-[8px] font-black uppercase tracking-[0.3em] text-emerald-100/80">Sentence</dt>

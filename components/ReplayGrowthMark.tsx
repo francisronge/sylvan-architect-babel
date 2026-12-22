@@ -4,7 +4,7 @@ const EMERALD = '#10b981';
 const MINT = '#a7f3d0';
 
 /**
- * The mark beside the Replay header's step count: a binary tree that gains a
+ * The mark beside Replay's step count: a binary tree that gains a
  * level each third of the derivation (`replayGrowthLevel`) and turns mint,
  * with its leaves, at the last step. A level that appears draws itself in.
  */

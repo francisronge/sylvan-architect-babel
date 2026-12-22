@@ -83,8 +83,8 @@ const OVERLAY_SELECTORS = {
   lensNode: '.babel-lens-node'
 };
 
-// The Replay header reads "Replay Frame 12/12 · Stage 2/2 · Step 2/2".
-const REPLAY_COUNTER = 'Replay(?:\\s+Frame)?\\s+(\\d+)\\s*\\/\\s*(\\d+)';
+// The Replay controls read "Frame 12/12 · Stage 2/2 · Step 2/2".
+const REPLAY_COUNTER = 'Frame\\s+(\\d+)\\s*\\/\\s*(\\d+)';
 
 const collectCards = ({ selectors, cardSelector, counter }) => Array.from(
   document.querySelectorAll(cardSelector)

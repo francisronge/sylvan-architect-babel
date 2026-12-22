@@ -450,9 +450,8 @@
   .ann .ann-source-editor footer {margin-top:5px}
 }
 @container editor (max-width: 960px) {
-  .ann-bar {top:49px;right:14px;left:auto;gap:5px}
-  .ann:not([data-aside],[data-compact]) .babel-replay-header {min-height:74px!important}
-  .ann .ann-prompt,.ann .ann-problem {top:103px;right:14px}
+  .ann-bar {top:14px;right:14px;left:auto;gap:5px}
+  .ann .ann-prompt,.ann .ann-problem {top:66px;right:14px}
 }
 @container editor (max-width: 760px) {
   .ann .ann-tools {gap:0}
@@ -527,11 +526,10 @@
   .ann-source-editor .ann-code {--code-font:400 16px/24px 'JetBrains Mono',monospace}
 }
 @container editor (max-width:855px) {
-  .ann[data-compact] .ann-bar {top:54px}
-  .ann[data-compact] .ann-prompt {top:100px}
+  .ann[data-compact] .ann-prompt {top:63px}
 }
 @container editor (max-width:460px) {
-  .ann[data-compact] .ann-bar {top:101px;right:13px}
+  .ann[data-compact] .ann-bar {top:63px;right:13px}
 }
 @container editor (max-width:359px) {
   .ann[data-compact] .babel-replay-panel .ann-tools button {width:27px;min-width:27px;margin:0}
