@@ -112,7 +112,8 @@ export function Compose({reading,stage,recipe,ids,select,submit,visible,changed}
   </>;
 }
 
-export function EditRelation({claim,save,remove,source,changed}:{
+export function EditRelation({claim,save,remove,source,changed,hidden,hide}:{
+  hidden:boolean;hide:()=>void;
   claim:DerivationStageRelation;save:(next:DerivationStageRelation)=>void;remove:()=>void;source:()=>void;changed:()=>void;
 }) {
   const rows=Object.entries(claim.values??{}).flatMap(([key,val])=>[val].flat().map(value=>({key,value})));
@@ -120,7 +121,10 @@ export function EditRelation({claim,save,remove,source,changed}:{
     const {values:_before,...rest}=claim;
     save({...rest,...(updated.length?{values:values(updated)}:{})});
   }}>
-    <button type="button" className="ann-action" onClick={source}>Edit source</button>
+    <div className="ann-actions">
+      <button type="button" className="ann-action" onClick={hide}>{hidden?'Show relation':'Hide relation'}</button>
+      <button type="button" className="ann-action" onClick={source}>Edit source</button>
+    </div>
     <footer><button className="ann-delete" type="button" onClick={remove}>Remove relation</button>
       <button className="ann-primary"><Check size={15}/>Apply</button></footer>
   </Values>;

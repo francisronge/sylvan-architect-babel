@@ -8,7 +8,7 @@ type Fan = {x:number;y:number;left:boolean;start:number;rise:number;lead:number;
 export function placeBranches(svg:SVGSVGElement,label:Label,outer:DOMRect,ink:DOMRect[],controls:DOMRect[]) {
   const menu=svg.parentElement!;
   const {width:w,height:h,top:menuTop}=menu.getBoundingClientRect();
-  const ends=Array.from(menu.querySelectorAll('button'),b=>{
+  const ends=Array.from(menu.querySelectorAll('button,p'),b=>{
     const row=b.getBoundingClientRect();
     return row.top+row.height/2-menuTop;
   });

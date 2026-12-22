@@ -43,6 +43,12 @@ export const CATEGORY_INDEX_FONT = `italic 900 ${INDEX_LABEL.category.fontSize}p
 /** The dashed stem from a leaf's point to its word. */
 export const TERMINAL_STEM = { topY: 20, bottomY: 65, strokeWidth: 3 } as const;
 
+/** The triangle over a folded phrase: its apex below the category label and its
+ * base above the words, a little wider than they are. */
+export const FOLDED_PHRASE = { apexY: 8, baseY: 56, overhang: 6, glyphWidth: 30 } as const;
+export const foldedHalfWidth = (words: string, measured?: number) =>
+  (measured || [...words].length * FOLDED_PHRASE.glyphWidth) / 2 + FOLDED_PHRASE.overhang;
+
 /** The painted stem, including its stroke, as an obstacle rectangle. */
 export function terminalStemInk(node: { x: number; y: number }) {
   return {

@@ -3,8 +3,8 @@ import { ArrowLeft, Check, Ellipsis, Redo2, Undo2, X, ZoomIn } from 'lucide-reac
 import type { CopyProps } from './CopyReplay';
 import { saveAnnotation } from '../../services/treeBankStore.ts';
 import { bookAnalysis } from '../../services/libraryShelf.ts';
-import { recordEdit, stepHistory, type Editable, type Point, type TreeNote } from '../../services/annotations.ts';
-import { addRelation, editRecord, nodeAt, renameNode, replaceRelation } from '../../services/annotationEdits.ts';
+import { recordEdit, stepHistory, type Editable, type Point, type RelationAddress, type TreeNote } from '../../services/annotations.ts';
+import { addRelation, editRecord, foldPhrase, hideRelations, nodeAt, renameNode, replaceRelation } from '../../services/annotationEdits.ts';
 import TreeVisualizer from '../TreeVisualizer';
 import ViewErrorBoundary from '../ViewErrorBoundary';
 import { scene, message, type Scene, type Picked } from './scene';
@@ -195,7 +195,9 @@ export default function AnnotatedReplay({visit,index,step,paused,exitGuard,onSte
   }
   function attempt(build:()=>Editable,description:string,at?:number) {
     try {write(build(),description,at);}
-    catch(e){report(message(e));}
+    catch(e){
+      report(message(e));
+    }
   }
   function undo(direction:'past'|'future') {
     if(!a[direction].length)return;
@@ -209,6 +211,12 @@ export default function AnnotatedReplay({visit,index,step,paused,exitGuard,onSte
     // Leave a newly written note at rest. The first click selects the
     // whole note instead of sending Delete to its text field.
     write({...reading,annotation:{...a,notes,hideNotes:false}},exists?'Edit note':'Add note',frame,exists?note:undefined);
+  }
+  const isHidden=(stage:number,relation:number)=>!!a.hiddenRelations?.some(r=>r.stage===stage&&r.relation===relation);
+  function hide(relations:RelationAddress[],hidden:boolean) {
+    attempt(()=>hideRelations(reading,relations,hidden,steps),(hidden?'Hide ':'Show ')+(relations.length===1?
+      relationName(reading.derivationStages[relations[0].stage].relations[relations[0].relation]):'relations'),
+      frame===steps.length-1?Number.MAX_SAFE_INTEGER:frame);
   }
   function removeNote(note:TreeNote){
     write({...reading,annotation:{...a,notes:a.notes.filter(n=>n.id!==note.id)}},'Delete note');
@@ -288,7 +296,12 @@ export default function AnnotatedReplay({visit,index,step,paused,exitGuard,onSte
       }
       return;
     }
-    if(first?.kind==='node'&&!nodeAt(reading,stage,first.id))return;
+    if(first?.kind==='node'){
+      const node=nodeAt(reading,stage,first.id);
+      if(!node)return;
+      // A triangle's words belong to the phrase, not to one node.
+      if(node.children?.length)first.word=false;
+    }
     if(panel?.kind==='node'&&first?.kind==='node'&&first.id===panel.id&&first.word===panel.word){
       show(null);
       return;
@@ -339,19 +352,31 @@ export default function AnnotatedReplay({visit,index,step,paused,exitGuard,onSte
       </div>;break;
     case 'browse':
       title='Nodes and relations';back=more;
-      body=<Browse reading={reading} stage={stage} visible={visible} steps={steps.slice(0,frame+1)} pick={show}/>;
+      body=<Browse reading={reading} stage={stage} visible={visible} steps={steps.slice(0,frame+1)} pick={show} hide={hide}/>;
       break;
     case 'choose':title='Select a relation';body=<div className="ann-list">{panel.choices.map((t,i)=>
       <button key={i} onClick={()=>show(t,point)}>{targetTitle(t)} · Stage {t.stage+1}</button>)}</div>;break;
     case 'node': {
       const t=panel;
       title=targetTitle(t);
+      const folded=!!a.folded?.includes(t.id);
+      const phrase=!t.word&&!!nodeAt(reading,t.stage,t.id)?.children?.length;
+      const act=folded?'Unfold':'Fold';
+      // The answer grows from the label in place of the choices.
+      if(problem){
+        body=<div className="ann-node-actions">
+          <svg className="ann-branches" aria-hidden="true"><path/><circle r="2"/></svg>
+          <p role="alert">{problem}</p>
+        </div>;break;
+      }
       body=<div className="ann-node-actions">
         <svg className="ann-branches" aria-hidden="true">
-          <path/><circle r="2"/><circle r="2"/><circle r="2"/>
+          <path/><circle r="2"/><circle r="2"/><circle r="2"/>{phrase&&<circle r="2"/>}
         </svg>
         <button type="button" onClick={()=>show({kind:'rename',target:t},point)}>{t.word?'Replace word':'Rename'}</button>
         <button type="button" aria-label="Add a relation" onClick={()=>show({kind:'gallery',target:t},point)}>Add relation</button>
+        {phrase&&<button type="button" aria-description={folded?'Show the branches inside':'Draw this phrase as a triangle'}
+          onClick={()=>attempt(()=>foldPhrase(reading,t.id,steps),act+' '+title,frame===steps.length-1?Number.MAX_SAFE_INTEGER:frame)}>{act}</button>}
         <button type="button" onClick={()=>source(scopeFor(t))}>Edit source</button>
       </div>;break;
     }
@@ -397,6 +422,7 @@ export default function AnnotatedReplay({visit,index,step,paused,exitGuard,onSte
       if(!claim)break;
       title=relationName(claim);
       body=<EditRelation claim={claim} changed={()=>markDirty(true)} source={()=>go(()=>source(scopeFor(panel)))}
+        hidden={isHidden(i,j)} hide={()=>hide([{stage:i,relation:j}],!isHidden(i,j))}
         save={edited=>attempt(()=>replaceRelation(reading,i,j,edited),'Edit '+title)}
         remove={()=>attempt(()=>replaceRelation(reading,i,j),'Remove '+title,
           steps.findIndex(s=>s.replayRelationIdentity?.stageIndex===i && s.replayRelationIdentity.relationIndex===j)<=frame?
@@ -443,7 +469,7 @@ export default function AnnotatedReplay({visit,index,step,paused,exitGuard,onSte
       <Tool name="Close" action={()=>go(()=>show(null))} icon={<X size={17}/>}/>
     </header>}
     {body}
-    {problem&&<p role="alert">{problem}</p>}
+    {problem&&panel?.kind!=='node'&&<p role="alert">{problem}</p>}
   </section>;
   const tools=editing?controls:<div className="ann-tools">{editButton}</div>;
   return <div ref={host} className="ann" data-editing={editing||undefined} data-aside={wide||undefined}
@@ -461,7 +487,7 @@ export default function AnnotatedReplay({visit,index,step,paused,exitGuard,onSte
         <TreeVisualizer animated autoPlay={false} pausePlayback={paused||!!panel}
           initialReplayStep={view.start} onReplayStepChange={onFrame} preparedReplay={view.replay} data={view.data}
           sentence={view.sentence} inputTokens={view.inputTokens} sentenceCheck={view.reading.sentenceCheck}
-          annotation={annotation} editingCopy={editing} inspectRef={inspect} derivationStages={view.reading.derivationStages}
+          annotation={annotation} editingCopy={editing} inspectRef={inspect} derivationStages={view.stages}
           editControls={insetTools?<>{!editing&&notesButton}{tools}</>:panel?.kind==='node'?zoomButton:undefined}/>
       </ViewErrorBoundary>
     </div>
@@ -483,7 +509,8 @@ export default function AnnotatedReplay({visit,index,step,paused,exitGuard,onSte
           hide={()=>changeNotes(a.notes.map(n=>n.id===selected.id?{...n,hidden:true}:n),false)}
           remove={()=>removeNote(selected)}/>}
       </>}
-      {!panelBody&&problem&&<div className="ann-problem" role="alert">{problem}<button onClick={()=>report('')}>Close</button></div>}
+      {!panelBody&&problem&&<div className="ann-problem" role="alert"><p>{problem}</p>
+        <Tool name="Dismiss" action={()=>report('')} icon={<X size={16}/>}/></div>}
       {exit&&<div className="ann-shade"><section className="ann-card" role="alertdialog" aria-label="Unsaved changes">
         <h2>Discard unsaved changes?</h2>
         <footer><button autoFocus onClick={()=>confirm(undefined)}>Keep editing</button>

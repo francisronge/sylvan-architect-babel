@@ -106,6 +106,16 @@ finished tree plays just before it, so the last frame shows every mark.
 Tap a plaque to change its rows. Removing a relation removes its marks
 throughout the copy.
 
+**Fold** draws a phrase as a triangle over its words. If the phrase moves,
+its copies fold with it. A phrase that something moves out of stays open,
+because its triangle would hide where the move starts. **Unfold** on the
+triangle's label brings the branches back.
+
+To hide a relation, tap its mark and choose **Hide relation**, or use
+the eye beside it under **More edits**, **Nodes and relations**. **Hide
+all** leaves the bare tree. Hidden relations stay in the analysis, and
+printed pages, exports and shared links follow what the copy shows.
+
 Select a label and use **Zoom to selection** to see it up close.
 Open **More edits** to find a node or relation in a list or to edit the
 current Stage Record. The italic statement above the record identifies

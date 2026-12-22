@@ -1,12 +1,14 @@
 import test from 'node:test';
+import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { IDBFactory } from 'fake-indexeddb';
 import { createTreeBankStore } from '../services/treeBankStore.ts';
 import { editableCopy, previousVersion, recordEdit, stepHistory, historyLimit, validateEdition } from '../services/annotations.ts';
-import { addRelation, editSource, renameNode, replaceRelation } from '../services/annotationEdits.ts';
+import { addRelation, editSource, foldPhrase, hideRelations, nodesOf, renameNode, replaceRelation } from '../services/annotationEdits.ts';
 import { shareTree, openFragment, shareFragment } from '../services/libraryShare.ts';
 import { syntaxTerms, matchBook } from '../components/library/search.ts';
 import { prepareReplay } from '../replay/prepareReplay.ts';
+import { shownDerivation } from '../replay/foldPhrases.ts';
 import { creditFor } from '../components/library/credit.ts';
 
 const mia = {id:'m',label:'D',children:[{id:'one',label:'N',word:'Mia',children:[]}],lineageId:'subject'};
@@ -28,8 +30,8 @@ test('a citation identifies an annotated copy even after its private history is 
   assert.match(creditFor(unknown), /Annotated copy · Model unrecorded/);
 });
 function replay(a) {
-  return prepareReplay({derivationStages:a.derivationStages, inputTokens:a.annotation.tokens, sentence:a.annotation.sentence,
-    includePlayback:true,placements:a.annotation.placements});
+  const {sentence,tokens}=a.annotation;
+  return prepareReplay({...shownDerivation(a,sentence,tokens), inputTokens:tokens, sentence, includePlayback:true});
 }
 const note = {id:'n', text:'Point at the object', x:23, y:8, width:200, stage:0, step:0, tip:{x:1,y:2,node:'two'}};
 test('annotation rename respects occurrence states, silent copies, homonyms and punctuation',()=>{
@@ -216,4 +218,66 @@ test('a copy rejects orphaned or duplicated marks, including marks in a restored
   const damaged=structuredClone(c.annotation);
   damaged.past[0].annotation.placements[0].relation=2;
   assert.throws(()=>validateEdition(damaged,c.derivationStages),/Invalid annotation/);
+});
+
+const farmer=JSON.parse(readFileSync(new URL('../public/farmer-tree.json',import.meta.url)));
+const farmerCopy=()=>editableCopy(farmer.analyses[0],'The farmer ate the pig.',farmer.inputTokens);
+const lastTree=a=>nodesOf(shownDerivation(a,a.annotation.sentence,a.annotation.tokens).derivationStages.at(-1));
+const everyRelation=a=>a.derivationStages.flatMap((s,stage)=>s.relations.map((_,relation)=>({stage,relation})));
+
+test('a triangle keeps the words of a phrase, wherever the phrase moves, and opens again unchanged',()=>{
+  const a=farmerCopy(), {playbackSteps:steps}=replay(a);
+  const folded=foldPhrase(a,'DP_farmer_high',steps);
+  const triangles=lastTree(folded).filter(n=>n.folded);
+  assert.deepEqual(triangles.map(n=>[n.id,n.word,!!n.silent]),
+    [['DP_farmer_high','The farmer',false],['DP_farmer','the farmer',true]]);
+  assert.ok(triangles.every(n=>!n.children?.length));
+  assert.deepEqual(folded.derivationStages,a.derivationStages);
+  const shown=replay(folded);
+  assert.ok(shown.playbackSteps.length<steps.length);
+  const mark=shown.relationRenderPlan.frames.flatMap(f=>f.items).find(i=>i.kind==='trajectory'&&i.sourceNodeId==='DP_farmer');
+  assert.equal(mark.targetNodeId,'DP_farmer_high');
+  const opened=foldPhrase(folded,'DP_farmer',shown.playbackSteps);
+  assert.equal(opened.annotation.folded,undefined);
+  assert.deepEqual(replay(opened).playbackSteps,steps);
+});
+
+test('a phrase something moves out of stays open',()=>{
+  const a=farmerCopy(), {playbackSteps:steps}=replay(a);
+  const verbPhrase=lastTree(a).find(n=>n.label==='VP').id;
+  assert.throws(()=>foldPhrase(a,verbPhrase,steps),/across a movement/);
+});
+
+test('hiding relations clears their marks and empty steps, keeps the structure they build, and undoes',()=>{
+  const a=farmerCopy(), before=replay(a);
+  const last=before.playbackSteps.length-1, stage=a.derivationStages.length-1;
+  const step=last-before.playbackSteps.findIndex(s=>s.replayFrameIndex===stage);
+  const noted={...a,annotation:{...a.annotation,notes:[{...note,tip:undefined,stage,step,single:true}]}};
+  const hidden=hideRelations(noted,everyRelation(a),true,before.playbackSteps);
+  const after=replay(hidden);
+  assert.deepEqual(after.relationRenderPlan.frames.flatMap(f=>f.items).filter(i=>i.anchorNodeIds?.length&&i.familyId!=='pf.realization'),[]);
+  assert.ok(after.playbackSteps.length<before.playbackSteps.length);
+  assert.deepEqual(lastTree(hidden).map(n=>n.id),lastTree(a).map(n=>n.id));
+  const [moved]=hidden.annotation.notes;
+  assert.equal(after.playbackSteps.filter(s=>s.replayFrameIndex===stage)[moved.step].operation,'StageRecord');
+  assert.deepEqual(hidden.derivationStages,a.derivationStages);
+  const shown=hideRelations(hidden,everyRelation(a),false,after.playbackSteps);
+  assert.equal(shown.annotation.hiddenRelations,undefined);
+  assert.deepEqual(replay(shown).playbackSteps,before.playbackSteps);
+  const undone=stepHistory(recordEdit(noted,hidden,'Hide relations'),'past');
+  assert.equal(undone.annotation.hiddenRelations,undefined);
+});
+
+test('triangles and hidden relations travel with a shared copy and must name real relations',async()=>{
+  const a=farmerCopy(), {playbackSteps:steps}=replay(a);
+  const b=recordEdit(a,hideRelations(foldPhrase(a,'DP_pig',steps),[{stage:0,relation:0}],true,steps),'Tidy');
+  validateEdition(b.annotation,b.derivationStages);
+  const tree=shareTree({entry:{sentence:a.annotation.sentence,framework:'minimalism'},bundle:{analyses:[b],inputTokens:farmer.inputTokens}},0);
+  const {annotation}=(await openFragment(await shareFragment(tree))).bundle.analyses[0];
+  assert.deepEqual([annotation.folded,annotation.hiddenRelations],[['DP_pig'],[{stage:0,relation:0}]]);
+  for(const change of [{hiddenRelations:[{stage:0,relation:9}]},{folded:[7]}])
+    assert.throws(()=>validateEdition({...b.annotation,...change},b.derivationStages),/Invalid annotation/);
+  // Removing an earlier relation moves the address of a hidden one.
+  const late=hideRelations(a,[{stage:4,relation:1}],true,steps);
+  assert.deepEqual(replaceRelation(late,4,0).annotation.hiddenRelations,[{stage:4,relation:0}]);
 });
