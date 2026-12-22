@@ -1,111 +1,145 @@
 // Runs one CI shard of `npm test`. CI passes the file list the shell expands for
 // `npm test`; every file is assigned to exactly one shard by a deterministic
 // greedy split over the weights below, so the shards together run that suite.
-//   node scripts/ciTestShard.mjs 2/6 tests/*.test.mjs          run shard 2 of 6
-//   node scripts/ciTestShard.mjs --list 2/6 tests/*.test.mjs   print its files
-//   node scripts/ciTestShard.mjs --check 6 tests/*.test.mjs    verify 6 shards partition the files
+//   node scripts/ciTestShard.mjs 2/8 tests/*.test.mjs          run shard 2 of 8
+//   node scripts/ciTestShard.mjs --list 2/8 tests/*.test.mjs   print its files
+//   node scripts/ciTestShard.mjs --check 8 tests/*.test.mjs    verify 8 shards partition the files
 import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 
-// Files run at once in a shard: one per vCPU of a CI runner. (`npm test` runs
-// six on a developer machine.)
-const CONCURRENCY = 4;
+// Files run at once in a shard. `npm test` runs six on a developer machine; a CI
+// runner's four vCPUs do about 2.5 cores of work, so a fourth file only slows
+// the other three.
+const CONCURRENCY = 3;
 
 // Approximate seconds of the files that take two or more. Every shard ends by
 // printing its own (scripts/testFileSeconds.mjs); copy them here when the shards
 // drift apart. Unlisted files weigh 1. Weights only balance the shards. A stale
 // or missing weight never drops a file.
 const WEIGHTS = new Map([
-  ['replayCorpusLayoutPart2.test.mjs', 38],
-  ['replayInvariants.test.mjs', 38],
-  ['replayCorpusLayoutPart3.test.mjs', 37],
-  ['replayCorpusLayoutPart4.test.mjs', 34],
-  ['replayCorpusLayoutPart1.test.mjs', 33],
-  ['spelloutContract.test.mjs', 31],
-  ['appBundleSplit.test.mjs', 20],
-  ['plaqueHoldPockets.test.mjs', 17],
-  ['closingPlaqueRoom.test.mjs', 15],
-  ['libraryCopy.test.mjs', 15],
-  ['offlineAuditPass.test.mjs', 14],
-  ['workspaceContinuity.test.mjs', 14],
-  ['visualInvariants.test.mjs', 13],
-  ['cameraInvariants.test.mjs', 12],
-  ['canopyCameraFit.test.mjs', 11],
-  ['movementLayout.test.mjs', 11],
-  ['replayCorpusComparator.test.mjs', 11],
-  ['stageCamera.test.mjs', 11],
-  ['plaqueLayoutJob.test.mjs', 10],
-  ['reviewWorkspaceBoundaries.test.mjs', 9],
-  ['currentRootLayout.test.mjs', 8],
-  ['plaquePlacement.test.mjs', 8],
-  ['plaqueReach.test.mjs', 8],
-  ['movementReceivingSlots.test.mjs', 7],
-  ['publicDisconnect.test.mjs', 7],
-  ['relationAnnotationPlacement.test.mjs', 7],
-  ['casePlaques.test.mjs', 6],
-  ['contractQualificationLiveReview.test.mjs', 6],
-  ['tier2ProviderFreeVerification.test.mjs', 6],
-  ['workspaceReservation.test.mjs', 6],
-  ['cameraCarryClosing.test.mjs', 5],
-  ['layoutSnapshot.test.mjs', 5],
-  ['plaqueGeometrySchedule.test.mjs', 5],
-  ['publicBackgroundParse.test.mjs', 5],
-  ['realizationDisplay.test.mjs', 5],
-  ['replayMotionContinuity.test.mjs', 5],
-  ['parseTicket.test.mjs', 4],
-  ['plaqueAvoidsRegions.test.mjs', 4],
-  ['replayLandingDependencies.test.mjs', 4],
-  ['serverStaleDist.test.mjs', 4],
-  ['workspaceConnectedMotion.test.mjs', 4],
-  ['nativePlaqueRendering.test.mjs', 3],
+  ['replayCorpusLayoutPart3.test.mjs', 80],
+  ['replayCorpusLayoutPart1.test.mjs', 75],
+  ['replayCorpusLayoutPart2.test.mjs', 72],
+  ['replayCorpusLayoutPart4.test.mjs', 71],
+  ['plaqueHoldPockets.test.mjs', 61],
+  ['replayInvariants.test.mjs', 57],
+  ['offlineAuditPass.test.mjs', 56],
+  ['closingPlaqueRoom.test.mjs', 55],
+  ['appBundleSplit.test.mjs', 54],
+  ['spelloutContract.test.mjs', 53],
+  ['libraryCopy.test.mjs', 48],
+  ['cameraInvariants.test.mjs', 38],
+  ['plaqueLayoutJob.test.mjs', 38],
+  ['movementLayout.test.mjs', 33],
+  ['replayCorpusComparator.test.mjs', 32],
+  ['workspaceContinuity.test.mjs', 32],
+  ['canopyCameraFit.test.mjs', 28],
+  ['contractQualificationLiveReview.test.mjs', 27],
+  ['reviewWorkspaceBoundaries.test.mjs', 27],
+  ['visualInvariants.test.mjs', 27],
+  ['currentRootLayout.test.mjs', 26],
+  ['relationAnnotationPlacement.test.mjs', 25],
+  ['plaqueReach.test.mjs', 24],
+  ['plaquePlacement.test.mjs', 23],
+  ['stageCamera.test.mjs', 22],
+  ['cameraCarryClosing.test.mjs', 21],
+  ['movementReceivingSlots.test.mjs', 21],
+  ['tier2ProviderFreeVerification.test.mjs', 19],
+  ['layoutSnapshot.test.mjs', 18],
+  ['realizationDisplay.test.mjs', 18],
+  ['plaqueGeometrySchedule.test.mjs', 17],
+  ['casePlaques.test.mjs', 14],
+  ['replayMotionContinuity.test.mjs', 12],
+  ['buildReplayReview.test.mjs', 11],
+  ['workspaceReservation.test.mjs', 11],
+  ['headMovementLanding.test.mjs', 10],
+  ['libraryScene.test.mjs', 10],
+  ['plaqueAvoidsRegions.test.mjs', 10],
+  ['relationOrderConstruction.test.mjs', 10],
+  ['anchorRails.test.mjs', 9],
+  ['nativePlaqueRendering.test.mjs', 9],
+  ['replayNamedAtlasRegressions.test.mjs', 9],
+  ['replayPreparation.test.mjs', 9],
+  ['workspaceConnectedMotion.test.mjs', 9],
+  ['contractQualificationReview.test.mjs', 8],
+  ['heldoutClaims.test.mjs', 8],
+  ['publicDisconnect.test.mjs', 8],
+  ['replayLandingDependencies.test.mjs', 8],
+  ['replayScreenshotRegressions.test.mjs', 8],
+  ['movementHostContinuity.test.mjs', 7],
+  ['realizationReplay.test.mjs', 7],
+  ['replayAtomicHeadOwnership.test.mjs', 7],
+  ['researchGeneration.test.mjs', 7],
+  ['treeViewport.test.mjs', 7],
+  ['workspaceComponentLifetime.test.mjs', 7],
+  ['failedOutputInspection.test.mjs', 6],
+  ['fallbackWordBrackets.test.mjs', 6],
+  ['movementEndpoints.test.mjs', 6],
+  ['publicBackgroundParse.test.mjs', 6],
+  ['replayRetainedParents.test.mjs', 6],
+  ['serverStaleDist.test.mjs', 6],
+  ['libraryLibrarian.test.mjs', 5],
+  ['parseTicket.test.mjs', 5],
+  ['replayStepInvariants.test.mjs', 5],
+  ['replayUnrecognizedMovement.test.mjs', 5],
+  ['replayWorkspace.test.mjs', 5],
+  ['treeNotation.test.mjs', 5],
+  ['bindingDomains.test.mjs', 4],
+  ['movementClauseRoles.test.mjs', 4],
+  ['movementDiagnosticOwnership.test.mjs', 4],
+  ['movementLandingEvidence.test.mjs', 4],
+  ['publicRequestPin.test.mjs', 4],
+  ['relationQualifiedAssignments.test.mjs', 4],
+  ['replayDisplayIdentity.test.mjs', 4],
+  ['sharedMovement.test.mjs', 4],
+  ['structuralMovement.test.mjs', 4],
+  ['treeLabelMeasure.test.mjs', 4],
+  ['workspaceAttachmentContinuity.test.mjs', 4],
+  ['workspaceHosts.test.mjs', 4],
+  ['agreementPaths.test.mjs', 3],
+  ['assignmentContinuity.test.mjs', 3],
+  ['bareLabelParity.test.mjs', 3],
+  ['browserVisualAudit.test.mjs', 3],
+  ['compoundAssignments.test.mjs', 3],
+  ['movementContext.test.mjs', 3],
+  ['nativePlaqueLayout.test.mjs', 3],
+  ['orchardAppParity.test.mjs', 3],
+  ['parseAdapterParity.test.mjs', 3],
+  ['privateArtifactModes.test.mjs', 3],
   ['providerTransport.test.mjs', 3],
-  ['relationOrderConstruction.test.mjs', 3],
-  ['replayAtomicHeadOwnership.test.mjs', 3],
-  ['replayNamedAtlasRegressions.test.mjs', 3],
-  ['researchGeneration.test.mjs', 3],
-  ['workspaceComponentLifetime.test.mjs', 3],
-  ['anchorRails.test.mjs', 2],
-  ['buildReplayReview.test.mjs', 2],
+  ['publicApp.test.mjs', 3],
+  ['recoveredMovement.test.mjs', 3],
+  ['relationDrawingRecovery.test.mjs', 3],
+  ['replayTiming.test.mjs', 3],
+  ['reviewRuntimeBuildRoot.test.mjs', 3],
+  ['specializedTrajectoryOwnership.test.mjs', 3],
+  ['tier2Paint.test.mjs', 3],
+  ['changedRelationReplay.test.mjs', 2],
   ['codexQualification.test.mjs', 2],
-  ['contractQualificationReview.test.mjs', 2],
-  ['fallbackWordBrackets.test.mjs', 2],
-  ['headMovementLanding.test.mjs', 2],
-  ['heldoutClaims.test.mjs', 2],
-  ['libraryLibrarian.test.mjs', 2],
-  ['libraryScene.test.mjs', 2],
-  ['movementEndpoints.test.mjs', 2],
-  ['movementHostContinuity.test.mjs', 2],
-  ['publicRequestPin.test.mjs', 2],
-  ['realizationReplay.test.mjs', 2],
-  ['relationQualifiedAssignments.test.mjs', 2],
-  ['replayPreparation.test.mjs', 2],
-  ['replayRetainedParents.test.mjs', 2],
-  ['replayScreenshotRegressions.test.mjs', 2],
-  ['replayStepInvariants.test.mjs', 2],
-  ['replayWorkspace.test.mjs', 2],
-  ['treeLabelMeasure.test.mjs', 2],
-  ['treeNotation.test.mjs', 2],
-  ['treeViewport.test.mjs', 2],
+  ['corpusArchiveManifest.test.mjs', 2],
+  ['expressParseAdmission.test.mjs', 2],
+  ['indexLetters.test.mjs', 2],
+  ['manualCodexApp.test.mjs', 2],
+  ['movementFirstCopyIdentity.test.mjs', 2],
+  ['nativeRelationContent.test.mjs', 2],
+  ['partsListContract.test.mjs', 2],
+  ['quantifierRaising.test.mjs', 2],
+  ['replayConstructionDependencies.test.mjs', 2],
+  ['sidewardMovement.test.mjs', 2],
+  ['workspaceClearance.test.mjs', 2],
 ]);
 
 const weight = file => WEIGHTS.get(path.basename(file)) ?? 1;
 
-// Node runs a shard's files in sorted order, so its heaviest file may start
-// last; a shard's cost is therefore its other files spread over the
-// concurrency, plus that heaviest file.
+// The runner is busy throughout a shard, so its files' seconds added up decide
+// how long it takes. The heaviest file goes first, each to the lightest shard.
 function assign(files, total) {
-  const shards = Array.from({ length: total }, () => ({ files: [], sum: 0, max: 0 }));
-  const cost = (sum, max) => (sum - max) / CONCURRENCY + max;
+  const shards = Array.from({ length: total }, () => ({ files: [], sum: 0 }));
   const ordered = [...new Set(files)].sort((a, b) => weight(b) - weight(a) || (a < b ? -1 : a > b ? 1 : 0));
   for (const file of ordered) {
-    const w = weight(file);
-    let best = shards[0];
-    for (const shard of shards) {
-      if (cost(shard.sum + w, Math.max(shard.max, w)) < cost(best.sum + w, Math.max(best.max, w))) best = shard;
-    }
-    best.files.push(file);
-    best.sum += w;
-    best.max = Math.max(best.max, w);
+    const lightest = shards.reduce((best, shard) => shard.sum < best.sum ? shard : best);
+    lightest.files.push(file);
+    lightest.sum += weight(file);
   }
   return shards.map(shard => shard.files.sort());
 }
