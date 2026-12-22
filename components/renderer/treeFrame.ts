@@ -8,7 +8,7 @@ import {
   indexHierarchyNodesByIdAndAliases,
   isSyntheticWorkspaceRootNode
 } from '../../replay/replayCanvas.ts';
-import type { MeasuredStageCoordinates } from '../../replay/stageCamera.ts';
+import type { FinishedPicture, MeasuredStageCoordinates } from '../../replay/stageCamera.ts';
 import { closesOnEntry, entryCarry } from '../../replay/stageCoordinates.ts';
 import {
   treeLayoutSize
@@ -24,7 +24,7 @@ import { type SyntaxNode } from '../../types.ts';
 import { revealPlaqueCollections } from '../collectionReveal.ts';
 import { guardViewCallback } from '../viewErrorHandling.ts';
 import { installCameraInteraction, updateScreenStableText, type CameraEffects } from './cameraInteraction.ts';
-import { deferredTreeMatrix, type CameraSession } from './cameraState.ts';
+import { deferredTreeMatrix, type CameraSession, type TreeObstacles } from './cameraState.ts';
 import { fitTreeCamera } from './frameCamera.ts';
 import { layoutReplayFrameTree, placeCanopy, type CanopyPlaces } from './frameTreeLayout.ts';
 import { createIdentityForestLight } from './identityLighting.ts';
@@ -45,8 +45,9 @@ interface FrameLayout {
   canopyPlaces: CanopyPlaces | null;
   treeDirection: TreeDirection;
   activePlaqueLayout: Map<number, PlaquePlacement>;
-  uiBounds: { top: number; right: number; bottom: number; headerBottom: number; panelTop: number };
+  uiBounds: TreeObstacles;
   stageCameraBounds: OverlayBounds | null;
+  finishedPicture: FinishedPicture | null;
   stagePlaqueContainmentBounds: OverlayBounds | null;
 }
 interface FrameReplay extends Pick<SyntaxDrawingContext,
@@ -117,6 +118,7 @@ export function drawTreeFrame({ layout, replay, relations, camera, lifecycle }: 
     activePlaqueLayout,
     uiBounds,
     stageCameraBounds,
+    finishedPicture,
     stagePlaqueContainmentBounds
   } = layout;
   const {
@@ -378,6 +380,7 @@ export function drawTreeFrame({ layout, replay, relations, camera, lifecycle }: 
         activeDerivationFrameIndex,
         uiBounds,
         stageCameraBounds,
+        finishedPicture,
         stagePlaqueContainmentBounds,
         completedReplayStep,
         g,

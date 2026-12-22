@@ -173,6 +173,16 @@ test('catalog: camera findings match their listed exceptions exactly', () => {
     { unexpected: [], exceeded: [], stale: [] });
 });
 
+test('control: content-placement judges a finished tree beside the Replay panel by the room the panel leaves', () => {
+  const control = traceOf(WHOSE), index = control.frames.length - 1, frame = control.frames[index];
+  assert(frame.panel, 'the record finishes beside the panel');
+  const pose = control.direct[index], found = (changed, moved = pose) => checkContentPlacement({ ...control, passes: [],
+    frames: control.frames.map((entry, i) => i === index ? { ...entry, ...changed } : entry),
+    direct: control.direct.map((entry, i) => i === index ? moved : entry) }).filter(finding => finding.frame === index + 1).map(finding => finding.subtype);
+  assert.deepEqual(found({}), []);
+  assert(found({}, translate(pose, -40, 40)).includes('behind-panel'));
+});
+
 /* Historical defect found by these checks: before PR #81, Prev inside a stage
  * entered with a retained view refit the camera to direct selection's pose.
  * Replayed on this layout, that refit stays flagged; keeping the stage's pose

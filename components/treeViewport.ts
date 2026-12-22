@@ -1,3 +1,4 @@
+import type { FinishedPicture } from '../replay/stageCamera.ts';
 import { paintedShift, type CarryOptions, type PaintedNodes } from '../replay/cameraCarry.ts';
 
 export type ViewportRect = { left: number; top: number; right: number; bottom: number };
@@ -148,19 +149,70 @@ export function containCamera(
   };
 }
 
+/** The least space kept between the tree and the canvas edge, header or panel. */
+const CANVAS_INSET = 16;
+
 /** Canvas-local space left by the measured header, Replay panel and app controls. */
 export function availableTreeViewport(
   width: number,
   height: number,
   obstacles: { headerBottom?: number; panelTop?: number; right?: number; bottom?: number } = {}
 ): ViewportRect {
-  const inset = 16;
+  const inset = CANVAS_INSET;
   return {
     left: inset,
     top: Math.min(height - inset, Math.max(inset, (obstacles.headerBottom ?? 0) + inset)),
     right: Math.max(inset, width - Math.max(inset, obstacles.right ?? 0)),
     bottom: Math.max(inset, Math.min(height - Math.max(inset, obstacles.bottom ?? 0), (obstacles.panelTop ?? height) - inset))
   };
+}
+
+/** The least enlargement worth leaving the space above the Replay panel for, and the
+ * scale (words about 20 px tall) past which a small tree gains nothing by growing. */
+const BESIDE_PANEL_GAIN = 1.1;
+const BESIDE_PANEL_SCALE = 0.36;
+
+/**
+ * The Replay panel stands in the canvas's lower left, and a right-branching tree
+ * leaves its own lower left empty. When Replay ends, fit such a tree around the
+ * panel, using the corner beside it, if that draws it at least
+ * `BESIDE_PANEL_GAIN` larger than its ordinary pose in the space above the
+ * panel (`above`), and no larger than `BESIDE_PANEL_SCALE`. Null keeps the
+ * ordinary fit: on a phone, where the panel spans the canvas, and for a tree
+ * with low material on its left.
+ *
+ * `box` is the painted picture. `corners` holds the lower-left corner of every
+ * mark in it, which alone decides whether the mark meets the panel.
+ */
+export function besidePanelFit(above: ViewportRect, height: number, controls: { bottom: number; panelRight?: number },
+  { box, corners }: FinishedPicture, ordinary: { x: number; y: number; k: number }) {
+  const view = { ...above, bottom: height - Math.max(CANVAS_INSET, controls.bottom) };
+  /** The part of the view the panel takes: everything below its top and left of its right edge. */
+  const panel = { top: above.bottom, right: (controls.panelRight ?? Infinity) + CANVAS_INSET };
+  if (panel.right >= view.right || view.bottom <= above.bottom) return null;
+  const width = Math.max(1, box.maxX - box.minX), depth = Math.max(1, box.maxY - box.minY);
+  const clear = ({ x, y, k }: { x: number; y: number; k: number }) =>
+    corners.every(point => y + point.y * k <= panel.top || x + point.x * k >= panel.right);
+  // The tree clears the panel at some size only if it does at the top right.
+  const topRight = (k: number) => ({ x: view.right - box.maxX * k, y: view.top - box.minY * k, k });
+  // An ordinary fit that leaves a curve behind the panel needs no gain to be left.
+  let low = ordinary.k * (clear(ordinary) ? BESIDE_PANEL_GAIN : 1);
+  let high = Math.min(BESIDE_PANEL_SCALE, (view.right - view.left) / width, (view.bottom - view.top) / depth);
+  if (low > high || !clear(topRight(low))) return null;
+  if (clear(topRight(high))) low = high;
+  else for (let round = 0; round < 24; round++) {
+    const middle = (low + high) / 2;
+    if (clear(topRight(middle))) low = middle; else high = middle;
+  }
+  // Settle towards the middle of the view as far as the panel allows, first left, then down.
+  const start = topRight(low);
+  const leftmost = Math.max(view.left - box.minX * low, ...corners
+    .filter(point => start.y + point.y * low > panel.top).map(point => panel.right - point.x * low));
+  const x = Math.min(start.x, Math.max(leftmost, (view.left + view.right - (box.minX + box.maxX) * low) / 2));
+  const lowest = Math.min(view.bottom - box.maxY * low, ...corners
+    .filter(point => x + point.x * low < panel.right).map(point => panel.top - point.y * low));
+  const y = Math.max(start.y, Math.min(lowest, (view.top + view.bottom - (box.minY + box.maxY) * low) / 2));
+  return { view, panel, pose: { x, y, k: low } };
 }
 
 /** Local Dislocation's before/after panel (realizationDrawing.ts): a fixed

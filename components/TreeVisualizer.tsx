@@ -126,7 +126,7 @@ const TreeVisualizer: React.FC<TreeVisualizerProps> = ({
   const containerRef = useRef<HTMLDivElement>(null);
   const replayHeaderRef = useRef<HTMLDivElement>(null);
   const replayPanelRef = useRef<HTMLDivElement>(null);
-  const [uiBounds, setUiBounds] = useState({ top: 0, right: 16, bottom: 16, headerBottom: 0, panelTop: Infinity });
+  const [uiBounds, setUiBounds] = useState({ top: 0, right: 16, bottom: 16, headerBottom: 0, panelTop: Infinity, panelRight: Infinity });
   const ownManualCameraRef = useRef<TreeCameraState | null>(null);
   const manualCameraRef = manualCameraState ?? ownManualCameraRef;
   const autoCameraRef = useRef<AutoCameraState | null>(null);
@@ -482,6 +482,7 @@ const TreeVisualizer: React.FC<TreeVisualizerProps> = ({
     measureTreeLabel, treeDirection]);
   const stageCameraBounds = stageCameraFit?.bounds ?? null;
   const stagePlaqueContainmentBounds = stageCameraFit?.containment ?? null;
+  const finishedPicture = stageCameraFit?.picture ?? null;
   useLayoutEffect(() => {
     const container = containerRef.current;
     if (!container) return;
@@ -493,7 +494,7 @@ const TreeVisualizer: React.FC<TreeVisualizerProps> = ({
       const settler = viewportSettlerRef.current, settled = settler?.committed;
       if (framePaintedRef.current && (settler?.pending || !settled
         || Math.abs(container.clientWidth - settled.width) >= 1 || Math.abs(container.clientHeight - settled.height) >= 1)) return;
-      const next = { top: 0, right: 16, bottom: 16, headerBottom: 0, panelTop: Infinity };
+      const next = { top: 0, right: 16, bottom: 16, headerBottom: 0, panelTop: Infinity, panelRight: Infinity };
       controls.forEach((element) => {
         if (element.getAttribute('aria-hidden') === 'true' || !element.getClientRects().length) return;
         const rect = element.getBoundingClientRect();
@@ -502,7 +503,8 @@ const TreeVisualizer: React.FC<TreeVisualizerProps> = ({
         if (element.dataset.babelTreeControls === 'top') next.top = Math.max(next.top, rect.bottom - canvas.top + 12);
       });
       next.headerBottom = replayHeaderRef.current ? replayHeaderRef.current.getBoundingClientRect().bottom - canvas.top : 0;
-      next.panelTop = replayPanelRef.current ? replayPanelRef.current.getBoundingClientRect().top - canvas.top : Infinity;
+      const panel = replayPanelRef.current?.getBoundingClientRect();
+      if (panel) Object.assign(next, { panelTop: panel.top - canvas.top, panelRight: panel.right - canvas.left });
       setUiBounds(previous => Object.keys(next).every(key => Math.abs(next[key as keyof typeof next] - previous[key as keyof typeof next]) < 0.5 || next[key as keyof typeof next] === previous[key as keyof typeof next]) ? previous : next);
     }, reportViewError);
     const observer = new ResizeObserver(measure);
@@ -686,6 +688,7 @@ const TreeVisualizer: React.FC<TreeVisualizerProps> = ({
         activePlaqueLayout,
         uiBounds: frameViewport.bounds,
         stageCameraBounds,
+        finishedPicture,
         stagePlaqueContainmentBounds
       }, replay: {
         activeStepIndex,
@@ -759,6 +762,7 @@ const TreeVisualizer: React.FC<TreeVisualizerProps> = ({
     canvasData,
     currentReplayUsesFutureLayoutScaffold,
     stageCameraBounds,
+    finishedPicture,
     stagePlaqueContainmentBounds,
     stagePlaqueLayout,
     activePlaqueLayout,

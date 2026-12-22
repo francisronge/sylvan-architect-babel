@@ -5,7 +5,7 @@ import type { CategoryTextMeasure } from '../categoryTextLayout.ts';
 import { treeInkObstacles, type TreeInkTextMeasure } from '../treeInkGeometry.ts';
 import type { TreeLabelMeasure, TreeLabelRuns } from '../treeLabelRuns.ts';
 import { RELATION_LANES_BELOW_DEEPEST_NODE, SHELL_ATTACHMENT_CLEARANCE, TERMINAL_ATTACHMENT_Y, TRAJECTORY_ROUTES } from '../rendererMetrics.ts';
-import type { PlanPositionProvider } from './boundGeometry.ts';
+import type { BoundTrajectory, PlanPositionProvider } from './boundGeometry.ts';
 import { bindRelationPlanFrame } from './geometryBinding.ts';
 import { sampleCubic, sampleQuadratic } from './markGeometry.ts';
 import type { PlaqueRect } from './plaquePlacement.ts';
@@ -42,6 +42,13 @@ export function stagePositionProvider(byId: Map<string, Node>): PlanPositionProv
   };
 }
 
+/** Points along a movement path as the renderer draws it. */
+export const trajectoryPoints = (path: BoundTrajectory) => path.route === 'cubic' && path.control2
+  ? sampleCubic(path.start, path.control, path.control2, path.end, 32)
+  : path.route === 'orthogonal' ? [path.start, { x: path.start.x, y: path.control.y },
+    { x: path.end.x, y: path.control.y }, path.end]
+    : sampleQuadratic(path.start, path.control, path.end, 32);
+
 /** The plaque obstacles of a stage's trajectory items over one scene's syntax
  * (`byId`): the trajectory binder's actual paths, sampled into boxes.
  * `labelBoxes`, the scene's treeLabelBoxes, lets a bowed route choose its side. */
@@ -58,11 +65,7 @@ export function trajectoryPlaqueObstacles(plan: RelationRenderPlan, stageIndex: 
   });
   for (const path of bound.primitives) {
     if (path.type !== 'trajectory-path') continue;
-    const points = path.route === 'cubic' && path.control2
-      ? sampleCubic(path.start, path.control, path.control2, path.end, 32)
-      : path.route === 'orthogonal' ? [path.start, { x: path.start.x, y: path.control.y },
-        { x: path.end.x, y: path.control.y }, path.end]
-        : sampleQuadratic(path.start, path.control, path.end, 32);
+    const points = trajectoryPoints(path);
     points.slice(1).forEach((point, i) => obstacles.push({
       x: Math.min(points[i].x, point.x) - 5, y: Math.min(points[i].y, point.y) - 5,
       width: Math.abs(point.x - points[i].x) + 10, height: Math.abs(point.y - points[i].y) + 10, trajectory: true,

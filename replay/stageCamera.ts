@@ -6,8 +6,8 @@ import { paintedShift, type PaintedNodes } from './cameraCarry.ts';
 import { argumentSharingDomainEllipse, argumentSharingEllipseBounds } from './relations/argumentSharingGeometry.ts';
 import { bindingDomainTreeRect, bindingEllipseBounds, sceneBindingDomainEllipse } from './relations/bindingDomainGeometry.ts';
 import { bindRelationPlanFrame } from './relations/geometryBinding.ts';
-import { stagePositionProvider, trajectoryPlaqueObstacles, treeLabelBoxes } from './relations/trajectoryObstacles.ts';
-import { boundOverlayBounds, quadraticRouteBounds, type OverlayBounds } from './relations/geometryBounds.ts';
+import { stagePositionProvider, trajectoryPlaqueObstacles, trajectoryPoints, treeLabelBoxes } from './relations/trajectoryObstacles.ts';
+import { boundOverlayBounds, quadraticRouteBounds, TRAJECTORY_CLEARANCE, type OverlayBounds } from './relations/geometryBounds.ts';
 import { controlPlaqueObstacles } from './relations/controlPlaqueSpace.ts';
 import { predicationPlaqueObstacles } from './relations/predicationPlaqueSpace.ts';
 import { nativePlaqueFootprints, nativePlaqueObstacles } from './relations/nativePlaqueSpace.ts';
@@ -1616,6 +1616,8 @@ type StageCameraInput = StageLayoutInput & {
   coordinates?: MeasuredStageCoordinates;
   /** A completed Replay fits its present drawing, without earlier source positions. */
   stepIndex?: number;
+  /** Collects the painted extent of everything the bounds measure. */
+  picture?: PictureExtent;
   includeOverlays?: boolean; includePlaques?: boolean; includeDomainEnclosures?: boolean; plaqueLayout?: Map<number, PlaquePlacement>; plaqueSchedule?: ReplayPlaqueSchedule
 };
 
@@ -1635,6 +1637,27 @@ export function buildStageCameraBounds(input: StageCameraInput): OverlayBounds |
     minX: Math.min(...bounds.map(bounds => bounds.minX)), minY: Math.min(...bounds.map(bounds => bounds.minY)),
     maxX: Math.max(...bounds.map(bounds => bounds.maxX)), maxY: Math.max(...bounds.map(bounds => bounds.maxY))
   } : null;
+}
+
+/** The painted extent of the finished picture, without the shared camera margin,
+ * and its lower-left corners. Only a corner with nothing both lower and further
+ * left can meet the Replay panel, so only those are kept. */
+export type FinishedPicture = { box: OverlayBounds; corners: readonly { x: number; y: number }[] };
+type PictureExtent = ReturnType<typeof createPictureExtent>;
+function createPictureExtent() {
+  let corners: { x: number; y: number }[] = [];
+  const box = { minX: Infinity, minY: Infinity, maxX: -Infinity, maxY: -Infinity };
+  return {
+    box,
+    corners: () => corners,
+    add({ minX, minY, maxX, maxY }: OverlayBounds) {
+      box.minX = Math.min(box.minX, minX); box.minY = Math.min(box.minY, minY);
+      box.maxX = Math.max(box.maxX, maxX); box.maxY = Math.max(box.maxY, maxY);
+      if (corners.some(corner => corner.x <= minX && corner.y >= maxY)) return;
+      corners = corners.filter(corner => corner.x < minX || corner.y > maxY);
+      corners.push({ x: minX, y: maxY });
+    }
+  };
 }
 
 /** Families whose accepted composition fits the tree first: their stage camera
@@ -1659,7 +1682,20 @@ export type StageCameraFitInput = Omit<StageCameraInput, 'includeOverlays' | 'in
   plaqueSchedule: ReplayPlaqueSchedule;
 };
 
-export type StageCameraFit = { bounds: OverlayBounds | null; containment: OverlayBounds | null };
+export type StageCameraFit = { bounds: OverlayBounds | null; containment: OverlayBounds | null;
+  /** What the completed Replay paints, for `besidePanelFit`; null during playback
+   * and for a stage with marks outside MEASURED_MARKS. */
+  picture: FinishedPicture | null };
+
+/** The marks whose painted extent is known before they are drawn. Every other mark
+ * is measured from the drawn tree, so a stage that has one keeps its ordinary fit. */
+const MEASURED_MARKS: ReadonlySet<string> = new Set(['trajectory', 'fallback', 'coindex',
+  'node-plaque/theta-grid', 'node-plaque/feature', 'node-plaque/realization', 'node-badges/theta-role', 'node-badges/gap-notation',
+  'directed-path/case-assignment', 'directed-path/case-agree',
+  'undirected-link/pair-merge', 'undirected-link/predication', 'undirected-link/feature-sharing']);
+const isMeasuredMark = (item: RelationPlanItem) => MEASURED_MARKS.has(item.kind === 'node-plaque' ? `${item.kind}/${item.plaqueStyle}`
+  : item.kind === 'node-badges' ? `${item.kind}/${item.badgeStyle}` : item.kind === 'directed-path' ? `${item.kind}/${item.pathStyle}`
+    : item.kind === 'undirected-link' ? `${item.kind}/${item.linkStyle}` : item.kind);
 
 /** The stage camera Replay fits: its bounds, plus the containment of plaques and
  * domain enclosures (binding ellipses, argument-sharing ovals) that tree-first
@@ -1668,22 +1704,24 @@ export type StageCameraFit = { bounds: OverlayBounds | null; containment: Overla
  * Normalization accepts an empty workspace before the final stage; it has no
  * syntax to frame, so it contributes no bounds and the ordinary fit applies. */
 export function buildStageCameraFit({ completedCanvas, ...rest }: StageCameraFitInput): StageCameraFit {
-  if (!completedCanvas) return { bounds: null, containment: null };
+  if (!completedCanvas) return { bounds: null, containment: null, picture: null };
   const input = { ...rest, completedCanvas };
   const items = input.plan?.frames[input.stageIndex]?.items ?? [];
   const treeFirst = isTreeFirstComposition(items);
   const common = { ...input, plaqueLayout: selectReplayPlaqueLayout(input.plaqueSchedule, input.stageIndex) };
-  const bounds = buildStageCameraBounds({ ...common, includeOverlays: !treeFirst });
-  const containment = bounds && (treeFirst || items.some(item => item.kind === 'binding-domain'))
-    ? buildStageCameraBounds({ ...common, includeOverlays: false, includePlaques: true, includeDomainEnclosures: true })
+  const picture = input.stepIndex !== undefined && items.every(isMeasuredMark) ? createPictureExtent() : undefined;
+  const contained = treeFirst || items.some(item => item.kind === 'binding-domain');
+  const bounds = buildStageCameraBounds({ ...common, picture: contained ? undefined : picture, includeOverlays: !treeFirst });
+  const containment = bounds && contained
+    ? buildStageCameraBounds({ ...common, picture, includeOverlays: false, includePlaques: true, includeDomainEnclosures: true })
     : null;
-  return { bounds, containment };
+  return { bounds, containment, picture: bounds && picture ? { box: picture.box, corners: picture.corners() } : null };
 }
 
 function measureStageCameraBounds({ steps, stageIndex, completedCanvas, plan, width, height, layoutGroups, direction = 'ltr',
   abstractionMode = false, protectedNodeIds = new Set<string>(), includeOverlays = true,
   includePlaques = includeOverlays, includeDomainEnclosures = false,
-  plaqueLayout, plaqueSchedule, coordinates, measureCategoryText, measureTreeInk, treeLabelRuns, measureTreeLabel, measurePlaqueText, stepIndex }: StageCameraInput): OverlayBounds | null {
+  plaqueLayout, plaqueSchedule, coordinates, measureCategoryText, measureTreeInk, treeLabelRuns, measureTreeLabel, measurePlaqueText, stepIndex, picture }: StageCameraInput): OverlayBounds | null {
   let bounds: OverlayBounds | null = null;
   const include = (next: OverlayBounds | null) => {
     if (!next) return;
@@ -1692,6 +1730,8 @@ function measureStageCameraBounds({ steps, stageIndex, completedCanvas, plan, wi
       maxX: Math.max(bounds.maxX, next.maxX), maxY: Math.max(bounds.maxY, next.maxY)
     } : { ...next };
   };
+  /** Measure a mark whose bounds are also its painted extent. */
+  const includeMark = (next: OverlayBounds | null) => { include(next); if (next) picture?.add(next); };
   const input = { steps, stageIndex, completedCanvas, plan, width, height, direction, abstractionMode, protectedNodeIds, layoutGroups, measureCategoryText, measureTreeInk, treeLabelRuns, measureTreeLabel };
   const schedule = includePlaques ? plaqueSchedule ?? (plaqueLayout ? undefined : buildReplayPlaqueSchedule(input, coordinates)) : undefined;
   const fallbackPlacements = includePlaques ? plaqueLayout ?? schedule?.stages[stageIndex] ?? new Map() : new Map();
@@ -1714,7 +1754,7 @@ function measureStageCameraBounds({ steps, stageIndex, completedCanvas, plan, wi
     const stepLayouts = includePlaques && schedule ? new Set(stepIndices.map(index => selectReplayPlaqueLayout(schedule, stageIndex, index))) : new Set([placements]);
     stepLayouts.delete(placements);
     [projectedPlaques, ...[...stepLayouts].map(layout => projectPlaqueLayout(layout, id => byId.get(id) ?? null))]
-      .forEach(layout => layout.forEach(rect => include({
+      .forEach(layout => layout.forEach(rect => includeMark({
         minX: rect.x - PLAQUE_FIT_MARGIN, maxX: rect.x + rect.width + PLAQUE_FIT_MARGIN,
         minY: rect.y - PLAQUE_FIT_MARGIN, maxY: rect.y + rect.height + PLAQUE_FIT_MARGIN
       })));
@@ -1729,6 +1769,7 @@ function measureStageCameraBounds({ steps, stageIndex, completedCanvas, plan, wi
     // it only where a painted label exceeds that margin, preserving short-label fits.
     const labels = treeLabelRuns?.get(steps[stepIndices[0]].replayCanvasData!);
     for (const rect of treeInkObstacles(fitNodes, measureCategoryText, measureTreeInk, false, labels, measureTreeLabel)) {
+      picture?.add({ minX: rect.x, minY: rect.y, maxX: rect.x + rect.width, maxY: rect.y + rect.height });
       if (!rect.connectorAttachment) continue;
       include({ minX: rect.x + STAGE_CAMERA_PADDING.x, maxX: rect.x + rect.width - STAGE_CAMERA_PADDING.x,
         minY: rect.y + STAGE_CAMERA_PADDING.y, maxY: rect.y + rect.height - STAGE_CAMERA_PADDING.y });
@@ -1757,12 +1798,12 @@ function measureStageCameraBounds({ steps, stageIndex, completedCanvas, plan, wi
       || item.kind === 'directed-path' && item.pathStyle === 'dependent-case')) {
       // Fixed native plaques: the measured footprint allocation reserves for them.
       nativePlaqueFootprints(items, fitNodes, { measureCategoryText, measureTreeInk,
-        labels: sceneLabelRuns({ steps, completedCanvas, treeLabelRuns }, stepIndices), measureTreeLabel, measurePlaqueText }).forEach(rect => include({
+        labels: sceneLabelRuns({ steps, completedCanvas, treeLabelRuns }, stepIndices), measureTreeLabel, measurePlaqueText }).forEach(rect => includeMark({
         minX: rect.x - PLAQUE_FIT_MARGIN, maxX: rect.x + rect.width + PLAQUE_FIT_MARGIN,
         minY: rect.y - PLAQUE_FIT_MARGIN, maxY: rect.y + rect.height + PLAQUE_FIT_MARGIN
       }));
     }
-    if (!includeOverlays || !plan) continue;
+    if (!plan || !includeOverlays && !picture) continue;
     const positionFor = stagePositionProvider(byId);
     const maxY = d3.max(fitNodes, node => node.y) ?? 0;
     // Bounds reserve all stage marks at nominal scale, never reading the live DOM or camera.
@@ -1775,6 +1816,25 @@ function measureStageCameraBounds({ steps, stageIndex, completedCanvas, plan, wi
       railBaseY: maxY + RELATION_LANES_BELOW_DEEPEST_NODE.railBase, direction,
       hasExistingGapNotation: (id, text) => isOwnNodeNotation(byId.get(id)?.data, text)
     });
+    if (picture) {
+      for (const primitive of bound.primitives) {
+        const clearance = TRAJECTORY_CLEARANCE;
+        if (primitive.type === 'trajectory-path') trajectoryPoints(primitive).forEach(({ x, y }) =>
+          picture.add({ minX: x - clearance, minY: y - clearance, maxX: x + clearance, maxY: y + clearance }));
+        else if (primitive.type !== 'plaque') {
+          const extent = boundOverlayBounds({ ...bound, primitives: [primitive] }, { markerScale: 1 });
+          if (extent) picture.add(extent);
+        }
+      }
+      // Marks painted after the fit, by the space label placement keeps for them.
+      const ink = { measureCategoryText, measureTreeInk, measureTreeLabel, measurePlaqueText,
+        labels: sceneLabelRuns({ steps, completedCanvas, treeLabelRuns }, stepIndices) };
+      for (const { x, y, width, height } of [...predicationPlaqueObstacles(items, fitNodes, ink),
+        ...nativePlaqueObstacles(items, fitNodes, ink),
+        ...plaqueCollectionConnectorObstacles(fitNodes, projectedPlaques), ...plaqueCaseConnectorObstacles(items, fitNodes, projectedPlaques)])
+        picture.add({ minX: x, minY: y, maxX: x + width, maxY: y + height });
+    }
+    if (!includeOverlays) continue;
     // The shared stage allocation above owns plaque extents, not their legacy anchor-relative estimates.
     include(boundOverlayBounds({ ...bound, primitives: bound.primitives.filter(primitive => primitive.type !== 'plaque') }, { markerScale: 1 }));
     // A movement curve fits the tree first (boundOverlayBounds leaves it out), so

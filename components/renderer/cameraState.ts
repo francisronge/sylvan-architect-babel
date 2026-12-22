@@ -31,7 +31,9 @@ export type AutoCameraState = TreeCameraState & {
  * or leave without resizing it. The Replay panel stands on the console, so its
  * top follows one measurement later; its height is fixed by the canvas
  * (styles.css), so the top never moves with a step's text. */
-export type CameraControlBounds = { top: number; right: number; bottom: number; panelTop: number };
+export type CameraControlBounds = { top: number; right: number; bottom: number; panelTop: number; panelRight?: number };
+/** The measured controls and Replay header around the tree, in canvas pixels. */
+export type TreeObstacles = CameraControlBounds & { headerBottom: number };
 
 /** Retained camera interaction state for one mounted tree, shared across frame draws. */
 export interface CameraSession {

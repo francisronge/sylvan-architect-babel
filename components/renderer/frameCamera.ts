@@ -8,19 +8,21 @@ import type { RelationRenderPlan } from '../../replay/relations/renderPlan.ts';
 import { getNodeId } from '../../replay/displayIdentity.ts';
 import { CAMERA_ZOOM, isCompactViewport, LEAF_INK_EXTENT_Y } from '../../replay/rendererMetrics.ts';
 import {
-  STAGE_CAMERA_PADDING
+  STAGE_CAMERA_PADDING, type FinishedPicture
 } from '../../replay/stageCamera.ts';
 import { type SyntaxNode } from '../../types.ts';
-import { availableTreeViewport, detachedPanelFitViewport, linearizationViewport, LOCAL_DISLOCATION_PANEL, type ViewportRect } from '../treeViewport.ts';
+import { availableTreeViewport, besidePanelFit, detachedPanelFitViewport, linearizationViewport, LOCAL_DISLOCATION_PANEL, type ViewportRect } from '../treeViewport.ts';
 import { createFittedCamera } from './cameraFitting.ts';
-import type { CameraSession } from './cameraState.ts';
+import type { CameraSession, TreeObstacles } from './cameraState.ts';
 import type { DrawingLayer } from './drawingContext.ts';
 
 interface FrameCameraLayout {
   relationRenderPlan: RelationRenderPlan | null;
   activeDerivationFrameIndex: number;
-  uiBounds: { top: number; right: number; bottom: number; headerBottom: number; panelTop: number };
+  uiBounds: TreeObstacles;
   stageCameraBounds: OverlayBounds | null;
+  /** What the completed Replay paints (buildStageCameraFit). */
+  finishedPicture?: FinishedPicture | null;
   stagePlaqueContainmentBounds: OverlayBounds | null;
   completedReplayStep: number | undefined;
   g: DrawingLayer;
@@ -69,6 +71,11 @@ function fitStageBounds(bounds: OverlayBounds, view: ViewportRect, minimumScale:
   };
 }
 
+/** The completed Replay's fit around the panel (`besidePanelFit`), judged against its ordinary pose. */
+export const finishedTreeFit = (picture: FinishedPicture | null | undefined, bounds: OverlayBounds | null, view: ViewportRect,
+  height: number, controls: TreeObstacles) =>
+  picture && bounds ? besidePanelFit(view, height, controls, picture, fitStageBounds(bounds, view, 0)) : null;
+
 /** A Replay stage showing Local Dislocation's panel fits its tree where the
  * panel keeps a clear place (`detachedPanelFitViewport`). */
 function localDislocationFitViewport(relationRenderPlan: RelationRenderPlan | null, stageIndex: number,
@@ -88,6 +95,7 @@ export function fitTreeCamera({ session, layout }: { session: CameraSession; lay
     activeDerivationFrameIndex,
     uiBounds,
     stageCameraBounds,
+    finishedPicture,
     stagePlaqueContainmentBounds,
     completedReplayStep,
     g,
@@ -105,11 +113,12 @@ export function fitTreeCamera({ session, layout }: { session: CameraSession; lay
   const minimumInitialScale = !session.animated ? 0
     : CAMERA_ZOOM.minimumFitScale[compactViewport || hasCyclicLinearizationPlate ? 'compact' : 'regular'];
   const treeViewport = treeFitViewport(relationRenderPlan, activeDerivationFrameIndex, availableTreeViewport(containerWidth, containerHeight, uiBounds));
+  const besidePanel = finishedTreeFit(finishedPicture, stageCameraBounds, treeViewport, containerHeight, uiBounds);
   const {
     left: fitLeft, right: fitRight, top: fitTop, bottom: fitBottom
-  } = session.animated
+  } = besidePanel?.view ?? (session.animated
     ? localDislocationFitViewport(relationRenderPlan, activeDerivationFrameIndex, stageCameraBounds, treeViewport, minimumInitialScale)
-    : treeViewport;
+    : treeViewport);
   // Retained framing must protect the same label margin as a fresh Fit.
   const stageFitContainmentBounds = stageCameraBounds ? {
     minX: Math.min(stagePlaqueContainmentBounds?.minX ?? Infinity, stageCameraBounds.minX - STAGE_CAMERA_PADDING.x),
@@ -119,7 +128,7 @@ export function fitTreeCamera({ session, layout }: { session: CameraSession; lay
   } : null;
   const { applyFittedCamera } = createFittedCamera({
     session, layout: {
-      stagePlaqueContainmentBounds,
+      stagePlaqueContainmentBounds: besidePanel ? null : stagePlaqueContainmentBounds,
       stageFitContainmentBounds,
       fitLeft,
       fitRight,
@@ -131,12 +140,16 @@ export function fitTreeCamera({ session, layout }: { session: CameraSession; lay
       stageIndex: activeDerivationFrameIndex,
       closesOnEntry,
       heldOnEntry,
-      controls: { top: uiBounds.top, right: uiBounds.right, bottom: uiBounds.bottom, panelTop: uiBounds.panelTop },
+      controls: { top: uiBounds.top, right: uiBounds.right, bottom: uiBounds.bottom, panelTop: uiBounds.panelTop, panelRight: uiBounds.panelRight },
       paintedNodes: new Map(visibleNodes.map(node => [getNodeId(node),
         { x: node.x, y: node.y, parentId: node.parent ? getNodeId(node.parent) : null }]))
     }
   });
   const fitToRenderedBounds = () => {
+    if (besidePanel) {
+      applyFittedCamera(d3.zoomIdentity.translate(besidePanel.pose.x, besidePanel.pose.y).scale(besidePanel.pose.k));
+      return true;
+    }
     if (derivationFrameFitNodes && derivationFrameFitNodes.length > 0) {
       const minNodeX = stageCameraBounds?.minX ?? Math.min(
         d3.min(derivationFrameFitNodes, (node) => node.x) ?? 0,
