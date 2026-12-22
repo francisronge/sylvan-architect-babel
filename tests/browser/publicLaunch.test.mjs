@@ -61,12 +61,37 @@ describe('public launch screens', () => {
           });
           const submit = async (text = sentence) => {
             const box = page.getByRole('textbox', { name: 'Sentence to analyze' });
+            // In WebKit, Playwright can drop the text before the page receives it.
+            // Send it again only then: a box that received it must keep it.
+            await box.evaluate(node => {
+              delete node.dataset.received;
+              node.addEventListener('input', () => { node.dataset.received = 'true'; }, { once: true });
+            });
             await box.fill(text);
-            assert.equal(await box.inputValue(), text, 'the box shows the typed sentence');
+            if (!await box.getAttribute('data-received')) await box.fill(text);
+            assert.equal(await box.inputValue(), text, 'the box keeps the typed sentence');
             await page.getByRole('button', { name: 'Analyze sentence', exact: true }).click();
           };
           await run(page, state, submit);
         } finally { await page.close(); }
+      });
+
+      check('the loading mark stays until the tree is laid out', async (page, state, submit) => {
+        await page.addInitScript(() => {
+          const laidOut = new Promise(resolve => { window.finishLayout = resolve; });
+          window.Worker = class extends Worker {
+            constructor(url, options) { super(url, options); this.lays = String(url).includes('plaqueLayout'); }
+            set onmessage(handle) { super.onmessage = this.lays ? event => laidOut.then(() => handle(event)) : handle; }
+          };
+        });
+        await page.goto('https://babel.test/');
+        await submit();
+        await page.getByRole('slider').waitFor();
+        const mark = page.getByRole('status', { name: 'Loading' });
+        await mark.waitFor();
+        await page.evaluate(() => window.finishLayout());
+        await page.locator('.node-group').first().waitFor();
+        assert.equal(await mark.count(), 0);
       });
 
       check('a hidden result saves immediately and starts playing on return', async (page, state, submit) => {

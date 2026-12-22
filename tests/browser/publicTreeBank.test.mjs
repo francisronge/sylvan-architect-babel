@@ -529,7 +529,7 @@ const assertRoomPaints = async room => {
 test('the catalogue stays over the well after closing, looking down and coming back upstairs', { timeout: 120_000 }, async () => {
   const browser = await chromium.launch({ headless: true, args: ['--enable-unsafe-swiftshader'] });
   try {
-    const context = await browser.newContext({ viewport: { width: 980, height: 720 }, reducedMotion: 'reduce' });
+    const context = await browser.newContext({ viewport: { width: 680, height: 530 }, reducedMotion: 'reduce' });
     const page = await context.newPage();
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));

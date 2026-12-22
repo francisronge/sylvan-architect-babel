@@ -35,6 +35,7 @@ import { drawTreeFrame } from './renderer/treeFrame.ts';
 import { paintTreeNotes } from './annotations/noteInk';
 import type { Annotation } from '../services/annotations.ts';
 import ReplayPanel, { type ReplayKeep } from './ReplayPanel';
+import LoadingMark from './LoadingMark';
 import ReplayGrowthMark from './ReplayGrowthMark';
 import { replayGrowthLevel } from '../replay/replayPanel.ts';
 import { createTreeInkTextMeasure } from './treeInkTextMeasure';
@@ -1015,7 +1016,9 @@ const TreeVisualizer: React.FC<TreeVisualizerProps> = ({
         {plaqueLayoutError || missingReplayCoordinates ? <div role="alert" className="text-center text-emerald-100">
           <p>Could not lay out this tree.</p>
           <button type="button" onClick={retryPlaqueLayout} className="mt-3 underline">Retry</button>
-        </div> : null}
+        </div> : printTarget !== 'paper' && <div role="status" aria-label="Loading">
+          <div className="babel-preparation-mark"><LoadingMark compact /></div>
+        </div>}
       </div>}
       <svg
         ref={svgRef}

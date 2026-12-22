@@ -594,6 +594,9 @@ Constrain images and videos to the parent width and preserve their intrinsic asp
 :where(.babel-render-mount) .inset-0 {
   inset: 0px;
 }
+:where(.babel-render-mount) .inset-\[-150\%\] {
+  inset: -150%;
+}
 :where(.babel-render-mount) .inset-y-0 {
   top: 0px;
   bottom: 0px;
@@ -1394,6 +1397,9 @@ Constrain images and videos to the parent width and preserve their intrinsic asp
 :where(.babel-render-mount) .bg-white\/\[0\.08\] {
   background-color: rgb(255 255 255 / 0.08);
 }
+:where(.babel-render-mount) .bg-\[radial-gradient\(closest-side\2c rgba\(16\2c 185\2c 129\2c 0\.12\)\2c transparent\)\] {
+  background-image: radial-gradient(closest-side,rgba(16,185,129,0.12),transparent);
+}
 :where(.babel-render-mount) .fill-amber-400 {
   fill: #fbbf24;
 }
@@ -1837,11 +1843,6 @@ Constrain images and videos to the parent width and preserve their intrinsic asp
 :where(.babel-render-mount) .shadow-\[0_0_0_4px_rgba\(167\2c 243\2c 208\2c 0\.15\)\] {
   --tw-shadow: 0 0 0 4px rgba(167,243,208,0.15);
   --tw-shadow-colored: 0 0 0 4px var(--tw-shadow-color);
-  box-shadow: var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow);
-}
-:where(.babel-render-mount) .shadow-\[0_0_100px_rgba\(16\2c 185\2c 129\2c 0\.2\)\] {
-  --tw-shadow: 0 0 100px rgba(16,185,129,0.2);
-  --tw-shadow-colored: 0 0 100px var(--tw-shadow-color);
   box-shadow: var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow);
 }
 :where(.babel-render-mount) .shadow-\[0_0_15px_\#10b981\] {
