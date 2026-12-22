@@ -144,7 +144,7 @@ export function Press({saved,step=Number.MAX_SAFE_INTEGER,paper=false,ready,fail
       frame=0;
       if(done)return;
       const error=holder.querySelector('[role="alert"]');
-      if(error){done=true;fail(error.textContent||'Could not draw this tree.');return;}
+      if(error){done=true;fail(error.querySelector('p')?.textContent||error.textContent||'Could not draw this tree.');return;}
       const svg=holder.querySelector<SVGSVGElement>('svg[data-babel-tree][data-babel-rendered-step]');
       if(!svg||svg.hasAttribute('data-babel-viewport-pending'))return;
       const total=Number(holder.querySelector<HTMLInputElement>('.derivation-slider')?.max??0)+1;

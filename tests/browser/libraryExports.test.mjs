@@ -237,6 +237,36 @@ test('an export follows the chosen painted Replay step, includes optional credit
   assert.equal(await original.innerHTML(),finalInk,'making prints never changes the book');
 });
 
+test('an export whose drawing fails says so once and draws on another try', {timeout:40_000},async t=>{
+  const {page,click}=await library(t);
+  await click('Open catalogue');
+  await click('Read What did Mia see?');
+  await page.getByRole('button',{name:'Export',exact:true}).waitFor();
+  await page.locator('.lib-press').waitFor({state:'detached'});
+  // The page already holds this book's layout. Break the next drawing where any cause would show.
+  await page.evaluate(()=>{
+    window.breaking=new MutationObserver(()=>{
+      const press=document.querySelector('.lib-press-export');
+      if(!press||press.querySelector('[role=alert]'))return;
+      const failure=document.createElement('div');
+      failure.setAttribute('role','alert');
+      failure.innerHTML='<p>Could not lay out this tree.</p><button>Retry</button>';
+      press.append(failure);
+    });
+    window.breaking.observe(document.body,{childList:true,subtree:true});
+  });
+  await click('Export');
+  const panel=page.locator('.lib-export');
+  await panel.getByRole('alert').waitFor();
+  assert.equal(await panel.getByRole('alert').innerText(),'Could not lay out this tree. Try again');
+  assert.equal(await panel.getByText('Drawing the tree…').count(),0);
+  await page.evaluate(()=>window.breaking.disconnect());
+  await panel.getByRole('button',{name:'Try again'}).click();
+  await panel.locator('.lib-proof canvas').waitFor();
+  assert.equal(await panel.getByRole('alert').count(),0);
+  assert.ok(await panel.getByRole('button',{name:'Download PNG'}).isEnabled());
+});
+
 test('export keeps the preview, step controls and download in reach in both phone orientations', {timeout:50000},async t=>{
   const {page,click}=await library(t);
   await click('Open catalogue');
