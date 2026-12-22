@@ -1600,6 +1600,10 @@ Constrain images and videos to the parent width and preserve their intrinsic asp
   --tw-ordinal: ordinal;
   font-variant-numeric: var(--tw-ordinal) var(--tw-slashed-zero) var(--tw-numeric-figure) var(--tw-numeric-spacing) var(--tw-numeric-fraction);
 }
+:where(.babel-render-mount) .tabular-nums {
+  --tw-numeric-spacing: tabular-nums;
+  font-variant-numeric: var(--tw-ordinal) var(--tw-slashed-zero) var(--tw-numeric-figure) var(--tw-numeric-spacing) var(--tw-numeric-fraction);
+}
 :where(.babel-render-mount) .leading-5 {
   line-height: 1.25rem;
 }
@@ -2094,6 +2098,26 @@ Constrain images and videos to the parent width and preserve their intrinsic asp
   height: min(260px, 40%);
   min-height: 148px;
   max-height: calc(100% - 100px);
+}
+
+/* The step count fills what the buttons leave: one line, then two, then the
+   frame alone where an editor's tools share the row. */
+:where(.babel-render-mount) .babel-replay-count { container-type: inline-size; }
+:where(.babel-render-mount) .babel-replay-count > div { display: flex; align-items: center; gap: 12px; padding-left: 12px; letter-spacing: 0.3em; }
+:where(.babel-render-mount) .babel-replay-count p { white-space: nowrap; line-height: 1.5; }
+@container (max-width: 395px) {
+  :where(.babel-render-mount) .babel-replay-count > div { gap: 9px; padding-left: 5px; font-size: 10px; letter-spacing: 0.1em; }
+  :where(.babel-render-mount) .babel-replay-count i { display: none; }
+  :where(.babel-render-mount) .babel-replay-count span { display: block; }
+}
+@container (max-width: 157px) {
+  :where(.babel-render-mount) .babel-replay-count svg { display: none; }
+}
+@container (max-width: 128px) {
+  :where(.babel-render-mount) .babel-replay-count span + i + span { display: none; }
+}
+@container (max-width: 82px) {
+  :where(.babel-render-mount) .babel-replay-count > div { display: none; }
 }
 
 :where(.babel-render-mount) .babel-replay-panel [data-babel-replay-details] {
@@ -2665,10 +2689,6 @@ Constrain images and videos to the parent width and preserve their intrinsic asp
 
   :where(.babel-render-mount) .md\:text-\[10px\] {
     font-size: 10px;
-  }
-
-  :where(.babel-render-mount) .md\:text-\[11px\] {
-    font-size: 11px;
   }
 
   :where(.babel-render-mount) .md\:text-\[17px\] {
