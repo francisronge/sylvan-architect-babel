@@ -447,10 +447,11 @@ export default function Library(props:TreeBankViewProps & {initialSearch?:string
   }
   async function saveFile(scope?:Parameters<typeof backup>[0]) {
     const started=Date.now();
-    const contents=await backup(scope);
+    let missing=0;
+    const contents=await backup(scope,books=>{missing=books;});
     download(new Blob([contents],{type:'application/json'}),'Babel – '+new Date().toISOString().slice(0,10)+'.babel');
     if(!scope){requestedFullBackup(started);setReminded(true);}
-    dismiss();notify('Download started');
+    dismiss();notify('Download started'+(missing?`. ${missing} damaged ${missing===1?'tree was':'trees were'} left out.`:''));
   }
   function backups(){sawBackups();setReminded(true);dialog({kind:'backup'});}
   function makeCopy(item:Book){
@@ -656,7 +657,7 @@ export default function Library(props:TreeBankViewProps & {initialSearch?:string
       {panel.kind==='backup'&&props.footer}
       {panel.kind==='copy'&&book&&<CopyBook book={book} page={print?.page} busy={busy} opening={opening} cancel={dismiss} keep={keepCopy}/>}
       {panel.kind==='import'&&<>
-        <p>{panel.file.name}</p><p>Existing copies keep their notes and titles. A damaged file or a conflicting tree stops the import.</p>
+        <p>{panel.file.name}</p><p>Existing copies keep their notes and titles. A tree edited here since the file was saved comes in again as a separate book. A damaged file stops the import.</p>
         <footer><button onClick={dismiss} disabled={busy}>Cancel</button><button className="lib-primary" disabled={busy}
           onClick={()=>void run(async()=>{
             const {added,skipped}=await restore(await panel.file.text());

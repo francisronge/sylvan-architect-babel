@@ -2,7 +2,7 @@ import { canonicalJson, copyJsonData, requireExactFields, requireNonemptyString 
 import { assertBundleDisplayable } from './analysisDisplay.ts';
 import { loadTreeBankBundleSnapshot } from './treeBankSnapshot.js';
 import {
-  prepareTreeBankSave, restoreTreeBankBundle, setTreeBankWorkKept, validateTreeBankPreview, validateTreeBankWork,
+  moveTreeBankWork, prepareTreeBankSave, restoreTreeBankBundle, setTreeBankWorkKept, validateTreeBankPreview, validateTreeBankWork,
   type TreeBankPreview, type TreeBankRecord, type TreeBankWork,
 } from './treeBankRecords.ts';
 import {
@@ -54,6 +54,43 @@ function byId<T extends {id:string}>(items:T[],label:string) {
   return byId;
 }
 
+const sourcesOf=(work:TreeBankWork)=>new Set([...work.analysisIds,work.contextId]);
+
+function verifyLegacy(item:Legacy,legacy:ReadLegacy) {
+  const entry=legacy(item);
+  assertBundleDisplayable(loadTreeBankBundleSnapshot(item.bundle) as ParseBundle,entry.sentence);
+}
+
+async function verifyWork(raw:unknown,records:Map<string,TreeBankRecord>) {
+  const work=await validateTreeBankWork(raw);
+  const sources=Array.from(sourcesOf(work),id=>{
+    const record=records.get(id);
+    if(!record)throw new Error('Missing syntax record.');
+    return record;
+  });
+  assertBundleDisplayable(await restoreTreeBankBundle(work,sources),work.sentence);
+  return work;
+}
+
+// One damaged book must not keep every other book out of a backup. The
+// file holds only what verifies, and the reader is told how many it lacks.
+async function readable(contents:Contents,legacy:ReadLegacy):Promise<Contents> {
+  const records=new Map(contents.records.filter(Boolean).map(record=>[record.id,record]));
+  const previews=new Map(contents.previews.filter(Boolean).map(preview=>[preview.id,preview]));
+  const works:TreeBankWork[]=[];
+  for(const raw of contents.works)try{
+    const work=await verifyWork(raw,records);
+    if(work.previewId)await validateTreeBankPreview(previews.get(work.previewId));
+    works.push(work);
+  }catch{/* Left out. The damaged save stays in this browser. */}
+  const old=contents.legacy.filter(item=>{try{verifyLegacy(item,legacy);return true;}catch{return false;}});
+  const books=new Set([...works,...old].map(item=>item.id));
+  const used=new Set(works.flatMap(work=>[...sourcesOf(work)])), pictures=new Set(works.map(work=>work.previewId));
+  return {...contents,works,legacy:old,details:contents.details.filter(item=>books.has(item.id)),
+    records:[...records.values()].filter(record=>used.has(record.id)),
+    previews:[...previews.values()].filter(preview=>pictures.has(preview.id))};
+}
+
 async function verify(contents: Contents, legacy:ReadLegacy) {
   requireExactFields(contents,['format','version','works','legacy','records','previews','galleries','details'],'Babel file');
   if(contents.format!=='babel-tree-bank'||contents.version!==1)throw new Error('Unsupported Babel file.');
@@ -74,21 +111,11 @@ async function verify(contents: Contents, legacy:ReadLegacy) {
   }
   for(const item of old.values()){
     if(works.has(item.id))throw new Error('Duplicate saved work.');
-    const entry=legacy(item);
-    const bundle=loadTreeBankBundleSnapshot(item.bundle) as ParseBundle;
-    assertBundleDisplayable(bundle,entry.sentence);
+    verifyLegacy(item,legacy);
   }
   for(const raw of works.values()){
-    const work=await validateTreeBankWork(raw);
-    const ids=new Set([...work.analysisIds,work.contextId]);
-    const sources=Array.from(ids,id=>{
-      const record=records.get(id);
-      if(!record)throw new Error('Missing syntax record.');
-      used.add(id);
-      return record;
-    });
-    const bundle=await restoreTreeBankBundle(work,sources);
-    assertBundleDisplayable(bundle,work.sentence);
+    const work=await verifyWork(raw,records);
+    for(const id of sourcesOf(work))used.add(id);
     if(work.previewId&&!pictures.has(work.previewId)) {
       await validateTreeBankPreview(previews.get(work.previewId));
       pictures.add(work.previewId);
@@ -99,8 +126,8 @@ async function verify(contents: Contents, legacy:ReadLegacy) {
 
 // The catalogue and the chosen content are read in the same transaction.
 // A single-book download never includes another book's records or notes.
-export async function backup(transaction:Transaction, legacy:ReadLegacy, scope?:Scope) {
-  const contents=await transaction<Contents>(stores,'readonly',(tx,set,fail)=>{
+export async function backup(transaction:Transaction, legacy:ReadLegacy, scope?:Scope, leftOut?:(books:number)=>void) {
+  let contents=await transaction<Contents>(stores,'readonly',(tx,set,fail)=>{
     const rooms=tx.objectStore(ROOMS).getAll();
     const details=tx.objectStore(BOOKS).getAll();
     const keys=tx.objectStore('savedWorks').getAllKeys();
@@ -140,6 +167,7 @@ export async function backup(transaction:Transaction, legacy:ReadLegacy, scope?:
             try {
               const item: TreeBankWork=work.result;
               file.works.push(item);
+              if(!Array.isArray(item?.analysisIds))return;
               const sources=[...item.analysisIds,item.contextId];
               if(item.previewId)sources.push(item.previewId);
               for(const source of sources)if(!requested.has(source)){
@@ -154,7 +182,15 @@ export async function backup(transaction:Transaction, legacy:ReadLegacy, scope?:
       }catch(error){fail(error);}
     };
   });
-  await verify(contents,legacy);
+  try{await verify(contents,legacy);}
+  catch(error){
+    const whole=contents.works.length+contents.legacy.length;
+    contents=await readable(contents,legacy);
+    const kept=contents.works.length+contents.legacy.length;
+    if(!kept||kept===whole)throw error;
+    await verify(contents,legacy);
+    leftOut?.(whole-kept);
+  }
   return canonicalJson({contents,sha256:await checksum(contents)});
 }
 
@@ -168,10 +204,37 @@ export async function readBackup(text:string, legacy:ReadLegacy) {
   return data.contents;
 }
 
+// An edited copy keeps its address, so an earlier or later backup of it meets
+// a different book there. Both are the reader's work: the file's version comes
+// in as a book of its own, at an address its content decides, so importing the
+// same file again adds nothing.
+async function besideEdits(transaction:Transaction, file:Contents):Promise<{file:Contents;moved:Set<string>}> {
+  const here=await transaction<Map<string,TreeBankWork>>(['savedWorks'],'readonly',(tx,set)=>{
+    const found=new Map<string,TreeBankWork>();
+    for(const {id} of file.works){
+      const saved=tx.objectStore('savedWorks').get(id);
+      saved.onsuccess=()=>{if(saved.result)found.set(id,saved.result);};
+    }
+    set(found);
+  });
+  const moved=new Map<string,string>();
+  const works=await Promise.all(file.works.map(async work=>{
+    const local=here.get(work.id);
+    if(!local||canonicalJson(local)===canonicalJson(work))return work;
+    const plain=await setTreeBankWorkKept(work,false);
+    if(canonicalJson(await setTreeBankWorkKept(local,false))===canonicalJson(plain))return work;
+    const next=await moveTreeBankWork(work,work.id+'-'+plain.sha256.slice(0,12));
+    moved.set(work.id,next.id);
+    return next;
+  }));
+  return {file:{...file,works,details:file.details.map(item=>({...item,id:moved.get(item.id)??item.id}))},
+    moved:new Set(moved.values())};
+}
+
 // Hashing is deliberately complete before opening the write transaction.
 // Never overwrite a local note, or mix records from colliding works.
 export async function restore(transaction:Transaction, legacy:ReadLegacy, text:string) {
-  const file=await readBackup(text,legacy);
+  const {file,moved}=await besideEdits(transaction,await readBackup(text,legacy));
   const notes=byId(file.details,'book');
   // A local star changes both the wrapper and its hash. Only the two
   // fully verified versions of this exact work count as the same save.
@@ -207,7 +270,9 @@ export async function restore(transaction:Transaction, legacy:ReadLegacy, text:s
         try {
           const different=find.result&&canonicalJson(find.result)!==canonicalJson(value);
           const sameWork=different&&store==='savedWorks'&&canonicalJson(find.result)===canonicalJson(alternatives.get(value.id));
-          if(clash?.result!==undefined||(different&&!sameWork))
+          // A version brought in earlier may have been edited since. It is already here.
+          const arrived=find.result&&store==='savedWorks'&&moved.has(value.id);
+          if(clash?.result!==undefined||(different&&!sameWork&&!arrived))
             throw new Error('Address collision. A different record already exists. Nothing was imported.');
           if(find.result) {
             if(other)result.skipped++;

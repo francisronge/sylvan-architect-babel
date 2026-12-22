@@ -716,8 +716,8 @@ export function createTreeBankStore(
     changed();
     return {entry: summary(prepared.work), bundle: next, view: "derivation", replayStep: step, abstractionMode: false};
   };
-  const backup = async (scope?: import('./libraryFiles.ts').Scope) =>
-    (await import('./libraryFiles.ts')).backup(transaction, legacySummary, scope);
+  const backup = async (scope?: import('./libraryFiles.ts').Scope, leftOut?: (books: number) => void) =>
+    (await import('./libraryFiles.ts')).backup(transaction, legacySummary, scope, leftOut);
   // Babel's own starter gallery is nothing a reader needs to back up.
   const restore = async (text: string, byReader = true) => {
     const result = await (await import('./libraryFiles.ts')).restore(transaction, legacySummary, text);
