@@ -14,7 +14,6 @@ import { Compose, EditRelation, Gallery, nodeName, relationName, type Recipe } f
 import { Source, scopeFor, type Scope } from './Source';
 import { History } from './History';
 import { Browse, NoteList, TextField, WriteNote } from './EditorFields';
-import './annotations.css';
 
 type Props=CopyProps & {persist?:typeof saveAnnotation};
 type Panel=
