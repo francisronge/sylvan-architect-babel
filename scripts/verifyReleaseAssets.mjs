@@ -38,10 +38,12 @@ const requiredPaths = [
   'docs/research/relation-orchard/assets/fonts/quicksand-latin-400-normal.woff2',
   'docs/research/relation-orchard/assets/fonts/quicksand-latin-700-normal.woff2',
   'public/apple-touch-icon.png',
+  'public/babellogo-320.webp',
   'public/babellogo.png',
   'public/browser-support.js',
   'public/favicon.png',
   'public/robots.txt',
+  'public/share-card.jpg',
   'public/sitemap.xml',
 ];
 

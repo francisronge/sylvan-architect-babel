@@ -127,7 +127,7 @@ function RendererCard({ item }: { item: LabCaseView }) {
     if (!card) return;
 
     const fixStandaloneLogoPath = () => {
-      card.querySelectorAll<HTMLImageElement>('img[src="/babellogo.png"]').forEach((image) => {
+      card.querySelectorAll<HTMLImageElement>('img[src="/babellogo-320.webp"]').forEach((image) => {
         image.src = '../../public/babellogo.png';
       });
     };
