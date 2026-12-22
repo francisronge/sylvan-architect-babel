@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
+import vm from 'node:vm';
 import { runRecords } from '../scripts/buildCorpusArchiveManifest.mjs';
 import { fixtureRecord } from './helpers/replayInvariantCorpus.mjs';
 import { assertReplayCapturePayload } from '../scripts/replayCapturePayload.mjs';
@@ -67,12 +68,46 @@ test('review batches are labelled by archive and batch, and none may repeat a fo
   assert.throws(() => reviewBatches(['/a/sol/batch=Sol', '/a/opus/batch=Sol']), /share the label Sol/);
 });
 
+// Runs the page's own script on just enough of a document to follow the frame.
+function openReviewPage(cases, hash = '') {
+  const [, script] = /<script>([\s\S]*)<\/script>/.exec(reviewIndexHtml(cases));
+  const byId = new Map(), listeners = { page: {}, frame: {}, pane: {} };
+  const listen = target => (type, handler, capture) => { listeners[target][type] = { handler, capture }; };
+  const element = () => {
+    const own = {}, node = { classList: { toggle() {} }, append() {}, scrollIntoView() {}, focus() {},
+      querySelector: selector => own[selector] ??= element() };
+    Object.defineProperty(node, 'id', { set: id => byId.set(id, node) });
+    Object.defineProperty(node, 'innerHTML', { set: html => { for (const [, id] of html.matchAll(/id="(\w+)"/g)) byId.set(id, element()); } });
+    return node;
+  };
+  const pressed = [];
+  const frame = Object.assign(element(), { addEventListener: listen('frame'),
+    contentWindow: { focus() {}, addEventListener: listen('pane') },
+    contentDocument: { querySelectorAll: () => ['Prev', 'Next'].map(textContent => ({ textContent, click: () => pressed.push(textContent) })) } });
+  byId.set('f', frame).set('list', element()).set('bar', element());
+  vm.runInNewContext(script, { location: { pathname: '/', hash }, localStorage: { getItem: () => null, setItem() {} },
+    addEventListener: listen('page'), document: { getElementById: id => byId.get(id), createElement: element } });
+  listeners.frame.load.handler();
+  const press = key => {
+    let stopped = false;
+    listeners.pane.keydown.handler({ key, preventDefault() {}, stopPropagation: () => { stopped = true; } });
+    return stopped;
+  };
+  return { frame, pressed, press, click: id => byId.get(id).onclick(), heardFirst: () => listeners.pane.keydown.capture };
+}
+
 test('the review page opens every tree at step 1 and keeps the arrow keys on Replay', () => {
-  const html = reviewIndexHtml([{ group: 'Sol', title: 'n4-34', sentence: 's', notes: ['x'], steps: [78, 87], total: 87 }]);
-  assert.match(html, /show\(Number\(location\.hash\.slice\(1\)\)\|\|0,1\)/);
-  assert.match(html, /d\.onclick=\(\)=>show\(i,1\)/);
-  assert.match(html, /frame\.contentWindow\.addEventListener\('keydown',keys,true\)/);
-  assert.match(html, /pane\.html\?case='\+i\+'&step='\+step/);
+  const tree = title => ({ group: 'Sol', title, sentence: 's', notes: ['x'], steps: [78, 87], total: 87 });
+  const page = openReviewPage([tree('n4-34'), tree('n4-35')]);
+  assert.equal(page.frame.src, 'pane.html?case=0&step=1');
+  page.click('c1');
+  assert.equal(page.frame.src, 'pane.html?case=1&step=1');
+  page.press('k');
+  assert.equal(page.frame.src, 'pane.html?case=0&step=1');
+  assert.ok(page.heardFirst(), 'the page hears a key before Replay does');
+  assert.ok(page.press('ArrowRight') && page.press('ArrowLeft'), 'and keeps it from moving the slider too');
+  assert.deepEqual(page.pressed, ['Next', 'Prev']);
+  assert.equal(openReviewPage([tree('n4-34'), tree('n4-35')], '#1').frame.src, 'pane.html?case=1&step=1');
 });
 
 // On 29 Oct the Sol and Opus held-out batches were both saved as heldout-20261029,

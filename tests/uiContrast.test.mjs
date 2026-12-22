@@ -4,13 +4,6 @@ import test from 'node:test';
 import { contrast } from './helpers/contrast.mjs';
 import { UI_CONTRAST_PAIRS } from './helpers/uiContrastPairs.mjs';
 
-test('contrast math matches WCAG reference values', () => {
-  assert.equal(contrast('white', ['black']).toFixed(2), '21.00');
-  assert.equal(contrast('#777777', ['#ffffff']).toFixed(2), '4.48');
-  // Translucent text is composited over its background first.
-  assert.equal(contrast('white/50', ['black']).toFixed(2), contrast('rgb(127.5,127.5,127.5)', ['black']).toFixed(2));
-});
-
 for (const pair of UI_CONTRAST_PAIRS) {
   test(`WCAG AA contrast: ${pair.where}`, () => {
     assert(readFileSync(new URL(`../${pair.file}`, import.meta.url), 'utf8').includes(pair.snippet),

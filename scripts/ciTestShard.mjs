@@ -7,66 +7,85 @@
 import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 
-// Files run at once in a shard. `npm test` runs six on a developer machine; a
-// CI runner has four vCPUs (about 2.5 cores of throughput), and the shard
-// weights below are balanced for two at a time.
-const CONCURRENCY = 2;
+// Files run at once in a shard: one per vCPU of a CI runner. (`npm test` runs
+// six on a developer machine.)
+const CONCURRENCY = 4;
 
-// Approximate standalone seconds of the files that take two or more, based on
-// M-series Mac timings. Combined suites inherit the sum of the known weights
-// of their former files. Unlisted files weigh 1. CI runs the same
-// shards about 2.4 times slower, in the same order. Weights only balance the
-// shards. A stale or missing weight never drops a file.
+// Approximate seconds of the files that take two or more. Every shard ends by
+// printing its own (scripts/testFileSeconds.mjs); copy them here when the shards
+// drift apart. Unlisted files weigh 1. Weights only balance the shards. A stale
+// or missing weight never drops a file.
 const WEIGHTS = new Map([
-  ['spelloutContract.test.mjs', 25],
-  ['replayCorpusLayoutPart3.test.mjs', 22],
-  ['replayInvariants.test.mjs', 22],
-  ['replayCorpusLayoutPart2.test.mjs', 21],
-  ['replayCorpusLayoutPart4.test.mjs', 20],
-  ['replayCorpusLayoutPart1.test.mjs', 19],
-  ['publicBackgroundParse.test.mjs', 18],
-  ['stageLayoutRegressions.test.mjs', 18],
-  ['partsListContract.test.mjs', 16],
-  ['plaqueHoldPockets.test.mjs', 15],
-  ['bareLabelParity.test.mjs', 14],
-  ['publicDisconnect.test.mjs', 14],
+  ['replayCorpusLayoutPart2.test.mjs', 38],
+  ['replayInvariants.test.mjs', 38],
+  ['replayCorpusLayoutPart3.test.mjs', 37],
+  ['replayCorpusLayoutPart4.test.mjs', 34],
+  ['replayCorpusLayoutPart1.test.mjs', 33],
+  ['spelloutContract.test.mjs', 31],
+  ['appBundleSplit.test.mjs', 20],
+  ['plaqueHoldPockets.test.mjs', 17],
+  ['closingPlaqueRoom.test.mjs', 15],
+  ['libraryCopy.test.mjs', 15],
+  ['offlineAuditPass.test.mjs', 14],
+  ['workspaceContinuity.test.mjs', 14],
+  ['visualInvariants.test.mjs', 13],
+  ['cameraInvariants.test.mjs', 12],
   ['canopyCameraFit.test.mjs', 11],
-  ['movementHostContinuity.test.mjs', 11],
-  ['providerTransport.test.mjs', 11],
-  ['closingPlaqueRoom.test.mjs', 10],
-  ['offlineAuditPass.test.mjs', 10],
+  ['movementLayout.test.mjs', 11],
+  ['replayCorpusComparator.test.mjs', 11],
+  ['stageCamera.test.mjs', 11],
   ['plaqueLayoutJob.test.mjs', 10],
-  ['workspaceContinuity.test.mjs', 10],
-  ['replayCorpusComparator.test.mjs', 9],
   ['reviewWorkspaceBoundaries.test.mjs', 9],
-  ['visualInvariants.test.mjs', 8],
-  ['cameraInvariants.test.mjs', 7],
-  ['currentRootLayout.test.mjs', 6],
-  ['stageCamera.test.mjs', 6],
-  ['plaqueReach.test.mjs', 5],
-  ['relationAnnotationPlacement.test.mjs', 5],
-  ['appBundleSplit.test.mjs', 4],
-  ['movementLayout.test.mjs', 4],
-  ['movementReceivingSlots.test.mjs', 4],
-  ['plaquePlacement.test.mjs', 4],
+  ['currentRootLayout.test.mjs', 8],
+  ['plaquePlacement.test.mjs', 8],
+  ['plaqueReach.test.mjs', 8],
+  ['movementReceivingSlots.test.mjs', 7],
+  ['publicDisconnect.test.mjs', 7],
+  ['relationAnnotationPlacement.test.mjs', 7],
+  ['casePlaques.test.mjs', 6],
+  ['contractQualificationLiveReview.test.mjs', 6],
+  ['tier2ProviderFreeVerification.test.mjs', 6],
+  ['workspaceReservation.test.mjs', 6],
+  ['cameraCarryClosing.test.mjs', 5],
+  ['layoutSnapshot.test.mjs', 5],
+  ['plaqueGeometrySchedule.test.mjs', 5],
+  ['publicBackgroundParse.test.mjs', 5],
+  ['realizationDisplay.test.mjs', 5],
+  ['replayMotionContinuity.test.mjs', 5],
+  ['parseTicket.test.mjs', 4],
+  ['plaqueAvoidsRegions.test.mjs', 4],
+  ['replayLandingDependencies.test.mjs', 4],
+  ['serverStaleDist.test.mjs', 4],
   ['workspaceConnectedMotion.test.mjs', 4],
-  ['workspaceReservation.test.mjs', 4],
-  ['contractFingerprintCoverage.test.mjs', 3],
-  ['layoutSnapshot.test.mjs', 3],
-  ['parseTicket.test.mjs', 3],
-  ['plaqueGeometrySchedule.test.mjs', 3],
-  ['realizationDisplay.test.mjs', 3],
+  ['nativePlaqueRendering.test.mjs', 3],
+  ['providerTransport.test.mjs', 3],
+  ['relationOrderConstruction.test.mjs', 3],
+  ['replayAtomicHeadOwnership.test.mjs', 3],
   ['replayNamedAtlasRegressions.test.mjs', 3],
-  ['tier2ProviderFreeVerification.test.mjs', 3],
+  ['researchGeneration.test.mjs', 3],
   ['workspaceComponentLifetime.test.mjs', 3],
-  ['cameraCarryClosing.test.mjs', 2],
-  ['casePlaques.test.mjs', 2],
+  ['anchorRails.test.mjs', 2],
+  ['buildReplayReview.test.mjs', 2],
   ['codexQualification.test.mjs', 2],
-  ['contractQualificationLiveReview.test.mjs', 2],
-  ['nativePlaqueRendering.test.mjs', 2],
-  ['plaqueAvoidsRegions.test.mjs', 2],
-  ['researchGeneration.test.mjs', 2],
-  ['serverStaleDist.test.mjs', 2],
+  ['contractQualificationReview.test.mjs', 2],
+  ['fallbackWordBrackets.test.mjs', 2],
+  ['headMovementLanding.test.mjs', 2],
+  ['heldoutClaims.test.mjs', 2],
+  ['libraryLibrarian.test.mjs', 2],
+  ['libraryScene.test.mjs', 2],
+  ['movementEndpoints.test.mjs', 2],
+  ['movementHostContinuity.test.mjs', 2],
+  ['publicRequestPin.test.mjs', 2],
+  ['realizationReplay.test.mjs', 2],
+  ['relationQualifiedAssignments.test.mjs', 2],
+  ['replayPreparation.test.mjs', 2],
+  ['replayRetainedParents.test.mjs', 2],
+  ['replayScreenshotRegressions.test.mjs', 2],
+  ['replayStepInvariants.test.mjs', 2],
+  ['replayWorkspace.test.mjs', 2],
+  ['treeLabelMeasure.test.mjs', 2],
+  ['treeNotation.test.mjs', 2],
+  ['treeViewport.test.mjs', 2],
 ]);
 
 const weight = file => WEIGHTS.get(path.basename(file)) ?? 1;
@@ -126,6 +145,8 @@ if (mode === '--list') {
   console.log(shard.join('\n'));
   process.exit(0);
 }
-const result = spawnSync(process.execPath, ['--test', `--test-concurrency=${CONCURRENCY}`, ...shard], { stdio: 'inherit' });
+const result = spawnSync(process.execPath, ['--test', `--test-concurrency=${CONCURRENCY}`,
+  '--test-reporter=spec', '--test-reporter-destination=stdout',
+  `--test-reporter=${new URL('./testFileSeconds.mjs', import.meta.url).href}`, '--test-reporter-destination=stdout', ...shard], { stdio: 'inherit' });
 if (result.error) fail(String(result.error));
 process.exit(result.status ?? 1);

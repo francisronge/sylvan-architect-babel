@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { execFileSync, spawnSync } from 'node:child_process';
+import { execFile, execFileSync, spawnSync } from 'node:child_process';
 import { cp, mkdtemp, readFile, rename, rm, symlink, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { tmpdir } from 'node:os';
@@ -333,46 +333,48 @@ test('shards merged compare exactly as one run does, fail as it does, and only a
     const original = JSON.parse(await readFile(manifestPath, 'utf8'));
     const chosen = original.records.filter(record => records.some(({ id }) => id === record.id))
       .map(record => ({ ...record, source: path.resolve(path.dirname(manifestPath), record.source) }));
-    const manifest = path.join(scratch, 'manifest.json'), out = name => path.join(scratch, name);
-    const base = [path.join(root, 'scripts/compareReplayCorpus.mjs'), '--baseline-root', root, '--candidate-root', root,
-      '--manifest', manifest, '--jobs', '1'];
-    const cli = (...args) => spawnSync(process.execPath, [...base, ...args], { timeout: 60000, encoding: 'utf8' });
+    const failing = structuredClone(chosen);
+    failing.find(record => record.id === 'tier2-witness-persistence').expect.facets[1].present = false;
+    const out = name => path.join(scratch, name);
+    const manifests = { chosen, failing, fewer: failing.slice(1) };
+    for (const [name, list] of Object.entries(manifests)) await writeFile(out(`${name}.manifest.json`), JSON.stringify({ records: list }));
+    // Resolves for any exit status; the independent runs below start together.
+    const run = (options, manifest, args) => new Promise(resolve => execFile(process.execPath, [...options,
+      path.join(root, 'scripts/compareReplayCorpus.mjs'), '--baseline-root', root, '--candidate-root', root,
+      '--manifest', out(`${manifest}.manifest.json`), '--jobs', '1', ...args], { timeout: 60000 },
+    (error, stdout, stderr) => resolve({ status: error ? error.code : 0, stderr })));
+    const cli = (manifest, ...args) => run([], manifest, args);
     // CI's merge job installs no packages, so the merge must load none.
-    const refusePackages = path.join(root, 'tests/helpers/refusePackages.mjs');
-    const mergeCli = (...args) => spawnSync(process.execPath, ['--import', refusePackages, ...base, ...args], { timeout: 60000, encoding: 'utf8' });
-    const shardsThenMerge = (name) => {
-      for (const shard of [1, 2]) assert.equal(cli('--shard', `${shard}/2`, '--snapshots-out', out(`${name}-${shard}.json`)).status, 0);
-      return mergeCli('--output', out(`${name}.json`), '--merge', out(`${name}-1.json`), '--merge', out(`${name}-2.json`));
-    };
-    await writeFile(manifest, JSON.stringify({ records: chosen }));
-    assert.equal(cli('--output', out('one.json')).status, 0);
-    const merged = shardsThenMerge('merged');
+    const mergeCli = (manifest, name) => run(['--import', path.join(root, 'tests/helpers/refusePackages.mjs')], manifest,
+      ['--output', out(`${name}.json`), '--merge', out(`${name}-1.json`), '--merge', out(`${name}-2.json`)]);
+    const shard = (manifest, name, index) => cli(manifest, '--shard', `${index}/2`, '--snapshots-out', out(`${name}-${index}.json`));
+    const measured = await Promise.all([cli('chosen', '--output', out('one.json')),
+      shard('chosen', 'merged', 1), shard('chosen', 'merged', 2), shard('failing', 'failed', 1), shard('failing', 'failed', 2)]);
+    for (const { status, stderr } of measured) assert.equal(status, 0, stderr);
+    const [merged, failed] = await Promise.all([mergeCli('chosen', 'merged'), mergeCli('failing', 'failed')]);
     assert.equal(merged.status, 0, merged.stderr);
-    const shards = await Promise.all([1, 2].map(async shard => JSON.parse(await readFile(out(`merged-${shard}.json`), 'utf8'))));
+    const shards = await Promise.all([1, 2].map(async index => JSON.parse(await readFile(out(`merged-${index}.json`), 'utf8'))));
     assert.deepEqual(shards.map(shard => shard.snapshots[0].records.length).sort(), [1, 2]);
     assert.equal(await readFile(out('merged.json'), 'utf8'), await readFile(out('one.json'), 'utf8'));
-    chosen.find(record => record.id === 'tier2-witness-persistence').expect.facets[1].present = false;
-    await writeFile(manifest, JSON.stringify({ records: chosen }));
-    const failed = shardsThenMerge('failed');
     assert.equal(failed.status, 1, failed.stderr);
     assert.equal(JSON.parse(await readFile(out('failed.json'), 'utf8')).records
       .find(record => record.id === 'tier2-witness-persistence').violations[0].kind, 'mechanism-control-failed');
-    const refused = (args, pattern) => { const result = cli('--output', out('refused.json'), ...args);
-      assert.equal(result.status, 1); assert.match(result.stderr, pattern); };
-    // Shards judged the expectations as they measured, so ones measured under other
-    // expectations cannot pass this run's controls.
-    chosen.find(record => record.id === 'tier2-witness-persistence').expect.facets[1].present = true;
-    await writeFile(manifest, JSON.stringify({ records: chosen }));
-    refused(['--merge', out('failed-1.json'), '--merge', out('failed-2.json')], /other mechanism expectations/);
-    chosen.find(record => record.id === 'tier2-witness-persistence').expect.facets[1].present = false;
-    await writeFile(manifest, JSON.stringify({ records: chosen }));
-    refused(['--merge', out('failed-1.json')], /shards 1\/N to N\/N of one N, each once; got 1\/2/);
-    refused(['--merge', out('failed-1.json'), '--merge', out('failed-1.json')], /each once; got 1\/2, 1\/2/);
-    refused(['--width', '1500', '--merge', out('failed-1.json'), '--merge', out('failed-2.json')], /other records or another layout/);
-    await writeFile(manifest, JSON.stringify({ records: chosen.slice(1) }));
-    refused(['--merge', out('failed-1.json'), '--merge', out('failed-2.json')], /other records or another layout/);
-    assert.match(cli('--shard', '1/2').stderr, /--shard needs --snapshots-out/);
-    assert.match(cli('--shard', '3/2', '--snapshots-out', out('x.json')).stderr, /Invalid --shard 3\/2/);
+    const refused = async (manifest, args, pattern) => {
+      const result = await cli(manifest, '--output', out('refused.json'), ...args);
+      assert.equal(result.status, 1); assert.match(result.stderr, pattern);
+    };
+    const both = ['--merge', out('failed-1.json'), '--merge', out('failed-2.json')];
+    await Promise.all([
+      // Shards judged the expectations as they measured, so ones measured under other
+      // expectations cannot pass this run's controls.
+      refused('chosen', both, /other mechanism expectations/),
+      refused('failing', ['--merge', out('failed-1.json')], /shards 1\/N to N\/N of one N, each once; got 1\/2/),
+      refused('failing', ['--merge', out('failed-1.json'), '--merge', out('failed-1.json')], /each once; got 1\/2, 1\/2/),
+      refused('failing', ['--width', '1500', ...both], /other records or another layout/),
+      refused('fewer', both, /other records or another layout/),
+      cli('fewer', '--shard', '1/2').then(({ stderr }) => assert.match(stderr, /--shard needs --snapshots-out/)),
+      cli('fewer', '--shard', '3/2', '--snapshots-out', out('x.json')).then(({ stderr }) => assert.match(stderr, /Invalid --shard 3\/2/))
+    ]);
   } finally { await rm(scratch, { recursive: true, force: true }); }
 });
 

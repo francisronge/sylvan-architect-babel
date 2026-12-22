@@ -6,6 +6,14 @@ let server;
 const heldCalls = [];
 const openStreams = new Map();
 const listen = Server.prototype.listen;
+// "1000=50,5000=1000": each wait of exactly the first length ends after the
+// second. Babel's polling interval has a one-second floor and its remote
+// cancellation a five-second bound; a test that only needs them to pass names
+// a shorter wait here instead of sitting through them.
+const shortened = new Map((process.env.BABEL_TEST_SHORTENED_WAITS ?? '').split(',').filter(Boolean)
+  .map(pair => pair.split('=').map(Number)));
+const wait = globalThis.setTimeout;
+globalThis.setTimeout = (run, ms, ...args) => wait(run, shortened.get(ms) ?? ms, ...args);
 // Keep the real public HTTP middleware and handler; expose only the ephemeral
 // test port and shutdown receipt. Every outgoing request is intercepted below.
 Server.prototype.listen = function (...args) {

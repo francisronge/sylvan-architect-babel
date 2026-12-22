@@ -38,6 +38,7 @@ test('the production app bundle contains no development window bridge', async ()
     .map(chunk => chunk.code || (typeof chunk.source === 'string' ? chunk.source : '')).join('\n');
   assert.ok(code.includes('babel-build'), 'the build under test is the app entry');
   assert.deepEqual([...new Set(code.match(/__BABEL_DEV_[A-Z_]+__/g) || [])], []);
+  assert.ok(!code.includes('devBundle'), 'a query cannot load an unvalidated analysis');
 });
 
 async function productionChunks(build = productionOutputs()) {
