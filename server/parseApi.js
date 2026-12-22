@@ -31,6 +31,11 @@ export const validateParseBody = (body) => {
     throw invalidRequest('Sentence is required.', 'REQUEST_SENTENCE_REQUIRED', '$.sentence', body.sentence);
   }
 
+  // "..." or an emoji leaves the model nothing to merge.
+  if (!/[\p{L}\p{N}]/u.test(sentence)) {
+    throw invalidRequest('Sentence has no words.', 'REQUEST_SENTENCE_WORDS', '$.sentence', sentence);
+  }
+
   if (sentence.length > MAX_SENTENCE_LENGTH) {
     throw invalidRequest(`Sentence exceeds ${MAX_SENTENCE_LENGTH} characters.`, 'REQUEST_SENTENCE_LENGTH', '$.sentence', sentence);
   }

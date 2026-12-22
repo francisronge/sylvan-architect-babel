@@ -43,6 +43,7 @@ const sentenceExplanation = (error: GenerationError) => {
   const ruleId = error.failure?.ruleId;
   if (ruleId === 'REQUEST_SENTENCE_LENGTH') return "It's longer than 600 characters. Shorten it and try again.";
   if (ruleId === 'REQUEST_SENTENCE_REQUIRED') return 'Type a sentence first.';
+  if (ruleId === 'REQUEST_SENTENCE_WORDS') return 'It has no words in it. Type a sentence and try again.';
   return 'Check the sentence and try again.';
 };
 
