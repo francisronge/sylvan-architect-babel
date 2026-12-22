@@ -309,7 +309,7 @@ export function drawTreeFrame({ layout, replay, relations, camera, lifecycle }: 
      * compiled plan; the Lab-only movement overlay stays disabled here.
      * Ghost-sets only restyle material the model explicitly authored silent. Marker sizes
      * stay screen-stable via per-marker counter-scaling; line strokes use
-     * non-scaling strokes.
+     * non-scaling strokes, and case and agreement lines shrink with the markers.
      */
     // Complete frame-stable overlay bounds, fed into viewport fitting so no
     // generated geometry on any side of the tree is clipped.

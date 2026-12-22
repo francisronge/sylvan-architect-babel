@@ -347,14 +347,14 @@
 .babel-agree-directed-path {
   fill: none;
   stroke: rgba(110, 231, 183, 0.82);
-  stroke-width: 1.8px;
+  stroke-width: calc(1.8px * var(--line-scale, 1));
   stroke-linecap: round;
   stroke-linejoin: round;
   vector-effect: non-scaling-stroke;
 }
 .babel-agree-directed-path-cyclic {
   stroke: rgba(110, 231, 183, 0.82);
-  stroke-width: 1.8px;
+  stroke-width: calc(1.8px * var(--line-scale, 1));
 }
 .babel-agree-arrowhead {
   fill: rgba(110, 231, 183, 0.94);
@@ -374,7 +374,7 @@
 .babel-feature-sharing-vine {
   fill: none;
   stroke: rgba(110, 231, 183, 0.54);
-  stroke-width: 1.35px;
+  stroke-width: calc(1.35px * var(--line-scale, 1));
   stroke-linecap: round;
   stroke-linejoin: round;
   vector-effect: non-scaling-stroke;
@@ -386,7 +386,7 @@
 .babel-case-assignment-path {
   fill: none;
   stroke: rgba(110, 231, 183, 0.82);
-  stroke-width: 1.8px;
+  stroke-width: calc(1.8px * var(--line-scale, 1));
   stroke-linecap: round;
   stroke-linejoin: round;
   vector-effect: non-scaling-stroke;
@@ -394,8 +394,8 @@
 .babel-case-collection-path {
   fill: none;
   stroke: rgba(167, 243, 208, 0.44);
-  stroke-width: 1.25px;
-  stroke-dasharray: 4 8;
+  stroke-width: calc(1.25px * var(--line-scale, 1));
+  stroke-dasharray: calc(4px * var(--line-scale, 1)) calc(8px * var(--line-scale, 1));
   stroke-linecap: round;
   stroke-linejoin: round;
   vector-effect: non-scaling-stroke;
@@ -403,7 +403,7 @@
 .babel-dependent-case-elbow {
   fill: none;
   stroke: rgba(110, 231, 183, 0.76);
-  stroke-width: 1.6px;
+  stroke-width: calc(1.6px * var(--line-scale, 1));
   stroke-linecap: square;
   stroke-linejoin: miter;
   vector-effect: non-scaling-stroke;

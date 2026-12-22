@@ -73,7 +73,16 @@ export function appendOverlayMarker(
     .attr('transform', `translate(${markX},${markY}) scale(${scale})`);
 }
 
+/**
+ * Case and agreement lines keep a screen thickness, like overlay markers, until
+ * the tree is so small that markers shrink with it. Then the lines do too.
+ */
+export function scaleDependencyLines(layers: d3.Selection<SVGGElement, unknown, d3.BaseType, unknown>, zoom: number) {
+  layers.style('--line-scale', String(overlayMarkerScale(zoom) * (zoom || 1)));
+}
+
 export function rescaleOverlayMarkers(g: DrawingLayer, zoom: number) {
+  scaleDependencyLines(g.selectAll<SVGGElement, unknown>('.babel-agreement-case-relation-layer'), zoom);
   g.selectAll<SVGGElement, unknown>('.vr-overlay-marker').attr('transform', function () {
     const x = Number(this.dataset.vrX || 0);
     const y = Number(this.dataset.vrY || 0);

@@ -206,6 +206,20 @@ test('native judgment marks keep their local geometry and owner spacing through 
   }
 });
 
+test('case and agreement lines thin out with a tiny tree and keep their thickness on a readable one', () => {
+  const root = new Element('g');
+  const layer = select(root).append('g').attr('class', 'babel-agreement-case-relation-layer').node();
+  const scaleAt = zoom => {
+    refineZoom(select(root), zoom);
+    return Number(layer.style.getPropertyValue('--line-scale'));
+  };
+  assert.equal(scaleAt(1), 1);
+  assert.equal(scaleAt(2), 1, 'zooming in never thickens a line');
+  const phone = scaleAt(0.075);
+  assert.ok(phone > 0 && phone < 0.25, 'a full-thickness arrow would cover the labels of a tree fitted to a phone');
+  assert.ok(Math.abs(scaleAt(0.15) - 2 * phone) < 1e-9, 'a line shrinks in step with the tree');
+});
+
 // Remnant and smuggling paths run along numbered lanes under the tree. Head,
 // phrasal and roll-up paths take no lane, so however many precede them in the
 // frame, the first lane-taking path keeps the first lane and the next the second.
