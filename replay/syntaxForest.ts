@@ -45,13 +45,26 @@ export const projectAuthoredSyntaxNode = (node: SyntaxNode): SyntaxNode => {
   return next as unknown as SyntaxNode;
 };
 
+/** A deep copy of JSON data, leaving out undefined fields as JSON does. Preparing
+ * a Replay copies trees thousands of times; serializing them is several times slower. */
+const copyPlainData = (value: unknown): unknown => {
+  if (Array.isArray(value))
+    return value.map(copyPlainData);
+  if (!value || typeof value !== 'object')
+    return value;
+  const copy: Record<string, unknown> = {};
+  for (const key of Object.keys(value)) {
+    const field = (value as Record<string, unknown>)[key];
+    if (field !== undefined)
+      copy[key] = copyPlainData(field);
+  }
+  return copy;
+};
+
 export const cloneSyntaxTree = (node?: SyntaxNode | null): SyntaxNode | null => {
   if (!node || typeof node !== 'object')
     return null;
-  const serialized = JSON.stringify(node);
-  if (!serialized)
-    return null;
-  return JSON.parse(serialized) as SyntaxNode;
+  return copyPlainData(node) as SyntaxNode;
 };
 
 export const findExactNodesByIdInForest = (forest: SyntaxNode[], targetNodeId: string): SyntaxNode[] => {
@@ -354,6 +367,28 @@ export const findExactNodeByIdInForest = (forest: SyntaxNode[], targetNodeId: st
       return found;
   }
   return null;
+};
+
+/** `findNodeByIdInForest` and `findExactNodeByIdInForest` for many ids of one
+ * forest, which must not change meanwhile. */
+export const indexSyntaxForest = (forest: SyntaxNode[]) => {
+  const exact = new Map<string, SyntaxNode>();
+  const named = new Map<string, SyntaxNode>();
+  const visit = (node: SyntaxNode) => {
+    const id = String(node.id || '');
+    if (id && !exact.has(id))
+      exact.set(id, node);
+    [id, ...(Array.isArray(node.aliasIds) ? node.aliasIds : []).map(aliasId => String(aliasId || ''))].forEach(name => {
+      if (name && !named.has(name))
+        named.set(name, node);
+    });
+    (Array.isArray(node.children) ? node.children : []).forEach(visit);
+  };
+  forest.forEach(visit);
+  return {
+    find: (nodeId: string): SyntaxNode | null => named.get(nodeId) ?? null,
+    findExact: (nodeId: string): SyntaxNode | null => exact.get(nodeId) ?? null
+  };
 };
 
 export const findParentNodeIdInForest = (forest: SyntaxNode[], targetNodeId: string): string => {

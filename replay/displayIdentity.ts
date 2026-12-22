@@ -37,20 +37,28 @@ export function createReplayIdentityContext(forests: readonly SyntaxNode[]) {
 export const isReplayDisplayChild = (node: SyntaxNode, ownerId: string) =>
   Boolean(ownerId && node.replayOrigin?.ownerId === ownerId);
 
-/** An authored ID is opaque. Only an actual display node can redirect to its owner. */
-export function replayOwnerId(canvas: SyntaxNode | null | undefined, id: string): string {
-  let match: SyntaxNode | undefined;
-  let ambiguous = false;
+/** Finds the owner of any id shown on one canvas, which must not change meanwhile.
+ * An authored ID is opaque. Only an actual display node can redirect to its owner. */
+export function replayOwnerIds(canvas: SyntaxNode | null | undefined): (id: string) => string {
+  // An id that names two nodes is null: it redirects nowhere.
+  const matches = new Map<string, SyntaxNode | null>();
+  const add = (id: string, node: SyntaxNode) => {
+    const match = matches.get(id);
+    if (match !== node) matches.set(id, match === undefined ? node : null);
+  };
   const visit = (node: SyntaxNode) => {
-    if (node.id === id || node.aliasIds?.includes(id)) {
-      if (match && match !== node) ambiguous = true;
-      match = node;
-    }
+    add(node.id, node);
+    node.aliasIds?.forEach(id => add(id, node));
     node.children?.forEach(visit);
   };
   if (canvas) visit(canvas);
-  return !ambiguous && match?.id === id ? match.replayOrigin?.ownerId || id : id;
+  return id => {
+    const match = matches.get(id);
+    return match?.id === id ? match.replayOrigin?.ownerId || id : id;
+  };
 }
+
+export const replayOwnerId = (canvas: SyntaxNode | null | undefined, id: string): string => replayOwnerIds(canvas)(id);
 
 export const getNodeId = (node: d3.HierarchyNode<SyntaxNode>): string => (node as any).__vizId as string;
 

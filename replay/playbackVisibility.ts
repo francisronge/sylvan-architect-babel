@@ -9,9 +9,8 @@ import {
   collectReplayCanvasNodes,
   collectReplayContinuitySubtreeSignatures,
   collectSubtreeNodeIds,
-  findExactNodeByIdInForest,
-  findNodeByIdInForest,
   getReplayVisibleNodeIdSet,
+  indexSyntaxForest,
   resolvedRelationLinkKey
 } from './syntaxForest.ts';
 import { type DerivationReplayPlan, type PlaybackStep } from './types.ts';
@@ -162,6 +161,7 @@ const carryReplayRelationLinksForward = (steps: PlaybackStep[]): PlaybackStep[] 
     });
     if (!canvas)
       return step;
+    const nodes = indexSyntaxForest([canvas]);
     // Carried links keep their authored endpoint ids. An endpoint absent from
     // this canvas is simply not drawn here; no lineage mate or id-spelling
     // heuristic stands in for it.
@@ -171,13 +171,13 @@ const carryReplayRelationLinksForward = (steps: PlaybackStep[]): PlaybackStep[] 
       if (isResolvedMovementLink(link) && (sourceNodeId || targetNodeId)) {
         return Boolean(sourceNodeId
           && targetNodeId
-          && findNodeByIdInForest([canvas], sourceNodeId)
-          && findNodeByIdInForest([canvas], targetNodeId));
+          && nodes.find(sourceNodeId)
+          && nodes.find(targetNodeId));
       }
       const anchorNodeIds = (Array.isArray(link?.anchors) ? link.anchors : [])
         .map((anchor) => String(anchor?.nodeId || ''))
         .filter(Boolean);
-      return anchorNodeIds.length > 0 && anchorNodeIds.every((nodeId) => (Boolean(findNodeByIdInForest([canvas], nodeId))));
+      return anchorNodeIds.length > 0 && anchorNodeIds.every((nodeId) => Boolean(nodes.find(nodeId)));
     });
     if (linksForStep.length === 0)
       return step;
@@ -203,7 +203,7 @@ const carryReplayRelationLinksForward = (steps: PlaybackStep[]): PlaybackStep[] 
         String(link?.witnessNodeId || ''),
         ...automaticallyVisibleAnchorNodeIds
       ].forEach((nodeId) => {
-        const node = findExactNodeByIdInForest([canvas], nodeId);
+        const node = nodes.findExact(nodeId);
         if (!nodeId || !node || (node as any).replayLayoutOnly || suppressedNodeIds.has(nodeId) || visibleNodeIds.has(nodeId))
           return;
         visibleNodeIds.add(nodeId);

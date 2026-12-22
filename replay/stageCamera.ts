@@ -358,7 +358,7 @@ export function buildReplayPlaqueSchedule(input: StageLayoutInput, coordinates?:
   const participantIds = (request: typeof phaseRequests[number][number], phaseIndex: number) => {
     const ids = new Set([...request.ids, ...(request.collectionRows ?? []).map(row => row.sourceNodeId)]);
     if (request.caseAssignment) phases[phaseIndex].scenes.forEach(scene => {
-      const anchor = indexHierarchyNodesByIdAndAliases(scene.nodes).get(request.ids[0]);
+      const anchor = sceneNodes(scene).get(request.ids[0]);
       if (anchor) { const source = caseAssignmentSource(anchor); ids.add(getNodeId(source)); }
     });
     return ids;
@@ -366,8 +366,8 @@ export function buildReplayPlaqueSchedule(input: StageLayoutInput, coordinates?:
   const geometryBoundary = (phaseIndex: number, request: typeof phaseRequests[number][number], participants: Set<string>) => {
     const next = phases[phaseIndex], previous = phases[phaseIndex - 1];
     if (!previous || ![...next.movedNodeIds].some(id => participants.has(id))) return false;
-    const left = indexHierarchyNodesByIdAndAliases(previous.scenes.at(-1)!.nodes);
-    const right = indexHierarchyNodesByIdAndAliases(next.scenes[0].nodes);
+    const left = sceneNodes(previous.scenes.at(-1)!);
+    const right = sceneNodes(next.scenes[0]);
     const oldAnchor = left.get(request.ids[0]), nextAnchor = right.get(request.ids[0]);
     if (!oldAnchor || !nextAnchor) return false;
     const pairs = [...participants].flatMap(id => {
@@ -394,8 +394,8 @@ export function buildReplayPlaqueSchedule(input: StageLayoutInput, coordinates?:
       const landings = new Set(played && previous ? frames[phase.stageIndex].items.flatMap(item => item.kind === 'trajectory'
         && item.relationRef.stageIndex === played.stageIndex && item.relationRef.relationIndex === played.relationIndex
         ? [item.targetNodeId, ...item.headLandingSite ? [item.headLandingSite.nodeId] : []] : []) : []);
-      const byId = landings.size ? indexHierarchyNodesByIdAndAliases(scene.nodes) : new Map();
-      const before = landings.size ? indexHierarchyNodesByIdAndAliases(previous!.nodes) : new Map();
+      const byId = landings.size ? sceneNodes(scene) : new Map();
+      const before = landings.size ? sceneNodes(previous!) : new Map();
       moved = id => {
         const node = byId.get(id), old = before.get(id);
         return Boolean(node && old && Math.hypot(node.x - old.x, node.y - old.y) > 1e-8
@@ -553,7 +553,7 @@ export function buildReplayPlaqueSchedule(input: StageLayoutInput, coordinates?:
       const key = plaqueIdentity(frame.items[request.index]), prior = remembered.get(key);
       if (!prior) return;
       const invalid = phase.scenes.some(scene => {
-        const byId = indexHierarchyNodesByIdAndAliases(scene.nodes);
+        const byId = sceneNodes(scene);
         const pocket = projectPlaqueLayout(new Map([[request.index, projectPlaqueContent(prior, request)]]), stagePositionProvider(byId)).get(request.index);
         if (!pocket) return false;
         const collections = projectPlaqueLayout(collectionReservations[phaseIndex] ?? new Map(), stagePositionProvider(byId));
