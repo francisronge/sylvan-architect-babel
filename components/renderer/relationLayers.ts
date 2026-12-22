@@ -3,6 +3,7 @@ import {
   type RelationPlanItem
 } from '../../replay/relations/renderPlan.ts';
 import type { ClaimDrawing, DrawingLayer, RelationEmphasis } from './drawingContext.ts';
+import { scaleDependencyLines } from './treeNotation.ts';
 
 interface RelationLayersContext extends Pick<ClaimDrawing, 'relationLayerKey' | 'decorateRelationElement'> {
   activeDerivationFrameIndex: number;
@@ -129,6 +130,7 @@ export function createRelationLayers({ activeDerivationFrameIndex, relationLayer
     const layer = g.append('g').attr('class', 'babel-agreement-case-relation-layer');
     const layerNode = layer.node();
     if (layerNode) {
+      scaleDependencyLines(layer, d3.zoomTransform(layerNode).k);
       (layerNode as SVGGElement & { __babelProductionRelation?: true }).__babelProductionRelation = true;
     }
     const markerId = `babel-agree-arrow-${activeDerivationFrameIndex}`;
