@@ -146,6 +146,17 @@ const builtPage = await readDist('index.html');
 if (builtPage !== null && !/<meta name="babel-build" content="[^"+]+\+[0-9a-f]{7,}(?:\.dirty)?">/.test(builtPage)) {
   missing.push('dist/index.html (no <meta name="babel-build"> with a commit)');
 }
+// Every built stylesheet must arrive with the page. The tree view's import keeps
+// a retry suffix that hides its chunk's CSS from Vite's preloading, so a stylesheet
+// left to that chunk is built and never loaded. The development server cannot
+// show this: it injects each module's styles itself.
+if (builtPage !== null) {
+  for (const file of await readdir(path.join(distRoot, 'assets')).catch(() => [])) {
+    if (file.endsWith('.css') && !builtPage.includes(`/assets/${file}`)) {
+      missing.push(`dist/assets/${file} (dist/index.html does not load this stylesheet; import it in index.tsx and publicApp/main.tsx)`);
+    }
+  }
+}
 const fontNotices = await readDist(FONT_NOTICES_FILE);
 let distFontCount = 0;
 if (fontNotices !== null) {

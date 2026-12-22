@@ -6,6 +6,8 @@ import { Entry } from './components/library/Entry';
 import RootErrorBoundary from './components/RootErrorBoundary';
 import './styles.css';
 import './components/library/library.css';
+// Imported here, not by the lazy tree view, whose own stylesheet a build never loads.
+import './components/annotations/annotations.css';
 
 const rootElement = document.getElementById('root');
 if (!rootElement) {
