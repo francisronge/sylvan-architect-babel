@@ -41,7 +41,7 @@ const recordFor = ({
 const requestBodies = () => ({
   gpt: buildOpenAIRequestBody({
     model: 'gpt-test',
-    contents: 'Analyze sentence one.',
+    contents: 'Analyse sentence one.',
     systemInstruction: SYSTEM_TEXT,
     maxOutputTokens: 8192,
     reasoningEffort: 'high',
@@ -49,7 +49,7 @@ const requestBodies = () => ({
   }),
   claude: buildAnthropicRequestBody({
     model: 'claude-test',
-    contents: 'Analyze sentence one.',
+    contents: 'Analyse sentence one.',
     systemInstruction: SYSTEM_TEXT,
     maxOutputTokens: 8192,
     effort: 'max',
@@ -57,14 +57,14 @@ const requestBodies = () => ({
   }),
   kimi: buildKimiRequestBody({
     model: 'kimi-test',
-    contents: 'Analyze sentence one.',
+    contents: 'Analyse sentence one.',
     systemInstruction: SYSTEM_TEXT,
     maxOutputTokens: 8192,
     reasoningEffort: 'high'
   }),
   grok: buildGrokRequestBody({
     model: 'grok-test',
-    contents: 'Analyze sentence one.',
+    contents: 'Analyse sentence one.',
     systemInstruction: SYSTEM_TEXT,
     maxOutputTokens: 8192,
     reasoningEffort: 'high'
@@ -101,7 +101,7 @@ test('generation records hash exact prompt material without embedding it', () =>
   assert.equal(first.timing.durationMs, 321);
   assert.equal(first.schemaVersion, 2);
   assert.equal(JSON.stringify(first).includes(SYSTEM_TEXT), false);
-  assert.equal(JSON.stringify(first).includes('Analyze sentence one.'), false);
+  assert.equal(JSON.stringify(first).includes('Analyse sentence one.'), false);
 });
 
 test('sent generation config preserves provider asymmetry without key-bearing fields', () => {
@@ -132,7 +132,7 @@ test('sent generation config preserves provider asymmetry without key-bearing fi
   Object.values(records).forEach(visit);
   const serializedRecords = JSON.stringify(records);
   assert.equal(serializedRecords.includes(SYSTEM_TEXT), false);
-  assert.equal(serializedRecords.includes('Analyze sentence one.'), false);
+  assert.equal(serializedRecords.includes('Analyse sentence one.'), false);
 });
 
 test('pure request builders retain the current provider wire shapes', () => {

@@ -27,8 +27,8 @@ test('the Library opens the catalogue immediately, and a saved book survives a t
     let requests = 0;
     await context.route('**/api/parse', route => { requests++; return route.fulfill({ status: 200, json: bundle }); });
     await page.goto(server.url);
-    await page.getByRole('textbox', { name: 'Sentence to analyze' }).fill('Mia laughed.');
-    await page.getByRole('button', { name: 'Analyze sentence', exact: true }).click();
+    await page.getByRole('textbox', { name: 'Sentence to analyse' }).fill('Mia laughed.');
+    await page.getByRole('button', { name: 'Analyse sentence', exact: true }).click();
     await replayShown(page);
     await page.getByRole('button', { name: 'Tree Bank, 1 saved', exact: true }).click();
     await page.getByRole('button', { name: 'Open catalogue', exact: true }).click();

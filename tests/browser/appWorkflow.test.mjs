@@ -20,7 +20,7 @@ const root = fileURLToPath(new URL('../../', import.meta.url));
 const saved = JSON.parse(await readFile(new URL('../../fixtures/normalized/mia-laughed.xbar.json', import.meta.url), 'utf8'));
 const bundle = { ...saved, sentence: 'Mia laughed.', inputTokens: ['Mia', 'laughed', '.'],
   ambiguityDetected: true, analyses: [saved.analyses[0], saved.analyses[0]] };
-const sentenceInput = page => page.getByRole('textbox', { name: 'Sentence to analyze' });
+const sentenceInput = page => page.getByRole('textbox', { name: 'Sentence to analyse' });
 const replaySlider = page => page.getByRole('slider', { name: 'Replay frame' });
 // The logo returns from a tree to the input screen.
 const homeButton = page => page.getByRole('button', { name: 'Babel, parse a new sentence', exact: true });
@@ -92,8 +92,8 @@ test('recovered optional word addresses render quietly and survive Tree Bank rel
         page.on('pageerror', error => errors.push(String(error)));
         await context.route('**/api/parse', route => { requests++; return route.fulfill({ status: 200, json: recovered }); });
         await page.goto(server.url);
-        await page.getByRole('textbox', { name: 'Sentence to analyze' }).fill(sentence);
-        await page.getByRole('button', { name: 'Analyze sentence', exact: true }).click();
+        await page.getByRole('textbox', { name: 'Sentence to analyse' }).fill(sentence);
+        await page.getByRole('button', { name: 'Analyse sentence', exact: true }).click();
         // A new analysis opens in Replay, Babel's only view, and plays.
         await page.getByRole('button', { name: 'Pause', exact: true }).waitFor();
         assert.equal(await page.getByRole('alert').count(), 0);
@@ -163,8 +163,8 @@ test('failed submissions preserve the selected analysis and paused Replay, then 
           });
           try {
             await page.goto(server.url);
-            await page.getByRole('textbox', { name: 'Sentence to analyze' }).fill(distinct.sentence);
-            await page.getByRole('button', { name: 'Analyze sentence', exact: true }).click();
+            await page.getByRole('textbox', { name: 'Sentence to analyse' }).fill(distinct.sentence);
+            await page.getByRole('button', { name: 'Analyse sentence', exact: true }).click();
             await showFinalFrame(page);
             if (width === 1440) {
               const pollen = page.locator('.spore-layer .spore');
@@ -236,9 +236,9 @@ test('failed submissions preserve the selected analysis and paused Replay, then 
             for (const kind of ['connection-closed', 'invalid-json', 'empty-result', 'provider-unavailable', 'malformed-model-output']) {
               response = kind;
               const request = page.waitForRequest('**/api/parse');
-              await page.getByRole('button', { name: 'Analyze sentence', exact: true }).click();
+              await page.getByRole('button', { name: 'Analyse sentence', exact: true }).click();
               await request;
-              await page.getByRole('button', { name: 'Analyze sentence', exact: true }).waitFor();
+              await page.getByRole('button', { name: 'Analyse sentence', exact: true }).waitFor();
               assert.ok(await sentenceInput(page).isVisible(), 'a failure keeps the input screen');
               assert.equal(await sentenceInput(page).inputValue(), failedDraft);
               assert.equal(await page.getByRole('alert').count(), 1, 'failure remains visible and announced');
@@ -325,7 +325,7 @@ test('failed submissions preserve the selected analysis and paused Replay, then 
             await homeButton(page).click();
             assert.equal(await sentenceInput(page).inputValue(), distinct.sentence, 'an opened save puts its sentence in the box');
             response = 'complete';
-            await page.getByRole('button', { name: 'Analyze sentence', exact: true }).click();
+            await page.getByRole('button', { name: 'Analyse sentence', exact: true }).click();
             await page.getByRole('button', { name: 'Pause', exact: true }).waitFor();
             assert.equal(await page.getByRole('button', { name: 'Parse 1', exact: true }).getAttribute('aria-pressed'), 'true');
             assert.equal(await page.getByRole('alert').count(), 0);
@@ -398,29 +398,29 @@ test('app survives failed requests and aborted Tree Bank writes, and reopens the
         // Minimalism is the default; this fixture is an X-bar analysis.
         await page.getByRole('button', { name: 'Minimalist Program', exact: true }).click();
         await page.getByRole('button', { name: 'X-Bar Theory', exact: true }).waitFor();
-        await page.getByRole('textbox', { name: 'Sentence to analyze' }).fill(bundle.sentence);
+        await page.getByRole('textbox', { name: 'Sentence to analyse' }).fill(bundle.sentence);
         // Enter that confirms an input-method candidate does not submit.
-        await page.getByRole('textbox', { name: 'Sentence to analyze' }).evaluate(box => {
+        await page.getByRole('textbox', { name: 'Sentence to analyse' }).evaluate(box => {
           for (const init of [{ isComposing: true, keyCode: 13 }, { isComposing: false, keyCode: 229 }]) {
             box.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true, ...init }));
           }
         });
         await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
         assert.equal(requests.length, 0, 'IME confirmation makes no request');
-        await page.getByRole('button', { name: 'Analyze sentence', exact: true }).click();
+        await page.getByRole('button', { name: 'Analyse sentence', exact: true }).click();
         await page.getByText('Fixture request interrupted.', { exact: true }).waitFor();
-        assert.equal(await page.getByRole('textbox', { name: 'Sentence to analyze' }).inputValue(), bundle.sentence);
+        assert.equal(await page.getByRole('textbox', { name: 'Sentence to analyse' }).inputValue(), bundle.sentence);
         // With no analysis to return to, Escape in the sentence input dismisses
         // the failure and leaves the input, its draft and its focus for a retry.
-        await page.getByRole('textbox', { name: 'Sentence to analyze' }).focus();
+        await page.getByRole('textbox', { name: 'Sentence to analyse' }).focus();
         await page.keyboard.press('Escape');
         await page.getByText('Fixture request interrupted.', { exact: true }).waitFor({ state: 'detached' });
-        assert.equal(await page.getByRole('textbox', { name: 'Sentence to analyze' }).inputValue(), bundle.sentence);
-        assert.ok(await page.getByRole('textbox', { name: 'Sentence to analyze' })
+        assert.equal(await page.getByRole('textbox', { name: 'Sentence to analyse' }).inputValue(), bundle.sentence);
+        assert.ok(await page.getByRole('textbox', { name: 'Sentence to analyse' })
           .evaluate(input => input === document.activeElement), 'focus stays in the sentence input');
         assert.equal(requests.length, 1, 'dismissal makes no request');
         failRequest = false;
-        await page.getByRole('button', { name: 'Analyze sentence', exact: true }).click();
+        await page.getByRole('button', { name: 'Analyse sentence', exact: true }).click();
         await ready();
         await assertReplayWithoutInput(page);
         await page.getByRole('button', { name: 'Parse 2', exact: true }).click();

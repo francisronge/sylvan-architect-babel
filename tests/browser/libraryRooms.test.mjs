@@ -739,12 +739,12 @@ test('the guide keeps every route visible in landscape, and its landmarks work b
   const destinations=guide.getByRole('button').filter({has:page.locator('.lib-landmark')});
   assert.equal(await destinations.count(),5);
   assert.match(await button('Spiral stair').innerText(),/Recently deleted/);
-  const copyNote=button('About the copying closet');
+  const copyNote=button('About annotations');
   assert.equal(await copyNote.count(),1);
   // Keyboard first: for a moment after a tap, Chrome can drop a Space press.
   await copyNote.focus();
   await page.keyboard.press('Space');
-  assert.ok(await guide.getByText(/blank note/).isVisible(),'Space should open the focused note');
+  assert.ok(await guide.getByText(/triangles and notes/).isVisible(),'Space should open the focused note');
   await page.keyboard.press('Escape');
   assert.ok(await guide.isVisible());
   assert.equal(await copyNote.getAttribute('aria-expanded'),'false');
@@ -760,7 +760,7 @@ test('the guide keeps every route visible in landscape, and its landmarks work b
     await page.setViewportSize({width,height});
     for(const state of ['open','closed']){
       await copyNote.tap();
-      assert.equal(await guide.getByText(/blank note/).isVisible(),state==='open');
+      assert.equal(await guide.getByText(/triangles and notes/).isVisible(),state==='open');
       const overflow=await guide.evaluate(el=>[el.scrollWidth-el.clientWidth,el.scrollHeight-el.clientHeight]);
       assert.deepEqual(overflow,[0,0],`hidden routes at ${width} by ${height} with note ${state}`);
     }
@@ -777,7 +777,7 @@ test('the guide keeps every route visible in landscape, and its landmarks work b
   await button('About the spiral stair').tap();
   assert.equal(await copyNote.getAttribute('aria-expanded'),'false');
   assert.ok(await guide.getByText(/restore deleted/).isVisible());
-  for(const name of ['The well','Copying closet','Mirror & backups','Spiral stair','Next gallery']){
+  for(const name of ['The well','Annotations','Mirror & backups','Spiral stair','Next gallery']){
     const covered=await button(name).evaluate(owner=>{
       return ['.lib-landmark','circle'].some(target=>{
         const r=owner.querySelector(target).getBoundingClientRect();

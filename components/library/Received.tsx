@@ -40,7 +40,7 @@ function Replay({tree,leave}:{tree:SharedTree;leave:Leave}){
       setState('saved');
     }catch{
       setState('open');
-      report('Your browser could not save this tree. Keep the link and try again when storage is available.');
+      report('Could not save this tree. Keep the link and try again later.');
     }
   }
   return <div className="app-shell flex flex-col overflow-hidden lib-received">

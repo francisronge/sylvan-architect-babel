@@ -61,14 +61,14 @@ export async function finishParseWhileWriting(page, url, bundle, autoSave) {
   });
   await page.goto(url);
   if (!autoSave) await button('Minimalist Program').click();
-  await page.getByRole('textbox', { name: 'Sentence to analyze' }).fill(bundle.sentence);
-  await button('Analyze sentence').click();
+  await page.getByRole('textbox', { name: 'Sentence to analyse' }).fill(bundle.sentence);
+  await button('Analyse sentence').click();
   await page.locator('[data-babel-replay-panel]').waitFor();
   if (!autoSave) await button('Save to Tree Bank').click();
   const bank = button(autoSave ? 'Tree Bank, 1 saved' : 'Tree Bank (1)');
   await bank.waitFor();
   await button('Babel, parse a new sentence').click();
-  await button('Analyze sentence').click();
+  await button('Analyse sentence').click();
   const route = await requested.promise;
   await bank.click();
   await button('Open catalogue').click();

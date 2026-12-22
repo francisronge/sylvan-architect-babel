@@ -284,8 +284,8 @@ function validateRoles(block: unknown, ids?: Set<string>) {
     if (Array.isArray(raw) && !raw.length) throw new Error('A participant or feature list cannot be empty.');
     if (!field.trim()) throw new Error('Give every feature and participant a name.');
     for (const value of Array.isArray(raw) ? raw : [raw]) {
-      if (typeof value !== 'string' || !value.trim()) throw new Error('Check “'+field+'”. Use text or a list of text.');
-      if (ids && !ids.has(value)) throw new Error('“'+value+'” is not a node in this stage. Pick a node on the tree.');
+      if (typeof value !== 'string' || !value.trim()) throw new Error('Check “'+field+'”. Use a string or a list of strings.');
+      if (ids && !ids.has(value)) throw new Error('“'+value+'” is not a node ID here.');
     }
   }
 }
@@ -293,7 +293,7 @@ function fixedFields(old:object, current:object, allowed:string[]) {
   const keys = new Set([...Object.keys(old),...Object.keys(current)]);
   for (const key of keys) {
     if (!allowed.includes(key) && JSON.stringify(old[key])!==JSON.stringify(current[key]))
-      throw new Error('Keep the original “'+key+'” field. You can edit labels, words, relations and the Stage Record.');
+      throw new Error('The “'+key+'” field cannot be edited here.');
   }
 }
 

@@ -485,7 +485,7 @@ export default function AnnotatedReplay({visit,index,step,paused,exitGuard,onSte
       </>}
       {!panelBody&&problem&&<div className="ann-problem" role="alert">{problem}<button onClick={()=>report('')}>Close</button></div>}
       {exit&&<div className="ann-shade"><section className="ann-card" role="alertdialog" aria-label="Unsaved changes">
-        <h2>Discard unapplied changes?</h2>
+        <h2>Discard unsaved changes?</h2>
         <footer><button autoFocus onClick={()=>confirm(undefined)}>Keep editing</button>
           <button className="ann-delete" onClick={()=>{confirm(undefined);show(null);exit();}}>Discard</button></footer>
       </section></div>}
