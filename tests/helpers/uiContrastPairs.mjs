@@ -60,7 +60,10 @@ export const UI_CONTRAST_PAIRS = [
   { where: 'Failure screen: what happened', file: 'components/workspace/FailureScreen.tsx', snippet: 'leading-tight text-emerald-50', fg: 'emerald-50', bg: [...SHELL, 'rgba(2,8,6,0.95)'], min: TEXT },
   { where: 'Failure screen: why, and what to do', file: 'components/workspace/FailureScreen.tsx', snippet: 'leading-relaxed text-emerald-300/90', fg: 'emerald-300/90', bg: [...SHELL, 'rgba(2,8,6,0.95)'], min: TEXT },
   { where: 'Failure screen: first action ("Try again", "Open the Library")', file: 'components/workspace/FailureScreen.tsx', snippet: 'bg-[#a7f3d0] text-[#04261b]', fg: '[#04261b]', bg: ['#a7f3d0'], min: TEXT },
-  { where: 'Failure screen: second action ("Edit sentence")', file: 'components/workspace/FailureScreen.tsx', snippet: 'text-[#a7f3d0] border border-[#a7f3d0]/35', fg: '[#a7f3d0]', bg: [...SHELL, 'rgba(2,8,6,0.95)'], min: TEXT },
+  { where: 'Failure screen: second action ("Edit sentence")', file: 'components/workspace/FailureScreen.tsx', snippet: 'text-[#a7f3d0] border border-[#a7f3d0]/45', fg: '[#a7f3d0]', bg: [...SHELL, 'rgba(2,8,6,0.95)'], min: TEXT },
+  { where: 'Failure screen: second action border', file: 'components/workspace/FailureScreen.tsx', snippet: 'border-[#a7f3d0]/45', fg: '[#a7f3d0]/45', bg: [...SHELL, 'rgba(2,8,6,0.95)'], min: ICON },
+  { where: 'Public: Privacy link', file: 'styles.css', snippet: 'color: rgba(167, 243, 208, .66)', fg: 'rgba(167,243,208,0.66)', bg: ['#062018'], min: TEXT },
+  { where: 'Public: slash in the parse counter', file: 'publicApp/parseBough.css', snippet: 'font-style: normal; color: #78a693;', fg: '#78a693', bg: ['#062018'], min: TEXT },
   { where: 'Empty workspace: "Cast a thought…"', file: 'components/workspace/WorkspaceStates.tsx', snippet: 'text-emerald-500/85 font-black uppercase text-[9px] md:text-[10px] tracking-[0.5em] md:tracking-[0.8em]', fg: 'emerald-500/85', bg: SHELL, min: TEXT },
 
   // Sentence console
