@@ -32,3 +32,14 @@ export const assertBundleDisplayable = (bundle: ParseBundle, sentence: string, s
     }
   });
 };
+
+/** The model that wrote an analysis, and when it answered, as far as the record says. */
+export function originOf(bundle: ParseBundle, index: number): { model?: string; answered?: string } {
+  const record = bundle.generationRecord;
+  return {
+    model: [record?.modelSelection?.label, record?.returnedModel, bundle.modelUsed]
+      .find(value => typeof value === 'string' && value.trim())?.trim(),
+    answered: [record?.timing?.requestStartedAt, bundle.analyses[index]?.provenance?.timestamp]
+      .find(value => value && Number.isFinite(Date.parse(value))),
+  };
+}

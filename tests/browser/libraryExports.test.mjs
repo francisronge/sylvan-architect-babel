@@ -392,5 +392,6 @@ test('choosing another analysis separates legacy stills, invalid syntax, private
   const share=await get('Save Babel file');
   assert.equal(JSON.parse(share).contents.works[0].analysisIds.length,1);
   assert.match(share,/SPELLOUT_MISMATCH/);
-  assert.doesNotMatch(share,/Do not circulate|Example model|My field notes|earlier/);
+  assert.doesNotMatch(share,/Do not circulate|My field notes|earlier/);
+  assert.match(share,/Example model/,'a shared copy keeps its author');
 });

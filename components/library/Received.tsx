@@ -5,6 +5,7 @@ import BabelTitle from '../workspace/BabelTitle';
 import ForestBackdrop from '../ForestBackdrop';
 import { deriveAnalysisDisplay } from '../../services/analysisDisplay.ts';
 import { saveTreeBankEntry } from '../../services/treeBankStore.ts';
+import { attribution } from './credit.ts';
 import { openFragment, type SharedTree } from '../../services/libraryShare.ts';
 
 type Leave=(library:boolean)=>void;
@@ -29,6 +30,8 @@ function Replay({tree,leave}:{tree:SharedTree;leave:Leave}){
   const {bundle,sentence}=tree;
   const parse=bundle.analyses[0];
   const {displayTree,inputTokens}=useMemo(()=>deriveAnalysisDisplay(bundle,parse,sentence),[bundle,parse,sentence]);
+  const {model,byline,date}=attribution({entry:{activeParseIndex:0,createdAt:''},bundle});
+  const credit=[model||parse.annotation?byline:'',date].filter(Boolean).join(' · ');
   async function save(){
     if(state==='saved'){leave(true);return;}
     if(state==='saving')return;
@@ -50,6 +53,7 @@ function Replay({tree,leave}:{tree:SharedTree;leave:Leave}){
       <button onClick={()=>void save()} disabled={state==='saving'}>
         {state==='saved'?<><BookOpen size={16}/>Open Tree Bank</>:<><BookPlus size={16}/>{state==='saving'?'Saving…':'Save to Tree Bank'}</>}
       </button>
+      {credit&&<p>{credit}</p>}
     </header>
     {problem&&<p role="alert">{problem}</p>}
     <main data-babel-workspace="true" aria-label="Shared tree" className="flex-1 relative flex flex-col overflow-hidden">

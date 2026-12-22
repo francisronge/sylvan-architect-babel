@@ -1,17 +1,14 @@
 import type { Saved } from './Press';
+import { originOf } from '../../services/analysisDisplay.ts';
 
 const when=new Intl.DateTimeFormat('en-GB',{day:'numeric',month:'long',year:'numeric'});
 const brief=new Intl.DateTimeFormat('en-GB',{day:'numeric',month:'short',year:'numeric'});
 
 // A copy can be saved years after the analysis. The wrapper records the
 // save, and only the request or selected analysis can date the generation.
-export function attribution({entry,bundle}:Saved){
-  const record=bundle.generationRecord;
+export function attribution({entry,bundle}:{entry:Pick<Saved['entry'],'activeParseIndex'|'createdAt'>;bundle:Saved['bundle']}){
   const analysis=bundle.analyses[entry.activeParseIndex];
-  const model=[record?.modelSelection?.label,record?.returnedModel,bundle.modelUsed]
-    .find(value=>typeof value==='string'&&value.trim())?.trim();
-  const created=[record?.timing?.requestStartedAt,analysis.provenance?.timestamp]
-    .find(value=>value&&Number.isFinite(Date.parse(value)));
+  const {model,answered:created}=originOf(bundle,entry.activeParseIndex);
   const stamp=created??entry.createdAt;
   const prefix=created?'':'Saved ';
   const format=(style:Intl.DateTimeFormat)=>Number.isFinite(Date.parse(stamp))?prefix+style.format(new Date(stamp)):'';

@@ -3,10 +3,10 @@ import { deflateSync, inflateSync } from 'fflate';
 import { requirePlainRecord } from '../derivationalDatabase/jsonData.js';
 import type { DerivationStageRelation, ParseBundle, ParseResult, SentenceCheck, SyntaxNode } from '../types.ts';
 import type { TreeBankSaveInput } from './treeBankRecords.ts';
-import { deriveAnalysisDisplay } from './analysisDisplay.ts';
+import { deriveAnalysisDisplay, originOf } from './analysisDisplay.ts';
 
 type Framework=TreeBankSaveInput['framework'];
-type Message={sentence:string;framework:Framework;inputTokens?:string[];analysis:ParseResult};
+type Message={sentence:string;framework:Framework;inputTokens?:string[];analysis:ParseResult;model?:string;date?:string};
 export type SharedTree=Pick<TreeBankSaveInput,'bundle'|'framework'|'sentence'|'activeParseIndex'>;
 
 function valid(value:unknown):asserts value {
@@ -60,11 +60,13 @@ function sentenceCheck(check:SentenceCheck,sentence:string):SentenceCheck {
     })};
 }
 
-// Project both directions through the same fields. In particular no work
-// address, provenance, raw response, private notes, version history or alternative analysis
+// Project both directions through the same fields. The model and the day it
+// answered go along, so a tree keeps its author. No work address, other provenance, raw response, private notes, version history or alternative analysis
 // can hitch a ride in either a shared link or its downloadable equivalent.
-function project({sentence,framework,inputTokens,analysis}:Message):Message {
+function project({sentence,framework,inputTokens,analysis,model,date}:Message):Message {
   valid(text(sentence).trim()&&(framework==='xbar'||framework==='minimalism'));
+  valid(model===undefined||text(model).trim()&&model.length<=120);
+  valid(date===undefined||/^\d{4}-\d\d-\d\d$/.test(text(date))&&Number.isFinite(Date.parse(date)));
   const selected:ParseResult={};
   if(analysis.tree)selected.tree=node(analysis.tree);
   if(analysis.finalForest)selected.finalForest=analysis.finalForest.map(root=>node(root));
@@ -81,17 +83,24 @@ function project({sentence,framework,inputTokens,analysis}:Message):Message {
     validateEdition(selected.annotation,selected.derivationStages!);
   }
   if(analysis.sentenceCheck)selected.sentenceCheck=sentenceCheck(analysis.sentenceCheck,sentence);
-  return {sentence,framework,analysis:selected,...(inputTokens?{inputTokens:inputTokens.map(text)}:{})};
+  return {sentence,framework,analysis:selected,...(inputTokens?{inputTokens:inputTokens.map(text)}:{}),
+    ...(model?{model}:{}),...(date?{date}:{})};
 }
-function unpack({sentence,framework,inputTokens,analysis}:Message):SharedTree {
-  const bundle:ParseBundle={sentence,analyses:[analysis],ambiguityDetected:false,...(inputTokens?{inputTokens}:{})};
+function unpack({sentence,framework,inputTokens,analysis,model,date}:Message):SharedTree {
+  if(date)analysis.provenance={timestamp:date};
+  const bundle:ParseBundle={sentence,analyses:[analysis],ambiguityDetected:false,
+    ...(inputTokens?{inputTokens}:{}),...(model?{modelUsed:model}:{})};
   valid(deriveAnalysisDisplay(bundle,analysis,sentence).displayTree);
   return {sentence,framework,activeParseIndex:0,bundle};
+}
+function origin(bundle:ParseBundle,index:number) {
+  const {model,answered}=originOf(bundle,index);
+  return {model,date:answered&&new Date(answered).toISOString().slice(0,10)};
 }
 export function shareTree({entry,bundle}:{entry:Pick<SharedTree,'sentence'|'framework'>;bundle:ParseBundle},index:number) {
   const analysis=bundle.analyses[index];
   const message=project({sentence:analysis.annotation?.sentence??entry.sentence,framework:entry.framework,
-    analysis,inputTokens:analysis.annotation?.tokens??bundle.inputTokens});
+    analysis,inputTokens:analysis.annotation?.tokens??bundle.inputTokens,...origin(bundle,index)});
   return unpack(message);
 }
 
@@ -108,7 +117,8 @@ const digest=async (bytes:Uint8Array<ArrayBuffer>)=>encode(new Uint8Array(await 
 // Fragments never reach the server. The short digest catches links cut
 // by a mail or messaging client before we try to inflate them.
 export async function shareFragment({sentence,framework,bundle,activeParseIndex}:SharedTree) {
-  const message=project({sentence,framework,analysis:bundle.analyses[activeParseIndex],inputTokens:bundle.inputTokens});
+  const message=project({sentence,framework,analysis:bundle.analyses[activeParseIndex],inputTokens:bundle.inputTokens,
+    ...origin(bundle,activeParseIndex)});
   const bytes=new TextEncoder().encode(JSON.stringify(message));
   if(bytes.length>MAX_BYTES)return null;
   const compressed=deflateSync(bytes,{level:9});
