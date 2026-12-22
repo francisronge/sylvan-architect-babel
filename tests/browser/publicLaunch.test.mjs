@@ -69,6 +69,24 @@ describe('public launch screens', () => {
         } finally { await page.close(); }
       });
 
+      check('the loading mark stays until the tree is laid out', async (page, state, submit) => {
+        await page.addInitScript(() => {
+          const laidOut = new Promise(resolve => { window.finishLayout = resolve; });
+          window.Worker = class extends Worker {
+            constructor(url, options) { super(url, options); this.lays = String(url).includes('plaqueLayout'); }
+            set onmessage(handle) { super.onmessage = this.lays ? event => laidOut.then(() => handle(event)) : handle; }
+          };
+        });
+        await page.goto('https://babel.test/');
+        await submit();
+        await page.getByRole('slider').waitFor();
+        const mark = page.getByRole('status', { name: 'Loading' });
+        await mark.waitFor();
+        await page.evaluate(() => window.finishLayout());
+        await page.locator('.node-group').first().waitFor();
+        assert.equal(await mark.count(), 0);
+      });
+
       check('a hidden result saves immediately and starts playing on return', async (page, state, submit) => {
         await page.clock.install();
         await page.goto('https://babel.test/');
