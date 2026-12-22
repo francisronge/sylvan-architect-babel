@@ -1,5 +1,4 @@
 import { useLayoutEffect, useRef, type PointerEvent as ReactPointerEvent, type RefObject } from 'react';
-import { placeBranches } from './branchMenu';
 import { camera, clamp, noteBox, noteFontSize, tipPosition, treePoint, world } from './noteInk';
 import type { Point, TreeNote } from '../../services/annotations.ts';
 import type { Picked } from './scene';
@@ -109,7 +108,7 @@ export function highlight(host: Host, target?: Picked) {
 }
 
 // Stay attached to the same point during D3 pan, wheel zoom and phone rotation.
-function useFollow(host:Host, position:(root:SVGGElement,box:DOMRect)=>void, extra?:RefObject<HTMLElement|null>) {
+export function useFollow(host:Host, position:(root:SVGGElement,box:DOMRect)=>void, extra?:RefObject<HTMLElement|null>) {
   useLayoutEffect(()=>{
     const svg=tree(host), parent=host.current;
     if (!svg||!parent)return;
@@ -126,7 +125,7 @@ function useFollow(host:Host, position:(root:SVGGElement,box:DOMRect)=>void, ext
   });
 }
 // Frame the SVG text in place so indices, italics and zoom always match the tree.
-function selectedLabel(root:SVGGElement,participant?:string) {
+export function selectedLabel(root:SVGGElement,participant?:string) {
   const text=root.querySelector(participant?'[data-node-group-id="'+CSS.escape(participant)+'"] text':'.node-group[data-edit-selected] text');
   if(!text)return;
   const b=text.getBoundingClientRect();
@@ -135,82 +134,35 @@ function selectedLabel(root:SVGGElement,participant?:string) {
   return {x:b.x+b.width/2,y:b.y+b.height/2,width:Math.max(height,b.width+8),height};
 }
 
-export function Floating({host,point,children}:{host:Host;point?:Point;children:React.ReactNode}){
-  const box=useRef<HTMLDivElement>(null);
-  useFollow(host,(root,outer)=>{
-    const el=box.current;
-    if (!el)return;
-    const {width:w,height}=el.getBoundingClientRect();
-    // Choose a side once at the one-line size. Wrapping must not send
-    // the editor to the opposite side of the tree mid-sentence.
-    const field=el.querySelector<HTMLTextAreaElement>('.ann-note textarea');
-    const growth=field?Math.max(0,field.getBoundingClientRect().height-parseFloat(getComputedStyle(field).lineHeight)):0;
-    const h=height-growth;
-    const label=selectedLabel(root);
-    const branches=el.querySelector<SVGSVGElement>('.ann-branches');
-    if(branches)branches.style.visibility=label?'':'hidden';
-    const p=label??(point?camera(root,point):null);
-    let x=outer.width-w-24,y=69;
-    const trigger=el.querySelector('.ann-more')&&host.current!.querySelector('.ann-tools [aria-expanded=true]');
-    if(trigger){
-      const b=trigger.getBoundingClientRect();
-      x=b.right-outer.left-w+40;
-      y=b.bottom-outer.top+h+12<=outer.height?b.bottom-outer.top+9:b.top-outer.top-h-9;
-    } else if(outer.width<620&&!label&&!field){
-      x=(outer.width-w)/2;
-      y=outer.height-h-18;
-      if(p && p.y-outer.top>y-8 && p.y-outer.top>h+30)y=14;
-    } else if(p){
-      const px=p.x-outer.left,py=p.y-outer.top;
-      const half=(label?.width??24)/2,tall=(label?.height??24)/2;
-      const ink=Array.from(root.querySelectorAll('.node-group text,.babel-feature-plaque-shell,.babel-theta-grid-shell,'+
-        '.babel-pf-plate-shell,.babel-pf-morphology-shell,.babel-pf-correspondence-shell,[data-note-text]'))
-        .filter(el=>!el.closest('defs,[opacity="0"],[data-edit-selected]')).map(el=>el.getBoundingClientRect());
-      const controls=Array.from(host.current!.querySelectorAll('.ann-bar,[data-babel-replay-header]>*,[data-babel-replay-panel]'),
-        el=>el.getBoundingClientRect());
-      // On phones, prefer a clear margin to hiding the note being edited.
-      const inkPenalty=field && outer.width<=620?400:75;
-      if(branches && label){
-        const position=placeBranches(branches,label,outer,ink,controls);
-        if(position){
-          el.style.left=position.x+'px';
-          el.style.setProperty('--panel-top',position.y+'px');
-          return;
-        }
-      }
-      let best=Infinity;
-      function consider(left:number,top:number) {
-        const l=clamp(left,12,outer.width-w-12),t=clamp(top,12,outer.height-h-12);
-        const dx=Math.max(0,l-px-half,px-half-l-w),dy=Math.max(0,t-py-tall,py-tall-t-h);
-        const overlaps=(b:DOMRect)=>b.right+6>l+outer.left && b.left-6<l+outer.left+w
-          && b.bottom+6>t+outer.top && b.top-6<t+outer.top+h;
-        let score=Math.abs(Math.hypot(dx,dy)-11)+Math.abs(t+h/2-py)*.055+Math.abs(l+w/2-px)*.025;
-        if(label && !dx)score+=5;
-        if(Math.max(dx,dy)<6)score+=2500;
-        if(controls.some(overlaps))score+=400;
-        for(const b of ink)if(overlaps(b))score+=inkPenalty;
-        if(score<best){best=score;x=l;y=t;}
-      }
-      if((label||field) && outer.width<620 && ink.length){
-        consider(px-w/2,Math.max(...ink.map(b=>b.bottom))-outer.top+9);
-        consider(px-w/2,Math.min(...ink.map(b=>b.top))-outer.top-h-9);
-      }
-      for(const gap of [11,38,76,122])for(const offset of [.5,.8,.2]){
-        consider(px+half+gap,py-h*offset);consider(px-half-w-gap,py-h*offset);
-        consider(px-w*offset,py+tall+gap);consider(px-w*offset,py-tall-h-gap);
-      }
-      if(y+h/2<py)y-=growth;
-    }
-    const left=clamp(x,12,outer.width-w-12);
-    el.style.left=left+'px';
-    if(field && p){
-      // When the keyboard rises, leave the tapped side of the tree visible.
-      const dock=p.x-outer.left<outer.width/2?outer.width-w-12:12;
-      el.style.setProperty('--keyboard-shift',dock-left+'px');
-    }
-    el.style.setProperty('--panel-top',clamp(y,12,outer.height-height-12)+'px');
-  },box);
-  return <div ref={box} className="ann-float">{children}</div>;
+const PLAQUES='.babel-feature-plaque-shell,.babel-theta-grid-shell,.babel-pf-plate-shell,.babel-pf-morphology-shell,.babel-pf-correspondence-shell,.vr-plaque';
+
+/** Every word, plaque and note a control should leave in view. */
+export function treeInk(root:SVGGElement,except?:string) {
+  return Array.from(root.querySelectorAll('.node-group text,'+PLAQUES+',[data-note-text]'))
+    .filter(el=>!el.closest('defs,[opacity="0"],[data-edit-selected]') && (!except||el.closest<SVGElement>('[data-tree-note]')?.dataset.treeNote!==except))
+    .map(el=>el.getBoundingClientRect());
+}
+
+/** The place a menu or an open plaque belongs to. */
+export function anchorOf(root:SVGGElement,note?:TreeNote,point?:Point) {
+  if(note){
+    const box=noteBox(note),at=camera(root,box),scale=root.getScreenCTM()!.a;
+    // Keep the branches off the two side grips.
+    const width=box.width*scale+32,height=box.height*scale;
+    return {x:at.x+width/2-16,y:at.y+height/2,width,height};
+  }
+  const label=selectedLabel(root);
+  if(label)return label;
+  const plaque=selectedPlaque(root);
+  if(plaque)return {x:plaque.x+plaque.width/2,y:plaque.y+plaque.height/2,width:plaque.width,height:plaque.height};
+  if(point){
+    const at=camera(root,point);
+    return {x:at.x,y:at.y,width:12,height:12};
+  }
+}
+export function selectedPlaque(root:SVGGElement) {
+  const shells=Array.from(root.querySelectorAll('[data-edit-selected]'),el=>el.matches(PLAQUES)?el:el.querySelector(PLAQUES)??el.closest('g')?.querySelector(PLAQUES));
+  return shells.map(el=>el?.getBoundingClientRect()).find(b=>b?.width&&b.height);
 }
 
 export type DragMode='body'|'left'|'right'|'tip';
@@ -307,68 +259,23 @@ export function Handles({host,note,begin,aim}:{host:Host;note:TreeNote;begin:(ev
   </div>;
 }
 
-// The inspection tools read the artwork Babel already painted. They sit
-// outside the SVG so a screenshot export never includes an editing control.
-export function pickedBox(root:SVGGElement) {
-  const elements=root.querySelectorAll('[data-edit-selected]');
-  const choices=Array.from(elements,el=>{
-    const ink=el.querySelector('text,.babel-feature-plaque-shell')??el;
-    return ink.getBoundingClientRect();
-  }).filter(b=>b.height>0 && b.width>0);
-  return choices.sort((a,b)=>a.width*a.height-b.width*b.height)[0];
-}
-
+// A ring marks a chosen label or plaque. It sits outside the SVG so an export
+// never includes an editing control. An arrow is lit instead: a box around a
+// long curve would frame everything beneath it.
 export function Selection({host,participant}:{host:Host;participant?:string}) {
   const ring=useRef<HTMLDivElement>(null);
   useFollow(host,(root,outer)=>{
     const el=ring.current;
     if(!el)return;
     const label=selectedLabel(root,participant);
-    const b=label??(participant?undefined:pickedBox(root));
+    const b=label??(participant?undefined:selectedPlaque(root));
     el.hidden=!b;
     if(!b)return;
-    const w=label?.width??Math.max(b.width+15,24),h=label?.height??Math.max(b.height+11,24);
+    const w=label?.width??b.width+8,h=label?.height??b.height+8;
+    el.dataset.shape=label?'label':'plaque';
     const x=label?label.x:b.x+b.width/2,y=label?label.y:b.y+b.height/2;
     el.style.cssText='left:'+(x-outer.left-w/2)+'px;top:'+(y-outer.top-h/2)
       +'px;width:'+w+'px;height:'+h+'px';
   });
   return <div ref={ring} className="ann-selection" aria-hidden="true"/>;
-}
-
-// Keep shortcuts local to the selected note. As soon as a text field or
-// another control gets focus, Backspace and Delete belong to that control.
-export function NoteActions({host,note,edit,hide,remove}:{
-  host:Host; note:TreeNote; edit:()=>void; hide:()=>void; remove:()=>void;
-}) {
-  const menu=useRef<HTMLDivElement>(null);
-  useLayoutEffect(()=>menu.current?.focus({preventScroll:true}),[note.id]);
-  useFollow(host,(root,outer)=>{
-    const el=menu.current;
-    if(!el)return;
-    const {box,side,left,right}=noteControls(root,note);
-    const center=camera(root,note);
-    const top=camera(root,box).y;
-    const bottom=2*center.y-top;
-    // Keep Edit, Hide and Delete outside both grips' 32px touch targets.
-    const above=Math.min(top-9,left.y-16,right.y-16)-outer.top-el.offsetHeight;
-    const below=Math.max(bottom+9,left.y+16,right.y+16)-outer.top;
-    const x=clamp(center.x-outer.left-el.offsetWidth/2,8,outer.width-el.offsetWidth-8);
-    const topBar=host.current?.querySelector('.ann-bar')?.getBoundingClientRect();
-    const hitsTools=topBar && topBar.left<outer.left+x+el.offsetWidth && above<topBar.bottom-outer.top+5;
-    const fitsBelow=below+el.offsetHeight<=outer.height-8;
-    const useBelow=fitsBelow && (above<46 || hitsTools || side==='top');
-    el.style.left=x+'px';
-    el.style.top=clamp(useBelow?below:above,8,outer.height-el.offsetHeight-8)+'px';
-  },menu);
-  return <div ref={menu} className="ann-note-actions" role="group" aria-label="Note actions" tabIndex={-1}
-    onKeyDown={event=>{
-      if(event.key!=='Delete'&&event.key!=='Backspace')return;
-      if(event.nativeEvent.isComposing||event.altKey||event.metaKey||event.ctrlKey||event.shiftKey)return;
-      event.preventDefault();
-      if(!event.repeat)remove();
-    }}>
-    <button type="button" aria-label="Edit note" onClick={edit}>Edit</button>
-    <button type="button" aria-label="Hide note" onClick={hide}>Hide</button>
-    <button type="button" aria-label="Delete note" aria-keyshortcuts="Delete Backspace" onClick={remove}>Delete</button>
-  </div>;
 }

@@ -3,7 +3,8 @@ import { Check, ChevronDown, MousePointer2 } from 'lucide-react';
 import type { DerivationStage } from '../../types.ts';
 import { editSource, nodesOf } from '../../services/annotationEdits.ts';
 import { message, scene, stageEnd, type Picked, type Scene } from './scene';
-import { nodeName, relationName } from './Relations';
+import { relationName } from '../../services/annotationRelations.ts';
+import { nodeName } from './names';
 
 import { SourceText } from './SourceText';
 

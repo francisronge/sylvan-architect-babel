@@ -616,9 +616,6 @@ Constrain images and videos to the parent width and preserve their intrinsic asp
 :where(.babel-render-mount) .left-5 {
   left: 1.25rem;
 }
-:where(.babel-render-mount) .left-6 {
-  left: 1.5rem;
-}
 :where(.babel-render-mount) .right-8 {
   right: 2rem;
 }
@@ -1991,14 +1988,8 @@ Constrain images and videos to the parent width and preserve their intrinsic asp
 :where(.babel-render-mount) .\[filter\:drop-shadow\(0_0_5px_rgba\(16\2c 185\2c 129\2c 0\.7\)\)\] {
   filter: drop-shadow(0 0 5px rgba(16,185,129,0.7));
 }
-:where(.babel-render-mount) .\[num\:sg\] {
-  num: sg;
-}
 :where(.babel-render-mount) .\[overflow-wrap\:anywhere\] {
   overflow-wrap: anywhere;
-}
-:where(.babel-render-mount) .\[pers\:3\] {
-  pers: 3;
 }
 
 :where(.babel-render-mount) {

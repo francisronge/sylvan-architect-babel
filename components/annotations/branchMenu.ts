@@ -112,3 +112,25 @@ export function placeBranches(svg:SVGSVGElement,label:Label,outer:DOMRect,ink:DO
   svg.querySelector('path')!.setAttribute('d',curves.join(' '));
   return {x:x-outer.left,y:y-outer.top};
 }
+
+/** The toolbar's own choices hang from their button, like a branch from its bough. */
+export function hangBranches(svg:SVGSVGElement,button:DOMRect,outer:DOMRect) {
+  const menu=svg.parentElement!;
+  const {width,height,top}=menu.getBoundingClientRect();
+  const trunk=button.left+button.width/2;
+  const below=button.bottom+height+14<=outer.bottom;
+  const y=below?button.bottom+9:button.top-height-9;
+  const x=Math.max(outer.left+12,trunk-width-13);
+  menu.classList.add('ann-left');
+  const start=x+width-trunk,rise=(below?button.bottom:button.top)-y;
+  const dots=svg.querySelectorAll('circle');
+  const curves=Array.from(menu.querySelectorAll('button'),(row,i)=>{
+    const box=row.getBoundingClientRect(),end=box.top-top+box.height/2;
+    dots[i].setAttribute('cx','-2');
+    dots[i].setAttribute('cy',String(end));
+    const turn=end-Math.sign(end-rise)*Math.min(12,Math.abs(end-rise));
+    return `M${start} ${rise}L${start} ${turn}Q${start} ${end} -2 ${end}`;
+  });
+  svg.querySelector('path')!.setAttribute('d',curves.join(' '));
+  return {x:x-outer.left,y:y-outer.top};
+}

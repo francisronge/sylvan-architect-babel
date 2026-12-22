@@ -84,7 +84,8 @@ export async function library(t, count = 1, viewport = {width: 960, height: 760}
     }
   }, {bundle:example,count});
   await page.goto(server.url);
-  await click('Library, ' + count + ' saved');
+  // The first press can meet a slow machine still compiling the app.
+  await button('Library, ' + count + ' saved').click({timeout:20_000});
   await page.locator('.lib[data-engine=scene]').waitFor();
   return {page,button,click,browser};
 }

@@ -98,38 +98,47 @@ step. Older Canopy and Notes saves open paused on the finished tree.
 
 ## Editing an annotated copy
 
-Tap a label or word in Replay. **Rename** or **Replace word** appears beside
-it, along with **Add relation** and **Edit source**. To add a relation,
-choose an illustrated example, then tap any other participants it needs.
-Before you add it, tap a participant's name to change your pick. Movement
+Tap anything on the tree, and what you can do with it grows from it. You write
+on the thing itself: **Enter** or a tap elsewhere keeps the change, and
+**Escape** leaves it as it was.
+
+On a label or word, choose **Rename** or **Replace word**, **Add note**,
+**Add relation** or, on a phrase, **Triangle**. The same choices have keys:
+Enter, N, R and T. The arrow keys walk from the chosen node to its mother,
+daughters and sisters.
+
+**Add relation** opens every relation as a small drawing. Choose one, then tap
+the other nodes it needs, or pick them from the list under each role. A
+relation with features opens its plaque for you to write on. Movement
 draws its arrow and leaves the branches in place. A relation added to the
 finished tree plays just before it, so the last frame shows every mark.
-Tap a plaque to change its rows. Removing a relation removes its marks
-throughout the copy.
+Tap an arrow or a plaque to **Edit**, **Hide** or **Remove** it. Clear a row of
+a plaque to take it out. Removing a relation removes its marks throughout the
+copy.
 
 **Triangle** draws a phrase as a triangle over its words. If the phrase
 moves, its copies fold with it. A phrase that something moves out of stays open,
 because its triangle would hide where the move starts. **Remove
 triangle** on its label brings the branches back.
 
-To hide a relation, tap its mark and choose **Hide relation**, or use
-the eye beside it under **More edits**, **Nodes and relations**. **Hide
-all** leaves the bare tree. Hidden relations stay in the analysis, and
-printed pages, exports and shared links follow what the copy shows.
+**More edits** opens **Nodes and relations**, the whole tree as a labelled
+bracketing in which you can tap any node, with its relations beside it. The eye
+beside a relation hides it, and **Hide all** leaves the bare tree. Hidden
+relations stay in the analysis, and printed pages, exports and shared links
+follow what the copy shows. **Stage record** lets you rewrite the paragraph
+under the tree where it stands. The italic statement above it identifies the
+stage and does not change.
 
 Select a label and use **Zoom to selection** to see it up close.
-Open **More edits** to find a node or relation in a list or to edit the
-current Stage record. The italic statement above the record identifies
-the stage. Only the paragraph below it changes.
 
 Choose **Add note**, tap where the tip should point and write. Drag the note,
-its tip or either side handle. Select a note once to **Edit**, **Hide** or
-**Delete** it. You can also press Delete or Backspace, or tap the selected
-note again to edit its text. **Undo** brings a deleted note back.
+its tip or either side handle. Tap a note once to **Edit**, **Hide** or
+**Delete** it, and again to write in it. You can also press Delete or
+Backspace. **Undo** brings a deleted note back.
 **Notes** lets you hide individual notes or all of them. A note normally stays
 from that frame onward. Choose **This frame only** for a single step.
 
-Babel saves each applied edit in this browser. Each analysis has its own Undo,
+Babel saves each edit in this browser. Each analysis has its own Undo,
 Redo and **Version history** under **More edits**. Name a version to make it
 easy to find again. History keeps up to 24 changes, favouring named versions.
 **Edit source** opens the stage’s JSON beside a live preview. Choose a stage

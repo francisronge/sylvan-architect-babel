@@ -85,11 +85,12 @@ export function measureWritingLine(field: WritingField, line: HTMLElement): Writ
   const px = tipX - ((view?.pageLeft ?? scrollX) - scrollX);
   const py = tipY - ((view?.pageTop ?? scrollY) - scrollY);
   if (view && (py < 0 || py > view.height || px < 0 || px > view.width)) return;
-  const paper = field.closest('.lib-spread')?.getBoundingClientRect();
+  // A book's spread, or the tree a note is written on.
+  const paper = field.closest('.lib-spread,.ann')?.getBoundingClientRect();
   if (!paper) return;
   const left = field.closest('.is-single') ? paper.left + paper.width / 2 : paper.left;
   const room = rtl ? Math.min(px, tipX-left) : Math.min((view?.width ?? innerWidth)-px, paper.right-tipX);
-  const rise = Math.min(py, tipY - (field.closest('.lib')?.getBoundingClientRect().top ?? 0));
+  const rise = Math.min(py, tipY - (field.closest('.lib,.ann')?.getBoundingClientRect().top ?? 0));
   const below = field instanceof HTMLTextAreaElement && field.rows > 1 ? Math.min(box.bottom-tipY, (view?.height ?? innerHeight)-py) : undefined;
   // On iOS even a fixed element can move when Safari pans to the caret.
   // Measure the field from the pen's own fixed origin and move the paper

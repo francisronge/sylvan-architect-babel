@@ -29,7 +29,7 @@ export function atFrame(note: TreeNote, step: PlaybackStep) {
   return note.single ? stage === note.stage && frame === note.step :
     stage > note.stage || stage === note.stage && frame >= note.step;
 }
-type Box = { x:number; y:number; width:number; height:number };
+export type Box = { x:number; y:number; width:number; height:number };
 function inkBox(root:SVGGElement, target:Element): Box {
   const b = target.getBoundingClientRect();
   const start = treePoint(root,b.left,b.top), end = treePoint(root,b.right,b.bottom);
@@ -48,7 +48,7 @@ export function tipPosition(root:SVGGElement, note:TreeNote) {
   return {x:x+dx*factor,y:y+dy*factor};
 }
 
-function layoutNote(note:TreeNote) {
+export function layoutNote(note:TreeNote) {
   const font = noteFontSize(note);
   const ctx = document.createElement('canvas').getContext('2d')!;
   ctx.font = '600 '+font+'px "Crimson Pro", serif';
@@ -85,7 +85,7 @@ function pointerBase(along:number, length:number, inset:number) {
 
 // Build one closed outline. The pointer grows from whichever edge faces
 // the target and folds back into the border when dragged inside the note.
-function shape(box:Box, font:number, tip?:Point) {
+export function noteOutline(box:Box, font:number, tip?:Point) {
   const {x,y,width:w,height:h}=box;
   const reach=tip ? [y-tip.y,tip.x-x-w,tip.y-y-h,x-tip.x] : [-1,-1,-1,-1];
   const max=Math.max(...reach);
@@ -203,7 +203,7 @@ export function paintTreeNotes(svg:SVGSVGElement, annotation:Annotation, step:Pl
       const outline=document.createElementNS(svgNS,'path');
       const {font,lines,inset,box}=layoutNote(note);
       outline.setAttribute('data-note-outline','');
-      outline.setAttribute('d',shape(box,font,tipPosition(root,note)));
+      outline.setAttribute('d',noteOutline(box,font,tipPosition(root,note)));
       outline.setAttribute('stroke','#55b18a');
       outline.setAttribute('fill','#09241c');
       outline.setAttribute('stroke-width',String(font*.067));
