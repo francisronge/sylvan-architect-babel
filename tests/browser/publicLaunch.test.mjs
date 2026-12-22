@@ -61,8 +61,15 @@ describe('public launch screens', () => {
           });
           const submit = async (text = sentence) => {
             const box = page.getByRole('textbox', { name: 'Sentence to analyze' });
+            // In WebKit, Playwright can drop the text before the page receives it.
+            // Send it again only then: a box that received it must keep it.
+            await box.evaluate(node => {
+              delete node.dataset.received;
+              node.addEventListener('input', () => { node.dataset.received = 'true'; }, { once: true });
+            });
             await box.fill(text);
-            assert.equal(await box.inputValue(), text, 'the box shows the typed sentence');
+            if (!await box.getAttribute('data-received')) await box.fill(text);
+            assert.equal(await box.inputValue(), text, 'the box keeps the typed sentence');
             await page.getByRole('button', { name: 'Analyze sentence', exact: true }).click();
           };
           await run(page, state, submit);
