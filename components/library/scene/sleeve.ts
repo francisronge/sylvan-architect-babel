@@ -26,11 +26,11 @@ const profile=[
 
 // A tuck in the crook is narrower than a finger. Subdivide here,
 // keeping the long outside panels and the upper arm inexpensive.
-// Take the forearm in between the cuff and the crook. A constant
-// barrel reads as a tube when both arms stretch towards an open book.
+// A coat sleeve widens from the cuff over the muscle of the forearm. Cut
+// close to the wrist all the way up, it looks like a long thin pipe.
 const tapered=profile.map(([mm,w,d,finish])=>{
-  const waist=5.2*interval(mm,88,150)*(1-interval(mm,214,300));
-  return [mm,w-waist,d-waist,finish];
+  const ease=finish<=0?0:1.6+9.5*interval(mm,70,215);
+  return [mm,w+ease,d+ease,finish];
 });
 const rings=tapered.flatMap((row,i)=>{
   const next=tapered[i+1];

@@ -134,14 +134,14 @@ async function take(t,width=1280,height=808){
   const layout=readingLayout(width,height);
   camera.aspect=width/height;
   camera.fov=fieldOfView(camera.aspect);
-  return (fraction,row,returning,carry,leaf)=>{
+  return (fraction,row,returning,carry)=>{
     const slot={...slotAt(0),row};
     const view=shelfView(slot,fraction,returning);
     camera.position.set(view.x,view.y,view.z);
     camera.rotation.set(view.pitch,view.yaw,0,'YXZ');
     camera.updateMatrixWorld();
     const source=atShelf(camera,slot);
-    present({camera,stage,hands,source,book,catalogue:false,carry,returning,leaf,width,height,layout},fraction);
+    present({camera,stage,hands,source,book,catalogue:false,carry,returning,width,height,layout},fraction);
     book.group.updateMatrixWorld(true);
     return {book,hands,stage,source};
   };
@@ -149,8 +149,8 @@ async function take(t,width=1280,height=808){
 
 test('the hands and paper shade the same moving fingers, including the mirrored hand',async t=>{
   const frame=await take(t);
-  for(const [f,leaf] of [[.24,1],[.52,1],[.874,.48],[1,1],[.12,1]]){
-    const {book,hands}=frame(f,2,false,undefined,leaf);
+  for(const f of [.24,.52,.874,1,.12]){
+    const {book,hands}=frame(f,2,false);
     const shared=book.paint.uniforms.fingers.value;
     for(const [hand,start] of [[hands.left,0],[hands.right,12]]){
       const {mesh,digit,wrist}=hand;
@@ -171,8 +171,8 @@ test('the hands and paper shade the same moving fingers, including the mirrored 
 
 test('shadows between curled fingers follow the bends in both hands',async t=>{
   const frame=await take(t);
-  for(const [fraction,leaf] of [[.116,1],[.264,1],[.55,1],[.874,.46],[1,1],[.14,1]]){
-    const {hands}=frame(fraction,2,false,undefined,leaf);
+  for(const fraction of [.116,.264,.55,.874,1,.14]){
+    const {hands}=frame(fraction,2,false);
     for(const [hand,start] of [[hands.left,0],[hands.right,5]]){
       const {mesh,digit,wrist}=hand;
       const joints=mesh.material.uniforms.knuckles?.value;
@@ -413,7 +413,7 @@ test('the approaching and departing fingers ease past the edge of the picture at
       let count=0;
       // Measure from the frame edge towards the shelf in both directions.
       for(let i=0;i<48;i++){
-        const f=shot?shot.at(1-i/(60*shot.seconds)):readingAt(i/(60*PICKUP)).fraction;
+        const f=shot?shot.at(1-i/(60*shot.seconds)):readingAt(i/(60*PICKUP));
         if(f>(shot?.06:.116))break;
         const {book,hands,stage}=frame(f,row,!!shot);
         if(!hands.left.wrist.visible)continue;
@@ -701,10 +701,8 @@ test('the skin between the fingers stays right side out as the grip closes and l
       assert.equal(reversed,0,reversed+' inverted triangles on the '+side+' hand at '+label);
     }
   }
-  for(const f of [.116,.20,.248,.26,.285,.385,.46,.61,.78,.874,1])check(frame(f,2,false).hands,'pickup '+f);
+  for(const f of [.116,.20,.248,.26,.285,.385,.46,.5,.54,.61,.7,.78,.874,1])check(frame(f,2,false).hands,'pickup '+f);
   check(frame(.26,4,false).hands,'upper shelf');
-  // Include the finger curl at the lift and the catch behind the board.
-  for(const leaf of [.1,.15,.18,.2,.23,.5,.78,.8,.86,.9])check(frame(.874,2,false,undefined,leaf).hands,'turn '+leaf);
   for(const f of [.367,.116,.09])check(frame(f,2,true).hands,'return '+f);
   const copy=await closet(t);
   for(const f of [.4,.7,1])check(copy(1280,808,f*LIFT_PAIR).hands,'copy '+f);
@@ -910,45 +908,6 @@ function fingerGap(hand,book,rows){
   return {gap:gap.slice(0,3),through};
 }
 
-test('the fingers curl around the edge instead of fanning open as the thumb lifts the paper',async t=>{
-  const frame=await take(t);
-  for(let i=4;i<=24;i++){
-    const {book,hands}=frame(.874,2,false,undefined,i/100);
-    const pads=book.paint.uniforms.fingers.value;
-    const label=' at '+i+'% of the stroke';
-    assert.ok(pads[13].distanceTo(pads[15])<.086,'stretched the thumb away from the index'+label);
-    const {clearance}=grip(hands.right,book);
-    assert.ok(clearance>-.001,'knuckles caught the cover'+label);
-    if(i>=9&&i<=20){
-      for(const j of [15,17,19])assert.ok(pads[j].distanceTo(pads[j+2])<.033,'fingers spread apart'+label);
-    }
-  }
-});
-
-test('the right hand opens the book in one stroke, from the parted edge to the flat page',async t=>{
-  const frame=await take(t);
-  const opening=book=>-book.front.rotation.y;
-  let last;
-  for(let i=0;i<=100;i++){
-    const {hands,book}=frame(.874,2,false,undefined,i/100);
-    const label=' at '+i+'%';
-    const turned=opening(book);
-    if(i)assert.ok(turned>=last-1e-9&&turned-last<.13,'the cover jumped or fell back'+label);
-    last=turned;
-    // Leaves above and below the hand may brush it, never pass through.
-    const [stack,first,middle,lifted]=paperRows(book);
-    for(const rows of [stack,first,middle,lifted]){
-      const {through}=fingerGap(hands.right,book,rows);
-      assert.ok(through<.0007,'skin pierced a leaf by '+(through*1000).toFixed(2)+' mm'+label);
-    }
-    assert.ok(grip(hands.right,book).clearance>-.0015,'the hand cut into a board'+label);
-    const {gap}=fingerGap(hands.right,book,lifted);
-    if(i>=10&&i<=18)assert.ok(Math.min(...gap)<.009,'the cover rose without the thumb'+label);
-    if(i>=46&&i<=68)assert.ok(Math.min(...gap)<.005,'the hand left the page before it was down'+label);
-  }
-  assert.ok(last>3,'the book never lay open');
-});
-
 test('the loose sheets stay sewn and in order while the book opens',async t=>{
   const {original:book}=await rig(t);
   const axis=new Vector3(0,1,0);
@@ -964,20 +923,6 @@ test('the loose sheets stay sewn and in order while the book opens',async t=>{
   }
 });
 
-test('the returning hand stays relaxed until the thumb and index catch opposite sides of the cover',async t=>{
-  const frame=await take(t);
-  for(let i=76;i<=100;i++){
-    const {book,hands}=frame(.874,2,false,undefined,i/100);
-    const pads=book.paint.uniforms.fingers.value;
-    const label=' at '+i+'% of the stroke';
-    if(i<=89)assert.ok(pads[13].distanceTo(pads[15])<.072,'thumb spread for a full grip in midair'+label);
-    if(i<89)continue;
-    const {nearest,contact}=grip(hands.right,book);
-    assert.ok(nearest[0]<.0015,'thumb floated off the edge'+label);
-    if(i>=92)assert.ok(contact[1]<.0015,'index missed the back of the cover'+label);
-  }
-});
-
 test('the returning fingertips clear one another as they curl round the cover',async t=>{
   const frame=await take(t);
   for(const phase of [.76,.8,.83,.85,.87,.89,.91,.93]){
@@ -988,27 +933,19 @@ test('the returning fingertips clear one another as they curl round the cover',a
 
 test('neither palm cuts into the boards as the fingers catch the leaves',async t=>{
   const frame=await take(t);
-  for(let i=60;i<=100;i++){
-    const {book,hands}=frame(.874,2,false,undefined,i/100);
+  for(let i=44;i<=100;i++){
+    const {book,hands}=frame(i/100,2,false);
     for(const side of ['left','right']){
       const {clearance}=grip(hands[side],book);
-      assert.ok(clearance>-.0015,side+' hand sank '+(-clearance*1000).toFixed(2)+' mm at page turn '+i+'%');
+      assert.ok(clearance>-.0015,side+' hand sank '+(-clearance*1000).toFixed(2)+' mm at '+i+'%');
     }
   }
 });
 
 test('the left thumb presses the page flat and keeps the place as the hands settle',async t=>{
   const frame=await take(t);
-  for(let i=680;i<=715;i+=2){
-    const {hands,book}=frame(.874,2,false,undefined,i/1000);
-    const rows=paperRows(book)[3];
-    const {gap:[thumb],through}=fingerGap(hands.left,book,rows);
-    const other=fingerGap(hands.right,book,rows);
-    assert.ok(through<.0007,'left thumb cut through the arriving leaf at '+i);
-    assert.ok(Math.min(thumb,...other.gap)<.0015,'both hands let go of the sheet at '+i/1000);
-  }
   for(const f of [.874,.89,.924,.96,1]){
-    const {hands,book}=frame(f,2,false,undefined,f===.874?.72:1);
+    const {hands,book}=frame(f,2,false);
     const {gap}=fingerGap(hands.left,book,paperRows(book)[3]);
     assert.ok(gap[0]<.0015,'thumb hovered '+(gap[0]*1000).toFixed(2)+' mm from the leaf at '+f);
   }
@@ -1157,8 +1094,8 @@ test('the wrist rolls out of the pinch smoothly even on a quick return',async t=
 test('the shirt opening stays square to the forearm as the wrist bends',async t=>{
   const frame=await take(t);
   const v=new Vector3();
-  for(const [f,row,back,leaf] of [[.12,2,false],[.26,4,false],[.31,2,false],[.18,4,true],[.874,2,false,.52]]){
-    const {hands}=frame(f,row,back,undefined,leaf);
+  for(const [f,row,back] of [[.12,2,false],[.26,4,false],[.31,2,false],[.18,4,true],[.66,2,false]]){
+    const {hands}=frame(f,row,back);
     for(const hand of [hands.left,hands.right]){
       if(!hand.wrist.visible)continue;
       const axis=localSleeveCentre(hand,131).normalize();
@@ -1178,8 +1115,8 @@ test('the shirt opening stays square to the forearm as the wrist bends',async t=
 test('the end of the skinned wrist follows the forearm inside both cuffs',async t=>{
   const frame=await take(t);
   const v=new Vector3();
-  for(const [f,leaf] of [[.12,0],[.26,0],[.4,0],[.58,0],[.874,.37],[.874,.78],[1,1]]){
-    const {hands}=frame(f,2,false,undefined,leaf);
+  for(const f of [.12,.26,.4,.58,.874,1]){
+    const {hands}=frame(f,2,false);
     for(const hand of [hands.left,hands.right]){
       const {mesh,cuff,wrist}=hand;
       if(!wrist.visible)continue;
@@ -1194,7 +1131,7 @@ test('the end of the skinned wrist follows the forearm inside both cuffs',async 
         if(depth<.021)continue;
         mesh.applyBoneTransform(i,v.fromBufferAttribute(position,i)).applyMatrix4(toCuff);
         const shift=Math.abs(v.dot(axis)-depth);
-        assert.ok(shift<.002,'wrist sheared '+(shift*1000).toFixed(1)+' mm at '+[f,leaf]);
+        assert.ok(shift<.002,'wrist sheared '+(shift*1000).toFixed(1)+' mm at '+f);
         samples++;
       }
       assert.ok(samples>0);
@@ -1316,7 +1253,7 @@ test('the elbow stays steady as the left fingers transfer from the head to the s
     for(const row of [0,2,4]){
       let last,step;
       for(let n=0;n<60*PICKUP;n++){
-        const {fraction}=readingAt(n/(60*PICKUP));
+        const fraction=readingAt(n/(60*PICKUP));
         if(fraction<.155||fraction>.28)continue;
         const {hands,stage}=frame(fraction,row,false);
         const pos=sleeveCentre(hands.left,stage,257).multiply(pixels);
@@ -1355,7 +1292,7 @@ test('the elbow eases into the high reach as the left arm straightens',async t=>
     const frame=await take(t,w,h);
     const track=trackLeftSleeve(w,h);
     for(let i=0;i<60*PICKUP;i++){
-      const {fraction}=readingAt(i/(60*PICKUP));
+      const fraction=readingAt(i/(60*PICKUP));
       if(fraction>.10)break;
       const pose=frame(fraction,4,false);
       if(pose.hands.left.wrist.visible)track(pose,.035,w+'px, top shelf at '+fraction.toFixed(3));
@@ -1371,7 +1308,7 @@ test('the left sleeve eases through the change of framing as the spine turns tow
       const frames=60*(back?shot.seconds:PICKUP);
       const track=trackLeftSleeve(w,h);
       for(let i=0;i<=frames;i++){
-        const f=back?shot.at(i/frames):readingAt(i/frames).fraction;
+        const f=back?shot.at(i/frames):readingAt(i/frames);
         if(f<.37||f>.54)continue;
         const label=w+'px, row '+row+', returning='+back+' at '+f.toFixed(3);
         track(frame(f,row,back,undefined,back?undefined:0),back?.022:.012,label);
@@ -1386,9 +1323,9 @@ test('the left arm opens the cover in one smooth sweep without snapping back at 
     const pixels=new Vector3(w*.5,h*.5,0);
     const last=[],step=[];
     for(let n=0;n<60*PICKUP;n++){
-      const {fraction,leaf}=readingAt(n/(60*PICKUP));
-      if(fraction<.55||leaf>.12)continue;
-      const {hands,stage}=frame(fraction,2,false,undefined,leaf);
+      const fraction=readingAt(n/(60*PICKUP));
+      if(fraction<.44)continue;
+      const {hands,stage}=frame(fraction,2,false);
       for(const [j,mm] of [11,131,257].entries()){
         const pos=sleeveCentre(hands.left,stage,mm).multiply(pixels);
         const delta=last[j]&&pos.clone().sub(last[j]);
@@ -1430,9 +1367,9 @@ test('a quick return still gives the elbow time to follow the closing cover',asy
 test('the sleeve follows the fingers across the spread without folding back into the picture',async t=>{
   for(const [w,h] of [[1440,820],[390,784],[320,700],[844,320]]){
     const frame=await take(t,w,h);
-    for(let i=0;i<=100;i++){
-      const {hands,stage}=frame(.874,2,false,undefined,i/100);
-      const label=w+'×'+h+' leaf '+i+'%';
+    for(let i=44;i<=100;i++){
+      const {hands,stage}=frame(i/100,2,false);
+      const label=w+'×'+h+' at '+i+'%';
       checkSleeves(stage,hands,label);
       for(const hand of [hands.left,hands.right]){
         const {bend,apparent}=wristAngle(hand,stage,w,h);
@@ -1690,8 +1627,8 @@ test('the book eases into reading distance without stopping and surging as the f
     // Track the spine and the two upper corners at 60 Hz. The binding
     // can look steady even while the far corner jumps on a narrow screen.
     for(let i=Math.floor(60*(PICKUP-.6));i<=Math.ceil(60*PICKUP);i++){
-      const {fraction,leaf}=readingAt(Math.min(1,i/(60*PICKUP)));
-      const {book,stage}=frame(fraction,2,false,undefined,leaf);
+      const fraction=readingAt(Math.min(1,i/(60*PICKUP)));
+      const {book,stage}=frame(fraction,2,false);
       for(const [j,x] of [-END,0,END].entries()){
         const p=book.group.localToWorld(new Vector3(x,HEIGHT/2,0)).project(stage).multiply(pixels);
         const step=previous[j]&&p.clone().sub(previous[j]);
@@ -1707,17 +1644,17 @@ test('the book eases into reading distance without stopping and surging as the f
   }
 });
 
-test('the right hand arrives at the cover and returns from the page without snapping',async t=>{
+test('the right hand arrives at the cover and opens it without snapping',async t=>{
   for(const [w,h] of [[1540,863],[390,783],[744,951],[844,320]]){
     const frame=await take(t,w,h);
     const pixels=new Vector3(w*.5,h*.5,0);
     const visible=p=>Math.abs(p.x)<w*.5+4&&Math.abs(p.y)<h*.5+4;
     const last=[],steps=[];
-    let reach=0,recover=0;
+    let reach=0;
     for(let i=0;i<=PICKUP*60;i++){
-      const {fraction,leaf}=readingAt(i/(60*PICKUP));
+      const fraction=readingAt(i/(60*PICKUP));
       if(fraction<.29)continue;
-      const {book,hands,stage}=frame(fraction,2,false,undefined,leaf);
+      const {book,hands,stage}=frame(fraction,2,false);
       if(!hands.right.wrist.visible)continue;
       const pads=book.paint.uniforms.fingers.value;
       for(const j of [13,15,17,19,21,22]){
@@ -1726,7 +1663,6 @@ test('the right hand arrives at the cover and returns from the page without snap
         if(delta&&(visible(p)||visible(last[j]))){
           const label=' on '+w+'px at '+(i/60).toFixed(3)+'s';
           if(fraction<.561)reach++;
-          if(leaf>.7&&leaf<1)recover++;
           assert.ok(delta.length()<h*.07,'hand crossed '+(delta.length()*100/h).toFixed(1)+'% of the picture in one frame'+label);
           if(steps[j])assert.ok(delta.distanceTo(steps[j])<h*.024,'fingers changed direction abruptly'+label);
         }
@@ -1734,7 +1670,7 @@ test('the right hand arrives at the cover and returns from the page without snap
         steps[j]=delta;
       }
     }
-    assert.ok(reach>0&&recover>0,'both the reach and return should be visible');
+    assert.ok(reach>0,'the reach should be visible');
   }
 });
 
@@ -1952,13 +1888,13 @@ test('the wrist rolls gradually out of the grip and back around the page',async 
   const frame=await take(t);
   let last,count=0;
   for(let i=0;i<=Math.ceil(60*PICKUP);i++){
-    const {fraction,leaf}=readingAt(Math.min(1,i/(60*PICKUP)));
+    const fraction=readingAt(Math.min(1,i/(60*PICKUP)));
     if(fraction<.54)continue;
-    const {hands}=frame(fraction,2,false,undefined,leaf);
+    const {hands}=frame(fraction,2,false);
     const q=hands.right.wrist.quaternion;
     if(last){
       const degrees=last.angleTo(q)*180/Math.PI;
-      assert.ok(degrees<10,'wrist turned '+degrees.toFixed(1)+' degrees in one frame at leaf '+leaf.toFixed(3));
+      assert.ok(degrees<10,'wrist turned '+degrees.toFixed(1)+' degrees in one frame at '+fraction.toFixed(3));
       count++;
     }
     last=q.clone();
@@ -1979,21 +1915,6 @@ test('the little finger curls in behind the index as the free hand approaches an
     };
     assert.ok(bend(4)>bend(1)+.31,'outside fingers fanned out flat');
   }
-});
-
-test('the supporting thumb keeps its place until the other hand takes the weight',async t=>{
-  const frame=await take(t);
-  const heights=(fraction,leaf,back=false)=>{
-    const {book}=frame(fraction,2,back,undefined,leaf);
-    const pads=book.paint.uniforms.fingers.value;
-    return [1,13].map(i=>book.group.worldToLocal(pads[i].clone()).y);
-  };
-  const [caught]=heights(.874,.72);
-  const [held]=heights(.922,.942);
-  const [left,right]=heights(1,1);
-  assert.ok(Math.abs(held-caught)<.006,'supporting hand slid down before the other fingers closed');
-  assert.ok(left<held-.02&&left>right+.016,'hands settled into identical low grips');
-  assert.deepEqual(heights(1,undefined,true),[left,right]);
 });
 
 test('looking up at the headcap keeps the upper arm clear of the lens',async t=>{
@@ -2027,7 +1948,7 @@ test('the left hand eases up to the shelf and rolls into a push at every return 
   for(const row of [0,2,4]){
     let prev,step;
     for(let i=0;i<60*PICKUP;i++){
-      const {fraction}=readingAt(i/(60*PICKUP));
+      const fraction=readingAt(i/(60*PICKUP));
       if(fraction>.116)break;
       const {hands,stage}=frame(fraction,row,false);
       const p=hands.left.wrist.getWorldPosition(new Vector3()).project(stage).multiply(pixels);
@@ -2115,8 +2036,8 @@ test('the cuff buttons sit on the vent as each forearm rolls over',async t=>{
   const frame=await take(t);
   const transform=new Matrix4(),origin=new Vector3(),axis=new Vector3();
   const ray=new Raycaster();
-  for(const [fraction,leaf] of [[.116,0],[.223,0],[.433,0],[.597,0],[.874,.43],[1,1]]){
-    const {hands}=frame(fraction,2,false,undefined,leaf);
+  for(const fraction of [.116,.223,.433,.597,.874,1]){
+    const {hands}=frame(fraction,2,false);
     for(const {cuff,wrist} of [hands.left,hands.right]){
       if(!wrist.visible)continue;
       const {mesh}=cuff;
