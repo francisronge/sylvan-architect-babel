@@ -27,11 +27,15 @@ export function placeAnnotationMoments(steps: PlaybackStep[], stages: Derivation
     const ids = Object.values(claim.anchors).flat();
     const available = steps.flatMap((step, index) => step.replayFrameIndex === stage ? [index] : []);
     const earliest = Math.min(Math.max(0, after - 1), available.length - 1);
-    const index = available.slice(earliest).find(i => {
+    const shows = (i: number) => {
       const shown = new Set(steps[i].replayVisibleNodeIds);
       return ids.every(id => shown.has(id));
-    });
+    };
+    let index = available.slice(earliest).find(shows);
     if (index === undefined) throw new Error('Choose parts that are visible together at this step.');
+    // The Stage Record shows its stage complete, with every relation lit. One
+    // added there plays just before it, as the stage's own relations do.
+    if (steps[index].operation === 'StageRecord' && index > available[0] && shows(index - 1)) index -= 1;
     const base = steps[index];
     const moment: PlaybackStep = {
       operation: claim.relation, sourceKind: 'derivation-effect', replayKind: 'relation',

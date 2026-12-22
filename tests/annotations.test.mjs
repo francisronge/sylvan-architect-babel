@@ -142,6 +142,18 @@ test('a single-frame note follows its stage explanation when earlier relation st
   assert.deepEqual(undo.annotation.placements,addition.annotation.placements);
 });
 
+test('a relation added to the finished tree leaves the complete tree as the last frame',()=>{
+  const reading=fresh(), steps=replay(reading).playbackSteps;
+  const first=addRelation(reading,steps,steps.length-1,{relation:'Agree',anchors:{probe:'v',goal:'two'}});
+  const second=addRelation(first,replay(first).playbackSteps,steps.length,{relation:'Phase',anchors:{phase:'c'}});
+  assert.deepEqual(replay(second).playbackSteps.slice(-3).map(s=>s.operation),['Agree','Phase','StageRecord']);
+  // A tree that is one word has nothing but its Stage Record to follow.
+  const word=editableCopy({tree:verb,finalForest:[verb],derivationStages:[stage(verb)]},'saw',['saw']);
+  const only=replay(word).playbackSteps;
+  const marked=addRelation(word,only,only.length-1,{relation:'Phase',anchors:{phase:'v'}});
+  assert.equal(replay(marked).playbackSteps.length,only.length+1);
+});
+
 test('invalid participants in source never leave an unselectable relation behind',()=>{
   const a=fresh();
   const s=structuredClone(a.derivationStages[0]);
