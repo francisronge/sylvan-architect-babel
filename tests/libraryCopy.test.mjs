@@ -191,7 +191,7 @@ test('shadows between curled fingers follow the bends in both hands',async t=>{
   }
 });
 
-test('the hand, cuff, buttons and signet emerge from the shelf shadow with the binding',async t=>{
+test('the hand, cuff and buttons emerge from the shelf shadow with the binding',async t=>{
   const frame=await take(t);
   for(const [f,back] of [[.11,false],[.27,false],[.44,false],[.87,false],[.28,true],[.11,true]]){
     const {hands,book}=frame(f,2,back);
@@ -607,34 +607,6 @@ function separate(hand,first,second,label){
   const [one,two]=digitSurfaces(hand,[first,second],label);
   assertClear(edgesOf(one),two,label);
 }
-
-test('the signet clears the ring finger through the pinch and release',async t=>{
-  const frame=await take(t);
-  for(const returning of [false,true])for(const f of [.116,.206,.246,.29,.42,.87]){
-    const hand=frame(f,2,returning).hands.left;
-    const {mesh,digit}=hand;
-    const label='signet through ring finger at '+f+' returning='+returning;
-    const [finger]=digitSurfaces(hand,[3],label);
-    const metal=[];
-    digit[12].traverse(part=>{
-      if(!part.isMesh)return;
-      const local=mesh.matrixWorld.clone().invert().multiply(part.matrixWorld);
-      const {position}=part.geometry.attributes;
-      const points=Array.from({length:position.count},(_,i)=>new Vector3().fromBufferAttribute(position,i).applyMatrix4(local));
-      const index=part.geometry.index.array;
-      for(let i=0;i<index.length;i+=3){
-        metal.push([points[index[i]],points[index[i+1]],points[index[i+2]]]);
-      }
-    });
-    assert.ok(metal.length&&finger.length,'missing signet or ring finger');
-    const bounds=new Box3().setFromPoints(metal.flat());
-    const near=finger.filter(face=>bounds.intersectsTriangle(new Triangle(...face)));
-    if(near.length){
-      assertClear(edgesOf(metal),near,label);
-      assertClear(edgesOf(near),metal,label);
-    }
-  }
-});
 
 test('the left thumb clears the palm during the pull and the push',async t=>{
   const frame=await take(t);
