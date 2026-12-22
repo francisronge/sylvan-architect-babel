@@ -11,8 +11,8 @@ import type { GenerationError } from '../../services/generationState';
  * - noAnswer: no answer came back (timeout, busy, dropped connection). It
  *   offers another try too.
  * - visitorLimit / siteLimit: today's parses are used up, for this visitor or
- *   for everyone. Trying again cannot work until tomorrow, so it offers the
- *   Tree Bank instead.
+ *   for everyone, or the month's are. Trying again cannot work until the limit
+ *   resets, so it offers the Tree Bank instead.
  * - sentence: Babel would not send the sentence. It offers editing it.
  *
  * It reads only Babel's own error code and failure class, which production
@@ -61,6 +61,10 @@ export const describeFailure = (error: GenerationError): FailureCopy => {
   if (code === 'DAILY_CAPACITY_REACHED') {
     return { kind: 'siteLimit', headline: 'Babel has grown all its trees for today.',
       explanation: 'It makes a set number each day. Come back tomorrow; your Tree Bank is still here.', actions: ['treeBank'] };
+  }
+  if (code === 'MONTHLY_CAPACITY_REACHED') {
+    return { kind: 'siteLimit', headline: 'Babel has grown all its trees this month.',
+      explanation: 'It makes a set number each month. Come back on the first; your Tree Bank is still here.', actions: ['treeBank'] };
   }
   // Babel's own check of the request names a REQUEST_ rule; a provider refusing
   // Babel's request is not the visitor's sentence, so it reads as no answer.

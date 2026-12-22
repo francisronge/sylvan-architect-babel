@@ -71,7 +71,7 @@ model.
 ## Limits
 
 - Public Babel allows five analyses per browser each day and a set number for
-  the whole site. Limits reset at midnight UTC. Reading, editing and sharing
+  the whole site each day and month. Limits reset at midnight UTC. Reading, editing and sharing
   saved trees use none.
 - A sentence can be up to 600 characters.
 
