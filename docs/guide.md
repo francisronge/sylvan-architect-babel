@@ -38,7 +38,7 @@ step. Older Canopy and Notes saves open paused on the finished tree.
 
 - Your first visit finds twelve finished trees by Claude Opus 5.6 in the
   **Crimson Hexagon** gallery: examples, not settled analyses. They are
-  ordinary books, so replay, copy, annotate, move or delete them.
+  ordinary books: replay, edit, move or delete them.
 - Open **Tree Bank** and choose the crimson **Catalogue**. Press `/` to
   search, even while the library loads. Search covers titles, sentences,
   book notes, visible tree notes, node labels and relations. Try
@@ -66,7 +66,7 @@ step. Older Canopy and Notes saves open paused on the finished tree.
   arrow keys. Press Escape or tap the enlarged page to lower the book.
   The book credits the model and date when available.
 - If a book has several analyses, choose the parse number at the foot of
-  the left page or above the title on a phone. **Replay**, **Copy**,
+  the left page or above the title on a phone. **Replay**, **Edit**,
   **Share** and **Export** start with the reading on the page. Switching
   readings leaves the saved book unchanged.
 - Choose **Replay** to watch the derivation and **Tree Bank** to return to

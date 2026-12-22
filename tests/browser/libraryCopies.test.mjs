@@ -636,7 +636,7 @@ test('a phrase folds into a triangle, one that must stay open says why beside it
   await click('Open catalogue');
   await click('Read The farmer ate the pig.');
   await page.locator('.lib-tree .lib-impression svg').waitFor();
-  await click('Make a copy');
+  await click('Edit');
   await click('Copy and edit');
   const graphic=page.locator('svg[data-babel-tree][data-babel-rendered-step]');
   const label=name=>graphic.locator('.node-group .category-label').filter({hasText:name});
