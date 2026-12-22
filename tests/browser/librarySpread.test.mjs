@@ -26,7 +26,7 @@ async function checkPrintedBranches({page,click}){
         return [{label:label.textContent,x:(end.x-box.left)/box.width,y:(end.y-box.top)/box.height}];
       });
     });
-    assert.equal(ends.filter(e=>e.label==='DP₁').length,2);
+    assert.equal(ends.filter(e=>e.label==='DP1').length,2);
     for(const e of ends){
       if(Math.abs(e.x-.5)>.05||e.y<-.12||e.y>.15)misses.push({width,...e});
     }
