@@ -59,8 +59,10 @@ test('a copy related to its earlier occurrence by a claim with unfamiliar names 
 
 test('a head complex whose claim lists contained heads appears at its moment, not at an unrelated selection', () => {
   const steps = play(1), at = moment(steps, 8, 1);
-  assertIntroducedAt(steps, at, ['mTHeadAtC', 'mvHeadAtC', 'mVAtC', 'mvAtC', 'mTAtC', 'mCHead', 'mCP']);
-  assertBuiltByOwnStep(steps, 'mC');
+  assertIntroducedAt(steps, at, ['mTHeadAtC', 'mvHeadAtC', 'mVAtC', 'mvAtC', 'mTAtC', 'mCHead']);
+  // The clause-typing claim before the movement relates C and the clause, so C merges with it first.
+  ['mC', 'mCP'].forEach(id => assertBuiltByOwnStep(steps, id));
+  assert.ok(firstShown(steps, 'mCP') < moment(steps, 8, 0) && moment(steps, 8, 0) < at);
   assertStageRecordAddsNothing(steps, 8);
 });
 

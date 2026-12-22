@@ -23,6 +23,8 @@ const HEAD_FIRST = 'Accepted trade-off (head movement before phrasal movement, 3
   + 'first, so the stage lays out the head\u2019s new host before the phrase lands and this changes where the tree stands at that moment.';
 const HEAD_FIRST_APPROVAL = at => ({ by: 'Francis Ronge', on: '2026-11-03', note: 'Head movement before phrasal movement in one stage, 3 Nov 2026 in the lead session, shown the click-through page against main (German embedded, Hebrew relative, German participle, the 13% wider finished tree) and told it also brings plaques 12\u201320% farther from their words in four trees and a tree that starts 25 px off screen when stepping back: \u201cI approve of 1. and 2.\u201d', accepts: at });
 
+const MERGE_FIRST_APPROVAL = at => ({ by: 'Francis Ronge', on: '2026-12-22', note: 'Merge before Agree (#481), 22 Dec 2026 in the audit thread, asked \u201cIs this tiny flaw OK? In one old Greek test tree, a theta label sits slightly too far from its verb. You accepted that in October. Because Merge now has its own step, the label is on screen for 14 steps instead of 13\u201d: \u201cYes\u201d', accepts: at });
+
 export const EXCEPTIONS = [
   // The long-sentence preparation cases, as on their saved night4 analyses.
   x(PLAQUE_CROWDED, 'performance/french-relative.json#', 'mark-distance', 'plaque',
@@ -123,7 +125,7 @@ export const EXCEPTIONS = [
   // The same finding, with the same measure, occurs on origin/main for the saved
   // analysis this fixture case copies (night3 33-grc-article.r2); only its frame numbers moved.
   x(PLAQUE_CROWDED, 'replay-regressions/compound-movement-roles.json#/cases/1', 'mark-distance', 'plaque',
-    'plaque(1:0 theta Theme)@V0', { desktop: { '21-33': 1.13 }, 'desktop-large': { '21-33': 1.13 } }),
+    'plaque(1:0 theta Theme)@V0', { desktop: { '21-34': 1.13 }, 'desktop-large': { '21-34': 1.13 } }, MERGE_FIRST_APPROVAL({ desktop: { '21-34': 1.13 }, 'desktop-large': { '21-34': 1.13 } })),
   // Head movement first (3 Nov): these plaques stand farther from their words.
   x(HEAD_FIRST, 'replay-regressions/astra-spanish-qr.json#/analyses/0', 'mark-distance', 'plaque',
     'plaque(0:0 theta Agent/Theme)@aV0', { desktop: { '17-19': 1.16 }, 'desktop-large': { '17-19': 1.16 } }, HEAD_FIRST_APPROVAL({ desktop: { '17-19': 1.16 }, 'desktop-large': { '17-19': 1.16 } })),

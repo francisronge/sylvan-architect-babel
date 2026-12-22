@@ -33,8 +33,8 @@ test('the stage layouts were measured', () => {
 });
 
 test('Opus n3-75: the pro specifier stands a sibling unit from v′ before head movement, and nothing jumps when v moves', () => {
-  assert.ok(point(15, 14, 'vbar').x - point(15, 14, 'pro1').x >= TREE_SIBLING_GAP - 1, 'v′/pro fork too tight at frame 14');
-  assert.deepEqual(faultsAt(15, 15), []);
+  assert.ok(point(15, 16, 'vbar').x - point(15, 16, 'pro1').x >= TREE_SIBLING_GAP - 1, 'v′/pro fork too tight at frame 16');
+  assert.deepEqual(faultsAt(15, 17), []);
 });
 
 test('Opus n4-12: after the extraposition V′ closes on its sister NP ich at the movement itself', () => {
@@ -43,8 +43,8 @@ test('Opus n4-12: after the extraposition V′ closes on its sister NP ich at th
 });
 
 test('Opus n4-35: the new C head is built clear of the head that moves into it and stays put when it arrives', () => {
-  assert.ok(rowClearance(21, 26, ['e_C', 'e_C::__leaf']) >= TREE_SIBLING_GAP - 1, 'ela built tight against Σ');
-  assert.ok(motion(21, 27, 'e_C') <= 1, 'ela repositions at the head movement');
+  assert.ok(rowClearance(21, 27, ['e_C', 'e_C::__leaf']) >= TREE_SIBLING_GAP - 1, 'ela built tight against Σ');
+  assert.ok(motion(21, 28, 'e_C') <= 1, 'ela repositions at the head movement');
 });
 
 test('Sol n4-14: the parked temporal PP waits where it merges', () => {

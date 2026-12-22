@@ -267,7 +267,7 @@ describe('Phrasal movement', () => {
 
   for (const [name, path, select, frames, stageIndex, relationIndex] of [
     ['Spanish intransitive v-to-T', '../fixtures/replay-regressions/workspace-spanish-continuity.json', value => value, 34, 2, 0],
-    ['Hungarian nested T-to-Foc', '../fixtures/replay-regressions/workspace-component-lifetime.json', value => value.cases.find(c => c.key === 'hungarian-dative/1'), 41, 5, 1]
+    ['Hungarian nested T-to-Foc', '../fixtures/replay-regressions/workspace-component-lifetime.json', value => value.cases.find(c => c.key === 'hungarian-dative/1'), 42, 5, 1]
   ]) test(`${name} preserves its genuine head movement and saved Replay schedule`, () => {
     const record = select(JSON.parse(fs.readFileSync(new URL(path, import.meta.url))));
     const original = structuredClone(record);

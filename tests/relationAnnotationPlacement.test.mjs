@@ -17,7 +17,7 @@ import {
   plaqueIdentity,
   plaquesOverlap
 } from '../replay/relations/plaquePlacement.ts';
-import { buildReplayPlaqueSchedule, buildStageLayoutGroups } from '../replay/stageCamera.ts';
+import { buildReplayPlaqueSchedule, buildStageLayoutGroups, measureStagePlaqueSpace } from '../replay/stageCamera.ts';
 import { fixtureRecord } from './helpers/replayInvariantCorpus.mjs';
 
 const stage = (workspaceForest, relations = []) => ({ statement: '', stageRecord: '', workspaceForest, relations });
@@ -325,9 +325,10 @@ const measurePlaqueText = (text, style) => ({ width: [...text].length * (style.f
 const offset = box => [box.x + box.width / 2 - box.attachmentX, box.y + box.height / 2 - box.attachmentY];
 const prepare = (record, width = 1600, height = 1100) => {
   const replay = prepareReplay({ ...record, includePlayback: true }), steps = replay.playbackSteps;
-  const schedule = buildReplayPlaqueSchedule({ steps, stageIndex: 0, completedCanvas: steps.at(-1).replayCanvasData,
+  const input = { steps, stageIndex: 0, completedCanvas: steps.at(-1).replayCanvasData,
     plan: replay.relationRenderPlan, layoutGroups: buildStageLayoutGroups(steps, replay.replayDerivationFrames),
-    width, height, measurePlaqueText });
+    width, height, measurePlaqueText };
+  const schedule = buildReplayPlaqueSchedule(input);
   // The allocator's own distance: from the anchor's word when it bears one.
   const distance = (stepIndex, box) => {
     const root = d3.hierarchy(steps[stepIndex].replayCanvasData);
@@ -336,11 +337,18 @@ const prepare = (record, width = 1600, height = 1100) => {
     const point = plaqueAnchorPoint({ x: box.attachmentX, y: box.attachmentY, data: node.data, children: node.children });
     return Math.hypot(box.x + box.width / 2 - point.x, box.y + box.height / 2 - point.y);
   };
-  return { replay, steps, schedule, distance };
+  // Words and labels a step newly draws, or draws somewhere new, inside a box.
+  const arrivals = (stepIndex, box) => {
+    const [before, after] = [stepIndex - 1, stepIndex].map(index => measureStagePlaqueSpace({ ...input, stageIndex: steps[index].replayFrameIndex })
+      .scenes.find(scene => scene.stepIndices.includes(index)).nodes);
+    const inside = node => node.x >= box.x && node.x <= box.x + box.width && node.y >= box.y && node.y <= box.y + box.height;
+    return after.filter(node => inside(node) && !before.some(old => getNodeId(old) === getNodeId(node) && inside(old))).map(getNodeId);
+  };
+  return { replay, steps, schedule, distance, arrivals };
 };
 
 for (const [width, height] of [[1600, 1100], [390, 844]]) test(`${width}px: feature plaques stay beside an anchor that moves twice`, () => {
-  const { replay, steps, schedule, distance } = prepare(record, width, height);
+  const { replay, steps, schedule, distance, arrivals } = prepare(record, width, height);
   const itemsAt = index => replay.relationRenderPlan.frames[steps[index].replayFrameIndex].items;
   const final = steps.length - 1, items = itemsAt(final);
   const features = [...schedule.steps.get(final)].filter(([index]) => items[index].plaqueStyle === 'feature');
@@ -354,7 +362,9 @@ for (const [width, height] of [[1600, 1100], [390, 844]]) test(`${width}px: feat
     for (const [index, box] of layout) {
       const key = plaqueIdentity(itemsAt(stepIndex)[index]), before = previous.get(key);
       if (before && itemsAt(stepIndex)[index].plaqueStyle === 'feature'
-        && before.attachmentX === box.attachmentX && before.attachmentY === box.attachmentY)
+        && before.attachmentX === box.attachmentX && before.attachmentY === box.attachmentY
+        // A head landing in the pocket takes it, as the plaque-teleport rule allows.
+        && !arrivals(stepIndex, before).length)
         assert(Math.hypot(...offset(box).map((value, axis) => value - offset(before)[axis])) < 1e-6,
           `frame ${stepIndex + 1} keeps the offset while ${box.attachmentNodeId} stays`);
       previous.set(key, box);

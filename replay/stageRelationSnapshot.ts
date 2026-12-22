@@ -73,7 +73,8 @@ export const createStageRelationSnapshots = (
     relationVisibleNodeIdsByIndex,
     relationLayoutNodeIds,
     frameHasTreeTransition,
-    transitionHostNodeIds
+    transitionHostNodeIds,
+    standingSourcesByIndex
   } = placements;
   const keptIdLandings = new Map([...fallbackTransitionOwnership].map(([relationIndex, ownership]) =>
     [relationIndex, keptIdLandingNodeIds(ownership, previousFrameWorkspaceRoots, workspaceRoots)]));
@@ -252,6 +253,15 @@ export const createStageRelationSnapshots = (
         return group.recoveredMovement?.transition ? [{ ...group, preserveMovementLanding: true }] : [];
       });
     }), previousFrameWorkspaceRoots, workspaceRoots);
+    // An active claim that names a pending movement's lower copy finds the
+    // moving phrase under that name while it still stands there.
+    standingSourcesByIndex.forEach((standing, relationIndex) => {
+      if (activeRelationIndexes.has(relationIndex)) standing.forEach((priorId, sourceId) => {
+        const phrase = findExactNodeByIdInForest(snapshotWorkspaceRoots, priorId);
+        if (phrase && !findExactNodeByIdInForest(snapshotWorkspaceRoots, sourceId))
+          phrase.aliasIds = [...new Set([...(phrase.aliasIds ?? []), sourceId])];
+      });
+    });
     // A pending claim's new landing wrapper waits for its moment, unless an
     // active relation has already introduced that landing, which the
     // restoration above also keeps.

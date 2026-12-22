@@ -190,6 +190,13 @@ focused tests and captures for the affected frames.
   its members and any relation needing them keep authored order and Replay
   reports `RELATION_TIMING_CONFLICT`. Syntax is never introduced early to satisfy
   a relation. One relation with several anchors is one simultaneous moment.
+- A claim about parts of one tree, such as Agree between a head and its goal,
+  plays after the merge that joins those parts (approved by Francis on 22 Dec
+  2026). When a later movement of the stage would introduce that merge, it is
+  built first as an ordinary step. A goal that raises later in the stage is
+  still in its lower position, so Agree plays there, in authored order, before
+  the raising. A claim naming the landing itself waits for the movement, and a
+  join inside a tree an earlier stage built keeps its place in construction.
 - A relation's marks appear only at its own moment and then follow their
   defined persistence.
 - One camera fit spans the micro-steps of one stage. Existing syntax never

@@ -72,6 +72,41 @@ test('a completing movement does not pull an earlier claim ahead of the structur
 // movement's landing, is no independently buildable shell: it arrives with the movement that
 // fills it, never with one daughter. Estonian V2: C′ is built, I moves into C, and the subject's
 // movement then creates CP. Root declarative clause typing names CP, so it plays after that.
+// "Mia read": Agree is authored before the movements of its stage and holds of the tree they start from.
+describe('A claim about parts of one tree waits for the merge that joins them', () => {
+  const leaf = (id, label, word, extra = {}) => ({ id, label, ...(word ? { word } : { silent: true }), ...extra });
+  const node = (id, label, ...children) => ({ id, label, children });
+  const verb = (id, extra) => leaf(id, 'V', 'read', { lineageId: 'verb', ...extra });
+  const mia = (id, extra) => leaf(id, 'D', 'Mia', { lineageId: 'mia', ...extra });
+  const play = (forests, relations) => prepareReplay({ sentence: 'Mia read', inputTokens: ['Mia', 'read'], includePlayback: true,
+    derivationStages: forests.map((workspaceForest, index) => ({ statement: `stage ${index}`, stageRecord: 'record', workspaceForest,
+      relations: index === forests.length - 1 ? relations : [] })) }).playbackSteps.filter(step => step.replayFrameIndex === forests.length - 1);
+  const order = steps => steps.map(step => step.replayKind === 'relation' ? step.operation : `${step.operation} ${step.targetNodeId ?? ''}`.trim());
+  const clause = (subject, high) => node('tp', 'T', ...(high ? [high] : []), node('tbar', 'T', leaf('t', 'T'), node('vp', 'V', subject, verb('v'))));
+
+  test('Agree plays after T merges and before the head it hosts arrives', () => {
+    const raised = node('tp', 'T', node('complex', 'T', verb('vHigh'), leaf('t', 'T')), node('vp', 'V', mia('dp'), verb('v', { silent: true })));
+    const agree = { relation: 'Agree', anchors: { probe: 't', goal: 'dp' } };
+    const headMovement = { relation: 'Head movement', anchors: { source: 'v', landing: 'vHigh', host: 't' }, priorAnchors: { source: 'v' } };
+    const before = [node('vp', 'V', mia('dp'), verb('v'))];
+    assert.deepEqual(order(play([before, [raised]], [agree, headMovement])),
+      ['LexicalSelect t', 'ExternalMerge tp', 'Agree', 'Head movement', 'StageRecord tp']);
+    // Without a claim that needs it, the new parent still belongs to the movement.
+    assert.deepEqual(order(play([before, [raised]], [headMovement])), ['LexicalSelect t', 'Head movement', 'StageRecord tp']);
+  });
+
+  test('Agree with a subject that then raises plays before the raising, whichever occurrence keeps the ID', () => {
+    const before = [node('vp', 'V', mia('dp'), verb('v'))];
+    for (const [low, high, goal] of [['dpLow', 'dp', 'dpLow'], ['dpLow', 'dp', 'dp'], ['dp', 'dpHigh', 'dp']]) {
+      const steps = play([before, [clause(mia(low, { silent: true }), mia(high))]], [
+        { relation: 'Agree', anchors: { probe: 't', goal } },
+        { relation: 'Internal Merge', anchors: { source: low, landing: high }, priorAnchors: { source: 'dp' } }]);
+      assert.deepEqual(order(steps), ['LexicalSelect t', 'ExternalMerge tbar', 'Agree', 'Internal Merge', 'StageRecord tp'], `${low} → ${high}, goal ${goal}`);
+      assert.ok(!frameStructure(steps[2]).displayed.has('tp'), 'the landing is not introduced early');
+    }
+  });
+});
+
 test('Estonian V2: CP arrives with the subject movement, never with C′ alone', () => {
   const stage = stageSteps('replay-regressions/native-plaque-footprints.json#', 4);
   const first = stage.findIndex(step => frameStructure(step).displayed.has('cp'));

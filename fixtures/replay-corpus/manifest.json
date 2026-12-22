@@ -73,6 +73,7 @@
     },
     {
       "id": "phase-edge-retained-sister-contour",
+      "allow": {"replay": true, "reason": "Intended Replay order: Agree and other claims about parts of one tree play after the merge that joins them, which gets its own step (approved by Francis on 22 Dec 2026: \"yes, fix all four\"). One step is added, and T moves down into its complex at the head movement.", "from": "781d948be8dce32d8bcbbd1516fa9f20d9e44126f9c94bdfb839b29f0dcec907", "to": "90ae7524a52cbc26a7202693f00c92a3a2849cf6ded5efbbd2627b93740289a8"},
       "source": "../replay-regressions/es-wh-phase-edge-contour.json",
       "mechanisms": ["movement-wrapper", "later-movement", "multiple-roots"],
       "expect": {"minMovementMoments": 4, "minWorkspaceRoots": 2, "samePoints": [
@@ -192,6 +193,7 @@
     },
     {
       "id": "showcase-13-en-negative-inversion",
+      "allow": {"replay": true, "reason": "Intended Replay order: Agree and other claims about parts of one tree play after the merge that joins them, which gets its own step (approved by Francis on 22 Dec 2026: \"yes, fix all four\"). One step is added.", "from": "2343f6119519a127b84b426675c07b2b2d9296380256bec72e3d704146b40c44", "to": "888bca161adf65bdd3f76842ab5d46f433bfcbf837eac710ae5c373c7af4dc17"},
       "source": "../showcase/movement.json",
       "selector": "/cases/7",
       "mechanisms": ["showcase"]
@@ -228,6 +230,7 @@
     },
     {
       "id": "showcase-39-fr-clitic-climbing",
+      "allow": {"replay": true, "finalCoordinates": true, "reason": "Intended Replay order: Agree and other claims about parts of one tree play after the merge that joins them, which gets its own step (approved by Francis on 22 Dec 2026: \"yes, fix all four\"). One step is added, and the finished tree keeps its shape at another horizontal origin.", "from": "336bd1d643e58396e480a8cdfcc70118a85064ac5f4003c27a744c0a70947f18", "to": "5b6bcd06dce7b4879f6dd866f9d3243b49178244540ea25a1df1a15d9f015e4a"},
       "source": "../showcase/relatives-and-clitics.json",
       "selector": "/cases/3",
       "mechanisms": ["showcase"]

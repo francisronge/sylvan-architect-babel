@@ -401,6 +401,14 @@ allocation order cannot hand the pocket to another plaque first. Between those
 movements it keeps one offset, and plaques placed later avoid its pocket as they
 avoid any other.
 
+A plaque with room elsewhere can take the only nearby pocket another plaque has.
+When a proximity plaque then stands more than a tenth beyond its nearby reach, and
+a plaque that chose its pocket in that phase stands within that reach, the phase is
+allocated again with the far plaque choosing first; it then takes any nearby pocket
+the second look below would accept, however much nearer. That allocation is kept
+only when the phase's proximity plaques stand less beyond their reach in all and none
+that yielded stands farther beyond its own.
+
 A proximity plaque still beyond its nearby reach once every phase is allocated
 gets a second look for each run of consecutive phases in which it keeps one
 anchor-relative pocket. It may take the nearest pocket that, in every scene of the
