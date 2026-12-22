@@ -104,15 +104,19 @@ export function isPriorMovementContextFailure(
     && (anchors.some(ownedNow) || priorFields.some(entry => entry.items.some(ownedBefore)))) return true;
   if (evidence.authoredPriorAnchors?.some(entry => entry.concepts.includes('movement.source'))) return false;
   // A claim about a chain that nothing joined, left or moved within in this
-  // stage, such as a relative clause restricting its noun, describes that chain.
-  // Operator and variable name the chain's ends without directing a movement
-  // between them; any other directed pair still asserts one.
+  // stage describes that chain. A directed pair still asserts a movement, unless
+  // the claim relates a constituent this stage attached, with the whole chain
+  // inside it, to something outside: a relative clause restricting its noun.
   const chained = [...new Set(anchors)].filter(id => lineageElsewhere(current.nodes.get(id)?.node));
-  const chainFields = [...directional, ...witnesses].filter(entry => entry.items.some(id => chained.includes(id)));
-  const interpretive = chainFields.length > 0 && chainFields.every(entry => /^(?:operator|variable)$/i.test(entry.key));
+  const attachedAround = anchors.some(id => {
+    const now = current.nodes.get(id)!;
+    return prior.nodes.has(id) && prior.nodes.get(id)!.parent !== now.parent
+      && chained.every(member => member !== id && within(now.node, member))
+      && anchors.some(other => !within(now.node, other) && !within(current.nodes.get(other)?.node, id));
+  });
   if (!chainIdentity && !listed && evidence.movementFailure === 'MOVEMENT_ENDPOINTS_UNRESOLVED'
     && chained.length && chained.every(unchanged) && settledLineages(chained)
-    && (interpretive || !directedPair && (!identities.length
+    && (attachedAround || !directedPair && (!identities.length
       || identities.some(ids => directional.every(entry => entry.items.every(id => ids.includes(id))))))) return true;
   if (!chainIdentity && evidence.movementFailure === 'MOVEMENT_ENDPOINTS_UNRESOLVED' && !directedPair
     && directional.length > 0 && [...directional, ...witnesses].every(entry => new Set(entry.items).size === entry.items.length)
