@@ -1020,7 +1020,8 @@ export function movementPresentations(replay, record) {
         if (material.has(authored)) built.add(authored);
         if (authored !== landing) continue;
         const parent = structure.parent.get(id), names = parent ? nodeNames(structure.nodes.get(parent)) : [];
-        if (!formerly || !parent || names.includes(parentId) && !names.includes(formerly.parentId)) return true;
+        // An object that was loose and is still shown loose has not moved yet.
+        if (!formerly || (parent ? names.includes(parentId) && !names.includes(formerly.parentId) : formerly.parentId)) return true;
       }
       return false;
     });

@@ -6,6 +6,7 @@ import {
   containsOccurrence as contains,
   indexMovementOccurrences,
   hasMovementPriorIdentity,
+  firstMergedThisStage,
   sameMovementSourceSlot,
   retainedSourceContainer,
   sourceOccurrencePair,
@@ -1024,7 +1025,8 @@ function recoverAnchoredMovement(
   if (priorSourceId !== sourceId) {
     // A fresh lower ID must occupy the exact prior structural slot. Shared
     // lineage alone cannot relocate an unrelated occurrence or guess a source.
-    if (!samePriorSlot(sourceId, priorSourceId)) {
+    if (!samePriorSlot(sourceId, priorSourceId) && !(targetId === priorSourceId
+      && firstMergedThisStage(current, prior, sourceId, priorSourceId))) {
       return fail('MOVEMENT_PRIOR_POSITION_UNPROVEN', `${sourceId} does not occupy the preceding position of ${priorSourceId}.`);
     }
   }

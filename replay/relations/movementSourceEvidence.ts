@@ -36,12 +36,27 @@ export const sameMovementSourceSlot = (
     ));
 };
 
+/** An object still loose in the preceding workspace had no slot to compare. When
+ * it is merged and moved within one stage, its fresh lower occurrence stands
+ * where it was first merged. The landing keeps the object's ID, and the two are
+ * the lineage's only occurrences, so nothing else could be its first position. */
+export const firstMergedThisStage = (
+  current: Occurrences, prior: Occurrences, sourceId: string, priorId: string
+): boolean => {
+  const before = prior.nodes.get(priorId), source = current.nodes.get(sourceId), landing = current.nodes.get(priorId);
+  if (!before || prior.parents.has(priorId) || prior.nodes.has(sourceId) || !source?.lineageId || !landing) return false;
+  const occurrences = [...current.nodes.values()].filter(node => node.lineageId === source.lineageId);
+  const rootOf = (id: string): string => { const parent = current.parents.get(id); return parent ? rootOf(parent.id) : id; };
+  return occurrences.length === 2 && occurrences.includes(source) && occurrences.includes(landing)
+    && current.parents.has(sourceId) && rootOf(sourceId) === rootOf(priorId);
+};
+
 /** A continuing occurrence can declare its lineage when the first copy is
  * introduced. Its stable ID and exact preceding slot supply identity; an
  * already declared, conflicting lineage can never be overwritten. Either
  * occurrence may keep the ID: the source left in place, or the landing, with
  * a fresh lower occurrence of the same new lineage in the exact slot the
- * preceding occurrence held. */
+ * preceding occurrence held, or first merged there from the workspace. */
 export const hasMovementPriorIdentity = (
   current: Occurrences, prior: Occurrences, sourceId: string, priorId: string
 ): boolean => {
@@ -49,7 +64,8 @@ export const hasMovementPriorIdentity = (
   if (!source?.lineageId || !before || current.duplicates.has(sourceId) || prior.duplicates.has(priorId)) return false;
   if (before.lineageId !== undefined) return before.lineageId === source.lineageId;
   if ([...prior.nodes.values()].some(node => node.lineageId === source.lineageId)) return false;
-  if (!sameMovementSourceSlot(current, prior, sourceId, priorId)) return false;
+  if (!sameMovementSourceSlot(current, prior, sourceId, priorId)
+    && !firstMergedThisStage(current, prior, sourceId, priorId)) return false;
   if (sourceId === priorId) return true;
   const kept = current.nodes.get(priorId);
   return Boolean(kept) && !current.duplicates.has(priorId) && kept!.lineageId === source.lineageId;
