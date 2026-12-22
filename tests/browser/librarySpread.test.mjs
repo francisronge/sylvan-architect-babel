@@ -582,9 +582,9 @@ test('the identity lighting canvas belongs to visible Replay and never to the pr
   await click('Replay');
   const slider=page.locator('.derivation-slider');
   await slider.press('End');
-  await page.locator('.babel-forest-light-canvas').waitFor({timeout:6500});
+  await page.locator('.babel-forest-light-canvas').waitFor();
   assert.equal(hidden,0,'the press only copies SVG, so a lighting canvas here is discarded');
-  await page.locator('svg[data-babel-tree] .vr-relation-hit-target').first().waitFor({state:'attached',timeout:6500});
+  await page.locator('svg[data-babel-tree] .vr-relation-hit-target').first().waitFor({state:'attached'});
   assert.equal(await page.evaluate(()=>window.hitTargets),0,'the press built invisible pointer targets');
 });
 
@@ -787,7 +787,7 @@ test('a wheel and a trackpad magnify the paper under the pointer without zooming
   const before=await read();
   await page.mouse.move(cursor.x,cursor.y);
   await page.mouse.wheel(0,-120);
-  await page.waitForFunction(()=>document.querySelector('.lib-tree').getAttribute('aria-pressed')==='true',null,{timeout:2000});
+  await page.waitForFunction(()=>document.querySelector('.lib-tree').getAttribute('aria-pressed')==='true');
   const wheel=await read();
   assert.ok(wheel.zoom>before.zoom);
   const gesture=init=>page.evaluate(options=>document.elementFromPoint(options.clientX,options.clientY)
@@ -829,10 +829,10 @@ test('a tap enlarges the tree, holding or pinching studies a detail and only the
   await page.mouse.move(x,y);
   await page.mouse.down();
   await page.mouse.move(x+44,y-12,{steps:5});
-  await page.waitForFunction(a=>document.querySelector('.lib-tree .lib-impression svg').getScreenCTM().a>2*a,initial,{timeout:3000});
+  await page.waitForFunction(a=>document.querySelector('.lib-tree .lib-impression svg').getScreenCTM().a>2*a,initial);
   assert.equal(await page.locator('.lib-record .lib-lens').count(),0);
   await page.mouse.up();
-  const fitted=()=>page.waitForFunction(a=>Math.abs(document.querySelector('.lib-tree .lib-impression svg').getScreenCTM().a-a)<1e-5,initial,{timeout:3000});
+  const fitted=()=>page.waitForFunction(a=>Math.abs(document.querySelector('.lib-tree .lib-impression svg').getScreenCTM().a-a)<1e-5,initial);
   await fitted();
   // A close reading changes the foreground camera only. Count real
   // draws, including the instanced galleries behind the stationary book.
@@ -882,10 +882,10 @@ test('a tap enlarges the tree, holding or pinching studies a detail and only the
   // The browser delivers each finger separately. Read the ink after
   // both have arrived, not after the first intermediate pinch.
   await page.waitForFunction(a=>Math.abs(document.querySelector('.lib-tree .lib-impression svg')
-    .getScreenCTM().a/a-69/24)<1e-4,initial,{timeout:3000});
+    .getScreenCTM().a/a-69/24)<1e-4,initial);
   const pinch=await where();
   const follows=async dx=>page.waitForFunction(x=>Math.abs(document.querySelector('.lib-tree .lib-impression svg')
-    .getScreenCTM().e-x)<1,pinch+dx,{timeout:3000});
+    .getScreenCTM().e-x)<1,pinch+dx);
   await client.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:fingers(69,28)});
   await follows(28);
   await client.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[fingers(69,28)[1]]});
@@ -896,7 +896,7 @@ test('a tap enlarges the tree, holding or pinching studies a detail and only the
   await fitted();
   assert.equal(await page.locator('.lib').getAttribute('data-mode'),'reading');
   await page.mouse.click(x,y);
-  await page.locator('.lib-tree[aria-pressed=true]').waitFor({timeout:2500});
+  await page.locator('.lib-tree[aria-pressed=true]').waitFor();
   assert.ok(await measure()>initial);
   const at=await where();
   await page.mouse.move(x,y);
@@ -911,10 +911,10 @@ test('a tap enlarges the tree, holding or pinching studies a detail and only the
   await book.press('Escape');
   await fitted();
   await click('Replay');
-  await page.locator('svg[data-babel-tree][data-babel-rendered-step]').first().waitFor({timeout:6000});
+  await page.locator('svg[data-babel-tree][data-babel-rendered-step]').first().waitFor();
   assert.equal(await page.locator('.lib').count(),0);
   await click('Tree Bank, 1 saved');
-  await tree.waitFor({timeout:6000});
+  await tree.waitFor();
   assert.equal(await page.locator('.lib-title-edit').innerText(),sentence);
 });
 

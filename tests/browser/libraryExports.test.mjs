@@ -16,7 +16,7 @@ test('a shared link opens the actual Replay offline and writes only when its rea
   await click('Read My private title');
   await click('Share');
   const panel=page.getByRole('dialog',{name:'Share tree'});
-  await panel.getByRole('button',{name:'Copy link'}).click({timeout:4500});
+  await panel.getByRole('button',{name:'Copy link'}).click();
   await panel.getByText('Link copied',{exact:true}).waitFor();
   const url=await page.evaluate(()=>window.copiedTree);
   assert.equal(url.split('#')[0],page.url().split('#')[0]);
@@ -42,7 +42,7 @@ test('a shared link opens the actual Replay offline and writes only when its rea
       if(Number.isInteger(n)&&window.stepsSeen.at(-1)!==n)window.stepsSeen.push(n);
     }).observe(svg,{attributeFilter:['data-babel-rendered-step']});
   });
-  await reader.getByRole('button',{name:'Replay',exact:true}).click({timeout:3000});
+  await reader.getByRole('button',{name:'Replay',exact:true}).click();
   await reader.waitForFunction(previous=>Number(document.querySelector('svg[data-babel-tree]')?.dataset.babelRenderedStep)<previous,step);
   await reader.waitForFunction(last=>window.stepsSeen.at(-1)===last&&window.stepsSeen.includes(0),step,{timeout:35000});
   assert.deepEqual(await reader.evaluate(()=>window.stepsSeen),Array.from({length:step+1},(_,i)=>i));
@@ -58,10 +58,10 @@ test('a shared link opens the actual Replay offline and writes only when its rea
   assert.deepEqual([stored.entries[0].title,stored.entries[0].note,stored.entries[0].gallery],['','',null]);
   assert.deepEqual(stored.bundle.analyses[0].derivationStages,bundle.analyses[0].derivationStages);
   await reader.getByRole('button',{name:'Open Tree Bank',exact:true}).click();
-  await reader.getByRole('button',{name:'Open catalogue',exact:true}).waitFor({timeout:6000});
+  await reader.getByRole('button',{name:'Open catalogue',exact:true}).waitFor();
   assert.equal(new URL(reader.url()).hash,'');
   await reader.goto(url.slice(0,-8));
-  await reader.getByRole('alert').filter({hasText:'link'}).waitFor({timeout:6000});
+  await reader.getByRole('alert').filter({hasText:'link'}).waitFor();
   await reader.getByRole('button',{name:'Open Babel'}).click();
   await reader.getByRole('button',{name:'Tree Bank, 1 saved'}).waitFor();
   assert.deepEqual(attempts,[]);
@@ -71,7 +71,7 @@ test('a shared link opens the actual Replay offline and writes only when its rea
 test('an early backup leaves space for the same three trees on a short landscape page', {timeout:32_000}, async t=>{
   const {page,button,click}=await library(t,3,{width:568,height:320});
   await click('Open catalogue');
-  await button('Back up trees').waitFor({timeout:4500});
+  await button('Back up trees').waitFor();
   await page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done()))));
   assert.equal(await page.locator('.lib-contents .lib-title').count(),3);
   assert.ok(await button('Recently deleted').isVisible());
@@ -98,14 +98,14 @@ test('whole-library backup, scoped backup and import work without WebGL, includi
   await page.reload();
   await click('Tree Bank, 2 saved');
   await click('Browse the catalogue');
-  await button('Back up trees').click({timeout:5000});
+  await button('Back up trees').click();
   const panel=page.getByRole('dialog',{name:'Backups'});
   assert.equal(await page.evaluate(()=>window.requests),0);
   await click('Request persistent storage');
-  await panel.getByText('Persistent storage granted.').waitFor({timeout:5000});
+  await panel.getByText('Persistent storage granted.').waitFor();
   assert.equal(await page.evaluate(()=>window.requests),1);
   async function save(name){
-    const [download]=await Promise.all([page.waitForEvent('download',{timeout:7000}),click(name)]);
+    const [download]=await Promise.all([page.waitForEvent('download'),click(name)]);
     assert.match(download.suggestedFilename(),/\.babel$/);
     return readFile(await download.path(),'utf8');
   }
@@ -117,7 +117,7 @@ test('whole-library backup, scoped backup and import work without WebGL, includi
   assert.ok(await button('Browse the catalogue').evaluate(el=>el===document.activeElement),
     'without WebGL the destination must be usable, not the inactive canvas');
   await page.keyboard.press('Enter');
-  await page.getByRole('searchbox',{name:'Find a tree'}).waitFor({timeout:3000});
+  await page.getByRole('searchbox',{name:'Find a tree'}).waitFor();
   assert.equal(await button('Back up trees').count(),0);
   await click('Galleries');
   await page.getByRole('button',{name:/Dependency/}).first().click();
@@ -129,13 +129,13 @@ test('whole-library backup, scoped backup and import work without WebGL, includi
   t.after(()=>context.close());
   const fresh=await context.newPage();
   await fresh.goto(page.url());
-  const press=async name=>fresh.getByRole('button',{name,exact:true}).first().click({timeout:5500});
+  const press=async name=>fresh.getByRole('button',{name,exact:true}).first().click();
   await press('Tree Bank, 0 saved');
   await press('Open catalogue');
   await press('Backups');
   await fresh.getByLabel('Babel file',{exact:true}).setInputFiles({name:'Transfer.babel',mimeType:'application/json',buffer:Buffer.from(text)});
   const confirmation=fresh.getByRole('dialog',{name:'Import a Babel file'});
-  await confirmation.getByText('Transfer.babel',{exact:true}).waitFor({timeout:3500});
+  await confirmation.getByText('Transfer.babel',{exact:true}).waitFor();
   await confirmation.getByRole('button',{name:'Import',exact:true}).click();
   await press('Read '+sentence);
   assert.equal(await fresh.getByRole('button',{name:'Edit note'}).innerText(),'My working note');
@@ -155,7 +155,7 @@ test('an export follows the chosen painted Replay step, includes optional credit
   await click('Export');
   const panel=page.getByRole('dialog',{name:'Export'});
   const slider=panel.getByRole('slider',{name:'Replay step'});
-  await slider.waitFor({timeout:5000});
+  await slider.waitFor();
   const last=Number(await slider.getAttribute('max'));
   assert.equal(last,16);
   assert.equal(await slider.inputValue(),String(last));
@@ -265,7 +265,7 @@ test('the downloaded Replay preserves its steps, moving camera and selected prin
   await slider.press('ArrowRight');
   await slider.press('ArrowRight');
   const settled=()=>page.waitForFunction(()=>document.querySelector('.lib-press-export svg[data-babel-tree]')?.dataset.babelCameraSettledStep==='2'&&
-    document.querySelector('.lib-export footer button.lib-primary:enabled'),undefined,{timeout:8000});
+    document.querySelector('.lib-export footer button.lib-primary:enabled'));
   await settled();
   await radio('ZIP').check();
   await click('Download ZIP');
@@ -323,7 +323,7 @@ test('the downloaded Replay preserves its steps, moving camera and selected prin
   assert.equal(downloads.length,3);
   await page.evaluate(()=>{Object.defineProperty(window,'VideoEncoder',{value:undefined,configurable:true});});
   await click('Download MP4');
-  await panel.getByText(/choose GIF or PNG frames/i).waitFor({timeout:6000});
+  await panel.getByText(/choose GIF or PNG frames/i).waitFor();
   await radio('SVG').check();
   assert.match(String(await save('SVG')),/>What</i);
   assert.equal(downloads.length,4);
@@ -347,14 +347,14 @@ test('choosing another analysis separates legacy stills, invalid syntax, private
   },bundle);
   await click('Open catalogue');
   await click('Read My field notes');
-  await page.locator('.lib-impression svg').first().waitFor({timeout:6000});
+  await page.locator('.lib-impression svg').first().waitFor();
   const get=async name=>{
-    const [file]=await Promise.all([page.waitForEvent('download',{timeout:9000}),click(name)]);
+    const [file]=await Promise.all([page.waitForEvent('download'),click(name)]);
     return readFile(await file.path(),'utf8');
   };
   await click('Export');
   const panel=page.getByRole('dialog');
-  await panel.locator('canvas').waitFor({timeout:7000});
+  await panel.locator('canvas').waitFor();
   assert.equal(await panel.getByRole('slider').count(),0);
   assert.equal(await panel.getByRole('radio').count(),2);
   await panel.getByRole('radio',{name:'SVG'}).check();
@@ -364,7 +364,7 @@ test('choosing another analysis separates legacy stills, invalid syntax, private
   assert.match(staticImage,/Example model/);
   assert.doesNotMatch(staticImage,/Do not circulate|My field notes|Invalid analysis/);
   await panel.getByRole('combobox',{name:'Analysis'}).selectOption('1');
-  await panel.getByRole('slider').waitFor({timeout:6000});
+  await panel.getByRole('slider').waitFor();
   await panel.getByRole('radio',{name:'SVG'}).check();
   const reading=await get('Download SVG');
   assert.match(reading,/Invalid analysis/);

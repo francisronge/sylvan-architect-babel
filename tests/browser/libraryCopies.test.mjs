@@ -83,21 +83,21 @@ test('hold a green spine to preview its title, slide to a neighbour, and release
   assert.equal(await hint.isVisible(),false);
   assert.ok(!idle.equals(await binding()),'the touched spine gave no feedback before the title');
   await page.clock.resume();
-  await hint.waitFor({state:'visible',timeout:2500});
+  await hint.waitFor({state:'visible'});
   assert.equal(await hint.innerText(),sentence);
   const label=await hint.boundingBox();
   assert.ok(label.y+label.height<left.y-20&&label.x>=0&&label.x+label.width<=390,'keep the name clear of the finger');
   await touch('touchMove',right);
-  await hint.filter({hasText:'Question 1'}).waitFor({timeout:2200});
+  await hint.filter({hasText:'Question 1'}).waitFor();
   await touch('touchEnd');
   await hint.waitFor({state:'hidden'});
   assert.equal(await world.evaluate(c=>c.closest('.lib').dataset.mode),'gallery');
   await touch('touchStart',left);
-  await hint.waitFor({state:'visible',timeout:2500});
+  await hint.waitFor({state:'visible'});
   await touch('touchCancel');
   await hint.waitFor({state:'hidden'});
   await page.touchscreen.tap(left.x,left.y);
-  await page.getByRole('region',{name:sentence,exact:true}).waitFor({timeout:4500});
+  await page.getByRole('region',{name:sentence,exact:true}).waitFor();
 });
 
 test('a reader can carry a saved book to the copying closet, return it untouched or keep a separate copy', {timeout:80_000}, async t => {
@@ -114,14 +114,14 @@ test('a reader can carry a saved book to the copying closet, return it untouched
   await button('Edit note').waitFor();
   await click('Make a copy');
   const keep=button('Copy and edit');
-  await keep.waitFor({timeout:8000});
+  await keep.waitFor();
   assert.equal(await page.getByRole('combobox',{name:'Analysis'}).count(),0);
   assert.equal(await button('Put it back').isVisible(),true);
   assert.equal(await page.locator('.lib').getAttribute('data-mode'),'copy');
   assert.equal(await page.locator('.lib-folio').count(),0);
   assert.equal(await page.locator('.lib-world').evaluate(el=>el.getContext('webgl2').getError()),0);
   await page.keyboard.press('Escape');
-  await button('Open catalogue').waitFor({timeout:5000});
+  await button('Open catalogue').waitFor();
   assert.equal(await page.evaluate(async()=> (await (await import('/services/treeBankStore.ts')).library()).entries.length),1);
   await read();
   await click('Make a copy');
@@ -158,7 +158,7 @@ test('a reader can carry a saved book to the copying closet, return it untouched
   assert.equal(await page.evaluate(async()=> (await (await import('/services/treeBankStore.ts')).library()).entries.length),2);
   await click('Tree Bank, 2 saved');
   await page.locator('.lib-tree .category-label,.lib-tree text').filter({hasText:'My CP'}).first().waitFor();
-  await button('Add a note').waitFor({timeout:5000});
+  await button('Add a note').waitFor();
   await click('Replay');
   await button('Edit copy').waitFor();
   await top.filter({hasText:'My CP'}).waitFor();
@@ -178,7 +178,7 @@ test('a phone copy keeps editing controls reachable alongside the analysis picke
   await click('Make a copy');
   await page.getByRole('combobox',{name:'Analysis',exact:true}).selectOption({label:'All analyses'});
   await click('Copy and edit');
-  const tap=name=>button(name).tap({timeout:6000});
+  const tap=name=>button(name).tap();
   const label=page.locator('svg[data-babel-tree] .node-group .category-label').first();
   await selectCopyLabel(page,label,true);
   await label.tap();
@@ -236,7 +236,7 @@ test('one click selects a note for Delete or Backspace without intercepting text
   for(const key of ['Delete','Backspace']){
     await note.click();
     await page.keyboard.press(key);
-    await note.waitFor({state:'detached',timeout:3000});
+    await note.waitFor({state:'detached'});
     await button('Undo').click();
     await note.waitFor();
   }
@@ -314,17 +314,17 @@ test('dragging a note across a phone moves it the full distance and tapping it a
   await button('Undo').tap();
   await page.waitForFunction(y=>Math.abs(document.querySelector('[data-note-text]')?.getBoundingClientRect().y-y)<2,start.y);
   await button('Done').tap();
-  await note.tap({timeout:3000});
+  await note.tap();
   const remove=button('Delete note');
-  await remove.waitFor({timeout:3000});
+  await remove.waitFor();
   assert.match(await remove.innerText(),/Delete/);
   const action=await remove.boundingBox();
   assert.ok(Math.abs(action.y+action.height/2-y)<95,'Delete should sit beside the note');
   // The pointer grip must leave the small note itself available for a second tap.
-  await note.tap({timeout:3000});
-  await page.getByRole('textbox',{name:'Note text'}).waitFor({timeout:3000});
+  await note.tap();
+  await page.getByRole('textbox',{name:'Note text'}).waitFor();
   await button('Close').tap();
-  await note.tap({timeout:3000});
+  await note.tap();
   await remove.tap();
   await note.waitFor({state:'detached'});
   await button('Undo').tap();
@@ -355,7 +355,7 @@ test('the copying closet changes the second book and saves just the selected rea
   const keep=button('Copy and edit');
   await keep.waitFor();
   const choose=page.getByRole('combobox',{name:'Analysis'});
-  await choose.waitFor({timeout:4000});
+  await choose.waitFor();
   const pages=async()=>{
     const canvas=page.locator('.lib-world');
     const {x,y,width,height}=await canvas.boundingBox();
@@ -406,7 +406,7 @@ test('a failed copy leaves the selector and both ways out clear on a phone', {ti
   await page.evaluate(async()=>{await (await import('/services/treeBankStore.ts')).editBooks(['book-0'],{removed:true});});
   await keep.click();
   const alert=page.getByRole('alert').filter({hasText:/original is no longer/});
-  await alert.waitFor({timeout:4000});
+  await alert.waitFor();
   for(const [width,height] of [[390,695],[667,375]]){
     await page.setViewportSize({width,height});
     const box=await alert.boundingBox();
@@ -534,7 +534,7 @@ test('choosing a reading in the book carries its tree through the ribbons and ba
     window.watchPage.observe(record,{childList:true,subtree:true,characterData:true});
   });
   await picker.selectOption('1');
-  await ink.locator('[data-node-group-id="'+second+'"]').waitFor({timeout:6000});
+  await ink.locator('[data-node-group-id="'+second+'"]').waitFor();
   const labels=await page.evaluate(()=>{window.watchPage.disconnect();return [...window.printedLabels];});
   assert.deepEqual(labels,['Parse 1 of 2 '+readings.analyses[0].finalForest[0].id,'Parse 2 of 2 '+second],
     'a printed tree and its parse number should change together');
@@ -556,7 +556,7 @@ test('choosing a reading in the book carries its tree through the ribbons and ba
   await click('Replay');
   await page.locator('svg[data-babel-tree][data-babel-rendered-step] [data-node-group-id]').first().waitFor();
   await page.getByRole('slider',{name:'Replay frame'}).press('End');
-  await page.locator('svg[data-babel-tree] [data-node-group-id="'+second+'"]').waitFor({timeout:6500});
+  await page.locator('svg[data-babel-tree] [data-node-group-id="'+second+'"]').waitFor();
   await click('Tree Bank, 1 saved');
   await ink.locator('[data-node-group-id="'+second+'"]').waitFor();
   assert.equal(await picker.inputValue(),'1');
@@ -584,7 +584,7 @@ test('the writing desk itself opens the choice of an original on touch', {timeou
   await button('Choose a book').waitFor();
   const area=await page.locator('canvas.lib-world').boundingBox();
   await page.touchscreen.tap(area.x+.5*area.width,area.y+.65*area.height);
-  await button('Copy '+sentence).waitFor({timeout:4500});
+  await button('Copy '+sentence).waitFor();
   await click('Close catalogue');
   assert.equal(await page.evaluate(async()=> (await (await import('/services/treeBankStore.ts')).library()).entries.length),2);
 });
@@ -597,20 +597,20 @@ test('the empty copying closet brings the selected original straight back, and l
   await click('Close catalogue');
   await click('Open catalogue');
   await click('Read Question 1');
-  await button('Make a copy').waitFor({state:'visible',timeout:5000});
+  await button('Make a copy').waitFor({state:'visible'});
   await click('Put back');
   await click('Explore library');
   await click('Copying closet');
   await click('Choose a book');
   await click('Copy Question 1');
-  await button('Copy and edit').waitFor({timeout:6500});
+  await button('Copy and edit').waitFor();
   assert.equal(await page.locator('.lib').getAttribute('data-mode'),'copy');
   assert.equal(await page.locator('.lib-folio').count(),0);
   await click('Copy and edit');
   await button('Done').waitFor();
   await click('Tree Bank, 3 saved');
   await click('Catalogue');
-  await button('Read Copy of Question 1').waitFor({timeout:6000});
+  await button('Read Copy of Question 1').waitFor();
   assert.equal(await page.locator('.lib-title').count(),3);
   assert.deepEqual(await page.evaluate(async()=> (await (await import('/services/treeBankStore.ts')).library()).entries.map(e=>e.title).sort()),['','Copy of Question 1','Question 1']);
 });

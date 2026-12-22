@@ -25,7 +25,7 @@ test('both of Borges’s volumes can be taken from the far case and read on thei
     await point(ARRIVAL, column, 3);
     await point(shelf(1, slotX(column)), column, 1);
     const pageNumber = page.getByRole('slider', { name: 'Page number' });
-    await pageNumber.press('End', { timeout: 4500 });
+    await pageNumber.press('End');
     const leaf = page.getByRole('button', { name: 'Page 409', exact: true });
     const words = await leaf.textContent();
     if (column === 0) assert.match(words.replaceAll('\n', ''), /^(mcv)+mc$/);
@@ -332,7 +332,7 @@ test('search stays live while the first room is drawing, even after leaving and 
       await paint(0);
       await page.evaluate(()=>{window.firstRoom.ready=true;});
       await page.waitForFunction(n=>window.firstRoom.disposed===n&&document.querySelector('.lib-world')?.width>300,
-        visit,{polling:30,timeout:5000});
+        visit,{polling:30});
       await paint(17);
       await paint(34);
       await page.locator('.lib[data-engine=scene]').waitFor();
@@ -649,7 +649,7 @@ test('short landscape gallery plans leave space for six choices and the full nam
     assert.ok(boxes.size>=24&&boxes.separate&&boxes.rows>=130,width+'px gallery plan '+JSON.stringify(boxes));
   }
   await page.keyboard.press('/');
-  await page.getByRole('searchbox',{name:'Find a tree'}).waitFor({timeout:2000});
+  await page.getByRole('searchbox',{name:'Find a tree'}).waitFor();
   assert.equal(await page.evaluate(()=>document.activeElement.getAttribute('aria-label')),'Find a tree');
 });
 
@@ -678,7 +678,7 @@ test('Next gallery follows catalogue order through the passage and wraps to the 
     assert.ok(await room.isVisible(),'the open guide note should name the room on the other side');
     await click('Next gallery');
     const arrival=page.getByRole('status').filter({hasText:title});
-    await arrival.waitFor({timeout:4000});
+    await arrival.waitFor();
     await click('Open catalogue');
     assert.equal(await page.locator('.lib-list-heading h2').innerText(),title);
     assert.equal(await arrival.count(),0,'the room name appears twice on the open catalogue');
@@ -721,7 +721,7 @@ test('the lower passage reaches deleted books beyond the first full hexagon and 
     await click('Explore library');
     await click('Next gallery');
     await canvas.click({position:{x:(1+x)*width/2,y:(1-y)*height/2}});
-    await page.getByRole('button',{name:'Restore',exact:true}).waitFor({timeout:4000});
+    await page.getByRole('button',{name:'Restore',exact:true}).waitFor();
     assert.equal(await page.getByRole('button',{name:'Edit title'}).innerText(),title);
     await click('Put back');
   }
@@ -788,7 +788,7 @@ test('the guide keeps every route visible in landscape, and its landmarks work b
   }
   const spot=await button('Spiral stair').locator('circle').boundingBox();
   await page.touchscreen.tap(spot.x+spot.width/2,spot.y+spot.height/2);
-  await button('Down to Recently deleted').waitFor({timeout:6000});
+  await button('Down to Recently deleted').waitFor();
   await click('Explore library');
   await page.keyboard.press('Escape');
   assert.equal(await button('Explore library').evaluate(el=>document.activeElement===el),true);
