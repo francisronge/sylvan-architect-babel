@@ -25,10 +25,10 @@ if (values.help) {
   console.log(`Babel-only generation through the Anthropic Messages API.
   --sentence TEXT --framework minimalism|xbar
   [--model anthropic:claude-opus-5-6|anthropic:claude-opus-5-5|anthropic:claude-opus-5|anthropic:claude-fable-5-1|anthropic:claude-fable-5-2]
-  --out NEW_DIRECTORY [--effort high] [--keychain-service NAME] [--run]
+  --out NEW_DIRECTORY [--effort medium] [--keychain-service NAME] [--run]
 Without --run, only saves the exact request and contract fingerprint; no key or network access.
 Each invocation makes at most one request. No retries, model fallbacks, tools or agent context.
-The default is Claude Opus 5.5 at high effort. The API key is read from the macOS Keychain
+The default is Claude Opus 5.6 at medium effort, as public Babel sends. The API key is read from the macOS Keychain
 item "${DEFAULT_ANTHROPIC_KEYCHAIN_SERVICE}"; usage is billed to that key's Console organization.
 Requires committed contract sources unless --working-tree explicitly fingerprints current sources.
 Build Replay review with:
