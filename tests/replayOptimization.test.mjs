@@ -7,7 +7,14 @@ import {
   maybeLowercaseSentenceInitialFunctionSurface
 } from '../replay/replayCasing.ts';
 import { prepareReplay } from '../replay/prepareReplay.ts';
-import { collectPronouncedLeafNodeIdsInOrder, findNodeByIdInForest } from '../replay/syntaxForest.ts';
+import { replayOwnerIds } from '../replay/displayIdentity.ts';
+import {
+  cloneSyntaxTree,
+  collectPronouncedLeafNodeIdsInOrder,
+  findExactNodeByIdInForest,
+  findNodeByIdInForest,
+  indexSyntaxForest
+} from '../replay/syntaxForest.ts';
 import { boundedStringTransform } from '../replay/boundedStringTransform.ts';
 import { normalizeTier2Synonym } from '../replay/relations/tier2Synonyms.ts';
 
@@ -211,4 +218,26 @@ test('oversized string keys and results do not occupy cache capacity', () => {
   }
   assert.equal(calls, 5, 'oversized results are recalculated while the small entry remains cached');
   assert.equal(normalizeTier2Synonym(oversized), oversized.toLowerCase());
+});
+
+test('indexed lookups agree with single searches, and an id naming two nodes redirects nowhere', () => {
+  const word = { ...leaf('dp::word', 'she'), replayOrigin: { kind: 'word', ownerId: 'dp' } };
+  const twice = () => ({ ...leaf('twice', 'it'), replayOrigin: { kind: 'word', ownerId: 'lower' } });
+  const forest = freeze([{ id: 'tp', label: 'TP', aliasIds: ['old'], children: [
+    { id: 'dp', label: 'DP', aliasIds: ['lower'], children: [word] },
+    { id: 'lower', label: 'DP', children: [twice(), twice()] }
+  ] }]);
+  const nodes = indexSyntaxForest(forest);
+  for (const id of ['tp', 'old', 'dp', 'lower', 'dp::word', 'twice', 'absent', '']) {
+    assert.equal(nodes.find(id), findNodeByIdInForest(forest, id));
+    assert.equal(nodes.findExact(id), findExactNodeByIdInForest(forest, id));
+  }
+  assert.deepEqual(['dp::word', 'twice', 'dp', 'absent'].map(replayOwnerIds(forest[0])), ['dp', 'twice', 'dp', 'absent']);
+});
+
+test('a copied tree shares nothing with its original and omits undefined fields', () => {
+  const tree = freeze({ id: 'v', label: 'V', word: undefined, replayOrigin: { kind: 'word', ownerId: 'v' }, children: [leaf('w')] });
+  const copy = cloneSyntaxTree(tree);
+  assert.deepEqual(copy, JSON.parse(JSON.stringify(tree)));
+  assert.ok(!Object.hasOwn(copy, 'word') && copy.children[0] !== tree.children[0] && copy.replayOrigin !== tree.replayOrigin);
 });

@@ -4,7 +4,7 @@ import { type DerivationOperation, type SyntaxNode } from '../types.ts';
 import { getFrameStageRecordText } from './authoredFrames.ts';
 import type { ReplayCompilation } from './compilationContext.ts';
 import { preserveConstructionAttachments } from './constructionAttachments.ts';
-import { replayOwnerId } from './displayIdentity.ts';
+import { replayOwnerId, replayOwnerIds } from './displayIdentity.ts';
 import { isHeadLikeResolvedRelation, isResolvedMovementLink } from './movementLinks.ts';
 import { registeredTrajectoryDisplayKind } from './relations/movementIdentities.ts';
 import { getRelationAllAnchorNodeIds } from './relationAnchors.ts';
@@ -432,11 +432,12 @@ export const createStageRelationSnapshots = (
       layoutScaffoldForest: activeFutureLayoutScaffold,
       identity
     });
+    const ownerId = replayOwnerIds(snapshotForest.canvasData);
     return {
       ...snapshotForest,
       usesFutureLayoutScaffold: Boolean(activeFutureLayoutScaffold),
-      visibleNodeIds: snapshotForest.visibleNodeIds.filter((nodeId) => !inactiveTrajectoryTargetNodeIds.has(replayOwnerId(snapshotForest.canvasData, String(nodeId || '')))
-        && !inactivePhrasalLandingHostNodeIds.has(replayOwnerId(snapshotForest.canvasData, String(nodeId || '')))),
+      visibleNodeIds: snapshotForest.visibleNodeIds.filter((nodeId) => !inactiveTrajectoryTargetNodeIds.has(ownerId(String(nodeId || '')))
+        && !inactivePhrasalLandingHostNodeIds.has(ownerId(String(nodeId || '')))),
       activeRelationLinks,
       inactiveTrajectoryTargetNodeIds,
       inactivePhrasalLandingHostNodeIds

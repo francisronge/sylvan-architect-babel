@@ -12,7 +12,7 @@ import {
 } from './displayIdentity.ts';
 import { isResolvedMovementLink, resolveDerivationMovementTransitions } from './movementLinks.ts';
 import { shouldExpandPreterminalLeaf } from './replaySurfaceNotation.ts';
-import { cloneSyntaxTree, findExactNodeByIdInForest, projectAuthoredSyntaxNode } from './syntaxForest.ts';
+import { cloneSyntaxTree, indexSyntaxForest, projectAuthoredSyntaxNode } from './syntaxForest.ts';
 import { type HierNode, type ReplayDerivationFrame } from './types.ts';
 import { buildDerivationCanvasData } from './workspaceRoot.ts';
 
@@ -473,12 +473,13 @@ export const buildDerivationReplaySnapshot = ({
       }
     });
   }
+  const canvasNodes = indexSyntaxForest([renderableCanvas]);
   const replayVisibleNodeIds = Array.from(renderableVisibleNodeIds)
     .filter((nodeId) => {
       // Visibility belongs to the exact rendered occurrence. Alias-aware lookup
       // can resolve a future layout-only landing id to its current lower copy
       // and accidentally reveal the future occurrence one relation too early.
-      const node = findExactNodeByIdInForest([renderableCanvas], nodeId);
+      const node = canvasNodes.findExact(nodeId);
       return !(node as any)?.replayLayoutOnly;
     });
   return {
