@@ -2519,6 +2519,10 @@ Constrain images and videos to the parent width and preserve their intrinsic asp
 }
 @media (min-width: 640px) {
 
+  :where(.babel-render-mount) .sm\:-mb-0\.5 {
+    margin-bottom: -0.125rem;
+  }
+
   :where(.babel-render-mount) .sm\:mb-1 {
     margin-bottom: 0.25rem;
   }
@@ -2578,6 +2582,10 @@ Constrain images and videos to the parent width and preserve their intrinsic asp
 
   :where(.babel-render-mount) .sm\:text-\[18px\] {
     font-size: 18px;
+  }
+
+  :where(.babel-render-mount) .sm\:leading-tight {
+    line-height: 1.25;
   }
 }
 @media (min-width: 768px) {
