@@ -609,12 +609,12 @@ test('a phone keeps just one live list, then prints the preceding titles across 
   assert.equal(actions, current.length, 'only the titles on this page can open books');
 });
 
-test('the printed spread catches the hands and the turning leaves, then clears when the reader skips', {timeout:35_000},async t=>{
+test('the printed spread catches the shade of a finger and loses it as the finger lifts', {timeout:35_000},async t=>{
   const browser=await chromium.launch({headless:true,args:launchArgs});
   t.after(()=>browser.close());
   const page=await browser.newPage();
   await page.goto(server.url);
-  const {frames,shades,drift}=await page.evaluate(async()=>{
+  const {flat,shades,drift}=await page.evaluate(async()=>{
     const {makeWorld}=await import('/components/library/scene/world.ts');
     const {volume,CANT}=await import('/components/library/scene/volume.ts');
     const world=await makeWorld(document.createElement('canvas'));
@@ -622,8 +622,7 @@ test('the printed spread catches the hands and the turning leaves, then clears w
     const book=volume(materials,false);
     const gl=renderer.getContext();
     try{
-      // Hold the eye and both boards still. Sample two small areas of
-      // stationary paper in the intervals when neither is covered.
+      // Hold the eye and both boards still.
       world.resize(480,360,1);
       stage.aspect=480/360;
       stage.fov=26;
@@ -638,11 +637,9 @@ test('the printed spread catches the hands and the turning leaves, then clears w
         for(let i=1;i<pixels.length;i+=4)green+=pixels[i];
         return green/(16*12);
       };
-      const frames=[1,.42,.5,.56,.7,.5,1].map(leaf=>{
-        book.open(1,leaf);
-        renderer.render(actors,stage);
-        return {left:patch(144),right:patch(336),error:gl.getError()};
-      });
+      book.open(1);
+      renderer.render(actors,stage);
+      const flat={left:patch(144),right:patch(336),error:gl.getError()};
       // Follow one pad up from the recto, then put it behind the sheet.
       // Skin on the reverse must not leave a dark dot on the printed face.
       const paper=book.edge(.5,.5,0);
@@ -660,15 +657,11 @@ test('the printed spread catches the hands and the turning leaves, then clears w
         drift.push({below:patch(x+23,161),above:patch(x+23,199)});
         return patch(x);
       });
-      return {frames,shades,drift};
+      return {flat,shades,drift};
     }finally{book.dispose();world.dispose();}
   });
-  const [flat,early,above,across,late,,skipped]=frames;
-  assert.ok(frames.every(f=>!f.error),'WebGL error while turning the page');
+  assert.equal(flat.error,0,'WebGL error while drawing the spread');
   assert.ok(flat.left>190&&flat.right>190,'missing paper');
-  assert.ok(late.right-above.right>15,'the revealed tree page stayed equally bright');
-  assert.ok(early.left-across.left>5,'the shadow never reached the left page');
-  assert.deepEqual(skipped,flat,'skipping the turn left a shadow on the reading surface');
   const [bare,high,near,pressed,behind]=shades;
   assert.ok(bare>190&&bare-high<9&&high-near>8&&near-pressed>12,'missing contact falloff '+shades);
   assert.ok(bare-behind<4,'a finger behind the page darkened the print '+shades);

@@ -16,7 +16,7 @@ import { paperTransform, type CloseUp } from '../closeUp';
 import { ENTRANCE, torrent } from './torrent';
 import {
   atShelf, bindingDetail, present, paperProjection, readingLayout, shelfView, readingAt, fetchAt, shelving,
-  PICKUP, DIRECT_PICKUP, directPickupAt, PUT_BACK, HANDOVER, FETCH_TIME, CATALOGUE_LIFT, CATALOGUE_TIME,
+  PICKUP, FAMILIAR_PICKUP, PUT_BACK, HANDOVER, FETCH_TIME, CATALOGUE_LIFT, CATALOGUE_TIME,
 } from './reading';
 import { destination, pointerLook, type Destination } from './pick';
 import {
@@ -52,10 +52,10 @@ const slotsFor=(ids:string[])=>ids.slice(0,SLOTS).map((_id,i)=>slotAt(i));
 const cover = new Box3(new Vector3(-.012,-HEIGHT*CRIMSON_FORMAT/2,-.042),
   new Vector3(.244,HEIGHT*CRIMSON_FORMAT/2,.042));
 
-// A trip into Replay remounts the scene. Remember the completed page
-// turn for this visit to Babel, without persisting any reading history.
-let turnedToTree=false;
-const familiar=(ref:VolumeRef)=>turnedToTree&&ref.kind==='book'&&!!ref.id;
+// A trip into Replay remounts the scene. Remember the first
+// opening of this visit and quicken the next, without persisting any history.
+let openedTree=false;
+const familiar=(ref:VolumeRef)=>openedTree&&ref.kind==='book'&&!!ref.id;
 
 // Each shot owns the same camera, two volumes and pair of hands. A click
 // during a journey finishes at its real endpoint, including shelving the
@@ -341,7 +341,7 @@ export async function enterLibrary(canvas: HTMLCanvasElement, events: Visitors, 
       shot.end?.();
     }
     if(!frames.length) {
-      if(running&&!skip&&active?.ref.kind==='book'&&active.ref.id&&active.leaf===1)turnedToTree=true;
+      if(running&&!skip&&active?.ref.kind==='book'&&active.ref.id&&active.leaf===1)openedTree=true;
       finish();
     }
   }
@@ -463,15 +463,14 @@ export async function enterLibrary(canvas: HTMLCanvasElement, events: Visitors, 
     events.state({mode:'moving',volume:ref,printing});
   }
   function hold(ref: VolumeRef, back=false, seconds=ref.kind==='book'?PICKUP:CATALOGUE_TIME, transfer?:'depart'|'shelve'|'fetch'): Shot {
-    const direct=!back&&!transfer&&familiar(ref);
+    const known=!back&&!transfer&&familiar(ref);
     const put=back&&ref.kind==='book'&&transfer!=='depart'?shelving(seconds,transfer==='shelve'?HANDOVER:1):undefined;
-    return {seconds:direct?DIRECT_PICKUP:put?.seconds??seconds,opensCatalogue:!back&&ref.kind==='catalogue',draw(t){
+    return {seconds:known?FAMILIAR_PICKUP:put?.seconds??seconds,opensCatalogue:!back&&ref.kind==='catalogue',draw(t){
       let fraction:number,leaf:number|undefined;
       if(ref.kind==='catalogue')fraction=back?1-t:t;
       else if(put)fraction=put.at(t);
       else if(transfer==='depart')fraction=mix(1,HANDOVER,t+.41*t*t*(1-t));
       else if(transfer==='fetch')fraction=fetchAt(t);
-      else if(direct)fraction=directPickupAt(t);
       else ({fraction,leaf}=readingAt(t));
       if(ref.kind==='book'){
         view=shelfView(ref.slot,fraction,back);

@@ -542,7 +542,6 @@ void main(){
       // across the fold. Keep the sewing dark at the head and tail.
       if(edition.w>=127.5)gutter*=1.-.52*(1.-fan)*smoothstep(.015,.17,min(coords.y,1.-coords.y));
       base*=1.-gutter;
-      base*=1.-vec3(.46,.51,.58)*lightSample.z;
       base+=.029*exp(-sq((coords.x-.13)*13.));
       // The loose pages turn about their sewing. The exposed pair is
       // registered to the reader's spread, while the reverse of each

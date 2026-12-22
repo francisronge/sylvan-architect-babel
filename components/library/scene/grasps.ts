@@ -290,7 +290,16 @@ const sweep=[
 ];
 const admit=[-.0296,.03866,.22201,.06175,-.07279,.15263,.09454,-.028,.05812];
 
-export function turnLeaves(left:Grasp,right:Grasp,phase:number) {
+// How far the front half stands open at each point of the stroke. It never
+// closes on the knuckles, measured on the mesh. Past the first few degrees
+// the cover falls ahead and the loose leaves fill the gap over the fingers.
+const lifted=[
+  [.1,0], [.12,.023], [.14,.049], [.16,.083], [.18,.128], [.2,.189], [.22,.271], [.25,.362], [.28,.445],
+  [.32,.538], [.36,.618], [.4,.698], [.45,.783], [.5,.855], [.56,.922], [.6,.958], [.64,.988], [.68,1],
+];
+export const carriedCover=(phase:number)=>phase<=.1?0:phase>=.68?1:sample(lifted,phase)(1);
+
+export function carryCover(left:Grasp,right:Grasp,phase:number) {
   if(phase<=0||phase>=1)return;
   const delta=sample(sweep,phase);
   const axis=new Vector3(delta(4),delta(5),delta(6));

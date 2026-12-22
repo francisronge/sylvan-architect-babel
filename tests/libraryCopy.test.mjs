@@ -853,45 +853,6 @@ test('air catches the loose sheets after release without tearing the sewing or c
   assert.ok(widest>.005,'the leaves stayed glued to the boards');
 });
 
-test('the three loose sheets stay in order on the right throughout the cover swing',async t=>{
-  const {original:book}=await rig(t);
-  // In the book frame the right board stays fixed. Its inward normal
-  // is +Z, even when the left board is still upright.
-  for(let i=0;i<=100;i++){
-    book.open(i/100,0);
-    const [,first,middle,last,,,,right]=paperRows(book);
-    for(const [top,bottom,name] of [[last,right,'printed page'],[middle,last,'middle sheet'],[first,middle,'top sheet']]){
-      for(const [row,line] of top.entries())assert.ok(line[0].distanceTo(bottom[row][0])<1e-7,'open seam at '+i);
-      checkLayers(top,bottom,1,name+' at '+i+'% open',.00015);
-    }
-  }
-});
-
-test('the turning sheets stay sewn at the gutter and above the printed page',async t=>{
-  const frame=await take(t);
-  const axis=new Vector3(0,1,0);
-  for(let i=0;i<=70;i++){
-    const {book}=frame(.874,2,false,undefined,i/100);
-    const pages=paperRows(book);
-    for(const page of pages)for(const row of page)for(const p of row)p.applyAxisAngle(axis,-CANT);
-    const [stack,first,middle,last,,,,right]=pages;
-    const label=' at '+i+'%';
-    for(const page of [stack,first,middle,last])for(const [j,row] of page.entries()){
-      assert.ok(row[0].distanceTo(right[j][0])<1e-7,'seam opened'+label);
-    }
-    if(i<=30){
-      checkLayers(last,right,1,'printed page'+label);
-      checkLayers(middle,last,1,'inner sheet'+label);
-      checkLayers(first,middle,1,'upper sheet'+label);
-    }
-    if(i>=53){
-      checkLayers(first,stack,-1,'left stack'+label);
-      checkLayers(middle,first,-1,'second sheet'+label);
-      checkLayers(last,middle,-1,'printed leaf'+label);
-    }
-  }
-});
-
 test('the printed spread meets the actual stitching of the open book',async t=>{
   const {original:book}=await rig(t);
   const {illumination,uv,pigment}=book.group.children[2].geometry.attributes;
@@ -904,70 +865,6 @@ test('the printed spread meets the actual stitching of the open book',async t=>{
     }
     assert.ok(seam.length&&seam.every(u=>Math.abs(u-.5)*width<.5),
       'the middle of the printed image misses the sewing at '+width+'px (u = '+seam[0]+')');
-  }
-});
-
-test('the resting paper catches the turning leaves’ shadow, then clears it without moving the ink',async t=>{
-  const {original:book,materials}=await rig(t);
-  const catalogue=volume(materials,true);
-  t.after(()=>catalogue.dispose());
-  const paper=b=>b.group.children[2].geometry.attributes;
-  const {illumination:light,pigment,uv}=paper(book);
-  const bare=b=>{
-    const map=paper(b).illumination;
-    for(let i=0;i<map.count;i++)assert.equal(map.getZ(i),0,'lingering shade at vertex '+i);
-  };
-  book.register(readingLayout(1198,808),1198,808);
-  const flat=light.array.slice();
-  function sample(leaf){
-    book.open(1,leaf);
-    const sheets=[];
-    for(let i=0;i<light.count;i++){
-      if(pigment.getW(i)!==Surface.vellum)continue;
-      if(!uv.getX(i)&&!uv.getY(i))sheets.push([]);
-      const shade=light.itemSize<3?0:light.getZ(i);
-      if(sheets.length!==1&&sheets.length!==8)assert.equal(shade,0,'shadow on the loose sheets');
-      if(uv.getX(i)===.5)sheets.at(-1).push(shade);
-    }
-    return [sheets[0],sheets.at(-1)];
-  }
-  const [left,right]=sample(.3);
-  const [laterLeft,laterRight]=sample(.72);
-  const mid=Math.floor(left.length/2);
-  assert.ok(right[mid]>left[mid]+.4,'the right page never darkened');
-  assert.ok(laterLeft[mid]>laterRight[mid]+.35,'the shadow did not cross the fold');
-  assert.ok(right.at(-2)>right[1]&&laterLeft.at(-2)<laterLeft[1],'shadow ignored the twist in the paper');
-  book.open(1);
-  assert.deepEqual(light.array,flat,'a completed turn changed the settled page');
-  book.open(1,.48);
-  book.register(readingLayout(390,782),390,782);
-  book.open(0);
-  bare(book);
-  book.open(1,.65);
-  book.open(1,0);
-  bare(book);
-  catalogue.open(.62,.45);
-  bare(catalogue);
-});
-
-test('a held book opens to a stack on the right, then the fingers carry the printed leaf to the left',async t=>{
-  const frame=await take(t);
-  let last;
-  for(let i=0;i<=50;i++){
-    const {book,hands}=frame(.874,2,false,undefined,i/50);
-    const rows=paperRows(book)[3],row=rows[Math.floor(rows.length/2)];
-    const edge=row.at(-1);
-    if(i===0)assert.ok(edge.x>.19,'the page has already turned before it was picked up');
-    if(i===50)assert.ok(edge.x<-.19,'the page never reached the left hand');
-    if(last)assert.ok(edge.distanceTo(last)<.056,'page jumped at '+i);
-    const length=row.slice(1).reduce((d,p,j)=>d+p.distanceTo(row[j]),0);
-    assert.ok(length>.201&&length<.239,'the turning page stretched or collapsed at '+i);
-    if(Math.abs(edge.x)<.14){
-      assert.ok(edge.z>.121,'the sheet passed through the spine');
-      const tips=hands.right.digit.map(b=>book.group.worldToLocal(b.getWorldPosition(new Vector3())));
-      assert.ok(tips.some(p=>rows.some(line=>line.some(q=>q.distanceTo(p)<.033))),'no finger near the moving page at '+i);
-    }
-    last=edge;
   }
 });
 
@@ -1013,34 +910,12 @@ function fingerGap(hand,book,rows){
   return {gap:gap.slice(0,3),through};
 }
 
-test('the right thumb meets the paper cut before lifting the leaves',async t=>{
-  const frame=await take(t);
-  for(let i=4;i<=9;i++){
-    const {book,hands}=frame(.874,2,false,undefined,i/100);
-    const {gap}=fingerGap(hands.right,book,paperRows(book)[3]);
-    assert.ok(gap[0]<.0015,'thumb missed the paper by '+(gap[0]*1000).toFixed(2)+' mm at '+i+'%');
-    assert.ok(grip(hands.right,book).clearance>-.0015,'hand cut through the book at '+i+'%');
-  }
-});
-
-test('the index joins the thumb on the rising leaf before taking its weight',async t=>{
-  const frame=await take(t);
-  for(let i=14;i<=28;i++){
-    const {book,hands}=frame(.874,2,false,undefined,i/100);
-    const pads=book.paint.uniforms.fingers.value;
-    if(i<=19)assert.ok(pads[13].distanceTo(pads[15])<.04,'open grip at '+i+'%');
-    if(i<20)continue;
-    const {gap}=fingerGap(hands.right,book,paperRows(book)[3]);
-    assert.ok(gap[0]<.0015&&gap[1]<.0015,'no shared contact at '+i+'%');
-  }
-});
-
 test('the fingers curl around the edge instead of fanning open as the thumb lifts the paper',async t=>{
   const frame=await take(t);
   for(let i=4;i<=24;i++){
     const {book,hands}=frame(.874,2,false,undefined,i/100);
     const pads=book.paint.uniforms.fingers.value;
-    const label=' at '+i+'% of the page turn';
+    const label=' at '+i+'% of the stroke';
     assert.ok(pads[13].distanceTo(pads[15])<.086,'stretched the thumb away from the index'+label);
     const {clearance}=grip(hands.right,book);
     assert.ok(clearance>-.001,'knuckles caught the cover'+label);
@@ -1050,15 +925,42 @@ test('the fingers curl around the edge instead of fanning open as the thumb lift
   }
 });
 
-test('the right fingertips follow the actual sheet without poking through it',async t=>{
+test('the right hand opens the book in one stroke, from the parted edge to the flat page',async t=>{
   const frame=await take(t);
-  for(let i=9;i<=69;i++){
+  const opening=book=>-book.front.rotation.y;
+  let last;
+  for(let i=0;i<=100;i++){
     const {hands,book}=frame(.874,2,false,undefined,i/100);
-    const {gap,through}=fingerGap(hands.right,book,paperRows(book)[3]);
-    assert.ok(through<.0007,'skin pierced the leaf by '+(through*1000).toFixed(2)+' mm at '+i+'%');
-    assert.ok(Math.min(...gap)<.0016,'fingers lost the page at '+i+'%');
-    if(i<26)assert.ok(gap[0]<.0015,'thumb missed the lift');
-    if(i>=32&&i<64)assert.ok(gap[1]<.0015,'index left the sheet');
+    const label=' at '+i+'%';
+    const turned=opening(book);
+    if(i)assert.ok(turned>=last-1e-9&&turned-last<.13,'the cover jumped or fell back'+label);
+    last=turned;
+    // Leaves above and below the hand may brush it, never pass through.
+    const [stack,first,middle,lifted]=paperRows(book);
+    for(const rows of [stack,first,middle,lifted]){
+      const {through}=fingerGap(hands.right,book,rows);
+      assert.ok(through<.0007,'skin pierced a leaf by '+(through*1000).toFixed(2)+' mm'+label);
+    }
+    assert.ok(grip(hands.right,book).clearance>-.0015,'the hand cut into a board'+label);
+    const {gap}=fingerGap(hands.right,book,lifted);
+    if(i>=10&&i<=18)assert.ok(Math.min(...gap)<.009,'the cover rose without the thumb'+label);
+    if(i>=46&&i<=68)assert.ok(Math.min(...gap)<.005,'the hand left the page before it was down'+label);
+  }
+  assert.ok(last>3,'the book never lay open');
+});
+
+test('the loose sheets stay sewn and in order while the book opens',async t=>{
+  const {original:book}=await rig(t);
+  const axis=new Vector3(0,1,0);
+  for(let i=0;i<=100;i++){
+    book.open(i/100);
+    const angle=-book.front.rotation.y;
+    const pages=paperRows(book).slice(0,4);
+    for(const page of pages)for(const row of page)for(const p of row)p.applyAxisAngle(axis,angle);
+    for(let j=1;j<pages.length;j++){
+      for(const [row,line] of pages[j].entries())assert.ok(line[0].distanceTo(pages[j-1][row][0])<1e-7,'seam opened at '+i+'%');
+      checkLayers(pages[j-1],pages[j],1,'sheet '+j+' at '+i+'% open');
+    }
   }
 });
 
@@ -1067,7 +969,7 @@ test('the returning hand stays relaxed until the thumb and index catch opposite 
   for(let i=76;i<=100;i++){
     const {book,hands}=frame(.874,2,false,undefined,i/100);
     const pads=book.paint.uniforms.fingers.value;
-    const label=' at '+i+'% of the page turn';
+    const label=' at '+i+'% of the stroke';
     if(i<=89)assert.ok(pads[13].distanceTo(pads[15])<.072,'thumb spread for a full grip in midair'+label);
     if(i<89)continue;
     const {nearest,contact}=grip(hands.right,book);
@@ -2051,7 +1953,7 @@ test('the wrist rolls gradually out of the grip and back around the page',async 
   let last,count=0;
   for(let i=0;i<=Math.ceil(60*PICKUP);i++){
     const {fraction,leaf}=readingAt(Math.min(1,i/(60*PICKUP)));
-    if(fraction<.85)continue;
+    if(fraction<.54)continue;
     const {hands}=frame(fraction,2,false,undefined,leaf);
     const q=hands.right.wrist.quaternion;
     if(last){
