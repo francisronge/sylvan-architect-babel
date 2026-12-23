@@ -8,7 +8,7 @@ import {
 import { isNullLike, isTraceLike } from './replaySurfaceNotation.ts';
 import { type DerivationReplayPlan, type DerivationReplayPlanStage, type PlaybackStep } from './types.ts';
 
-export const STEP_DELAY_MS = 1000;
+export const STEP_DELAY_MS = 1300;
 
 /** The first non-blank authored text. Prose is never classified as boilerplate. */
 

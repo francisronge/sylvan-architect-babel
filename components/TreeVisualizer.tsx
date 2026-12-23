@@ -38,6 +38,7 @@ import ReplayPanel, { type ReplayDesk, type ReplayKeep } from './ReplayPanel';
 import LoadingMark from './LoadingMark';
 import { createTreeInkTextMeasure } from './treeInkTextMeasure';
 import { createTreeLabelMeasure } from './treeLabelMeasure.ts';
+import type { StepEntrance } from './stepEntrance.ts';
 import { createViewportSettler } from './treeViewport.ts';
 import { createMeasuredRuns, watchTreeVisualizerFonts } from './treeVisualizerFonts';
 import { useReplayPlaqueLayout } from './useReplayPlaqueLayout';
@@ -236,6 +237,7 @@ const TreeVisualizer: React.FC<TreeVisualizerProps> = ({
     return spans;
   }, [sentenceCheck]);
   const openingSelectionRef = useRef<{ steps: typeof playbackSteps; startedAt: number } | null>(null);
+  const stepEntranceRef = useRef<StepEntrance | null>(null);
   const collectionRevealRef = useRef<{ steps: typeof playbackSteps; stepIndex: number; startedAt: number } | null>(null);
   const hasDerivationFrames = replayDerivationFrames.length > 0;
   const derivationStagesSignature = useMemo(() => {
@@ -733,7 +735,8 @@ const TreeVisualizer: React.FC<TreeVisualizerProps> = ({
         openingSelectionRef,
         trajectoryLabelMaskId,
         applyRelationEmphasisRef,
-        collectionRevealRef
+        collectionRevealRef,
+        stepEntranceRef
       }
     });
     framePaintedRef.current = true;

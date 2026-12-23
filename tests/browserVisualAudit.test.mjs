@@ -255,7 +255,7 @@ test('a node that snaps in a slow redraw frame is a jump however long the frame 
 });
 
 test('an eased camera zoom through a long frame is not a node jump; a snap during it is', () => {
-  // components/replayCameraMotion.ts eases the camera with smoothstep over 360 ms.
+  // components/replayCameraMotion.ts eases the camera with smoothstep.
   // Zooming 1 → 0.3 moves every node toward the zoom centre at an accelerating pace,
   // so a 180 ms frame early in the ease left screen residuals of ~265px.
   const tree = { a: [-600, -300], b: [-300, -100, 'a'], c: [0, 0, 'a'], d: [300, 100, 'c'], e: [600, 300, 'c'], f: [-500, 250, 'b'], g: [450, -250, 'a'] };

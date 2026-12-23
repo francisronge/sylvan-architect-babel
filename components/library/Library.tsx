@@ -67,6 +67,7 @@ export default function Library(props:TreeBankViewProps & {initialSearch?:string
   const canvas=useRef<HTMLCanvasElement>(null);
   const browse=useRef<HTMLButtonElement>(null);
   const hint=useRef<HTMLSpanElement>(null);
+  const rested=useRef<{timer?:number;kind?:Destination['kind'];x:number;y:number}>({x:0,y:0});
   const file=useRef<HTMLInputElement>(null);
   const control=useRef<Director|null>(null);
   const firstStop=useRef<Destination|null>(null);
@@ -335,6 +336,20 @@ export default function Library(props:TreeBankViewProps & {initialSearch?:string
     clearNotice();
     scene.go(hit);
   }
+  // A title names the spine under the pointer at once. A place waits for the
+  // pointer to rest and stays where it rested, so no label rides along with it.
+  function hover(hit?:Destination,x=0,y=0,touch=false) {
+    const el=hint.current,last=rested.current;
+    if(!el)return;
+    window.clearTimeout(last.timer);
+    if(touch||!hit||hit.kind==='book'){last.kind=undefined;showHint(hit,x,y,touch);return;}
+    if(!el.hidden&&last.kind===hit.kind&&Math.hypot(x-last.x,y-last.y)<24)return;
+    el.hidden=true;
+    last.timer=window.setTimeout(()=>{
+      rested.current={kind:hit.kind,x,y};
+      showHint(hit,x,y);
+    },320);
+  }
   function showHint(hit?:Destination,x=0,y=0,touch=false) {
     const el=hint.current;
     if(!el)return;
@@ -358,7 +373,7 @@ export default function Library(props:TreeBankViewProps & {initialSearch?:string
   }
 
   const onSelect=useEffectEvent(travel);
-  const onHover=useEffectEvent(showHint);
+  const onHover=useEffectEvent(hover);
   const onCross=useEffectEvent(cross);
   const onReady=useEffectEvent((stage:Director)=>{
     control.current=stage;

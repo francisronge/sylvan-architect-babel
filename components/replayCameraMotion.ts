@@ -5,6 +5,11 @@ type Clock = {
   cancel: (id: number) => void;
 };
 
+/** One Replay step glides to its fit in this time. */
+export const CAMERA_GLIDE_MS = 620;
+/** Next pressed before the last glide ends: keep up with the reader. */
+export const CAMERA_CATCH_UP_MS = 360;
+
 /** Interpolate the camera only. Syntax and relation coordinates remain untouched.
  * Cancellation leaves the last painted pose available for a new fit or user gesture. */
 export function animateReplayCamera(from: Camera, to: Camera, duration: number,

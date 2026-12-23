@@ -4,7 +4,7 @@ import { markerScaleAtZoom, userZoomExtentAt } from '../../replay/rendererMetric
 import {
   type Rect
 } from '../../replay/relations/overlayGeometry.ts';
-import { animateReplayCamera } from '../replayCameraMotion.ts';
+import { animateReplayCamera, CAMERA_CATCH_UP_MS, CAMERA_GLIDE_MS } from '../replayCameraMotion.ts';
 import { advanceFittedCamera, carryCamera, containCamera, type PaintedNodes } from '../treeViewport.ts';
 import { guardViewCallback } from '../viewErrorHandling.ts';
 import { liveViewportSize, type CameraControlBounds, type CameraSession } from './cameraState.ts';
@@ -82,7 +82,7 @@ export function createFittedCamera({ session, layout }: { session: CameraSession
     const continuing = sameReplay && pending?.stepIndex === activeStepIndex;
     const adjacent = sameReplay && Math.abs(previousFit.stepIndex - activeStepIndex) === 1;
     const duration = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0
-      : continuing ? Math.max(0, pending.endsAt - performance.now()) : adjacent ? 360 : 0;
+      : continuing ? Math.max(0, pending.endsAt - performance.now()) : !adjacent ? 0 : pending ? CAMERA_CATCH_UP_MS : CAMERA_GLIDE_MS;
     cameraAnimationRef.current = duration ? { stepIndex: activeStepIndex, endsAt: performance.now() + duration } : null;
     svg.attr('data-babel-camera-settled-step', null);
     const painted = d3.zoomTransform(svgRef.current!);
