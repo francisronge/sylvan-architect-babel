@@ -15,21 +15,26 @@ export interface StepEntrance {
 }
 type Ref = { current: StepEntrance | null };
 
-/** Every step repaints the whole picture, so a mark is recognised by what it stands for. */
+/** Every step repaints the whole picture, so a mark is recognised by what it
+ * stands for: a node, a branch, or any one of the claims a relation mark serves,
+ * since a later claim can join a mark that is already there. */
 function marks(root: SVGGElement) {
-  const found = new Map<string, SVGElement>();
-  const add = (key: string, element: SVGElement) => {
-    let name = key;
-    for (let n = 2; found.has(name); n++) name = `${key}#${n}`;
-    found.set(name, element);
-  };
+  const found: Array<{ keys: string[]; element: SVGElement }> = [];
+  const taken = new Map<string, number>();
+  const add = (names: string | string[], element: SVGElement) => found.push({ element, keys: [names].flat().map(name => {
+    const count = (taken.get(name) ?? 0) + 1;
+    taken.set(name, count);
+    return `${name}#${count}`;
+  }) });
   root.querySelectorAll<SVGElement>('.node-group').forEach(node => add(`node ${node.dataset.nodeGroupId}`, node));
   root.querySelectorAll<SVGElement>('path.branch').forEach(branch =>
     add(`branch ${branch.dataset.sourceNodeId} ${branch.dataset.targetNodeId}`, branch));
   root.querySelectorAll<SVGElement>('.vr-item:not(.vr-relation-hit-target)').forEach(item => {
     if (item.parentElement?.closest('.vr-item')) return;
     const kind = [...item.classList].filter(name => !name.startsWith('vr-relation-')).join('.');
-    add(`relation ${item.dataset.vrOwnerRefs} ${kind} ${item.parentElement?.getAttribute('class') ?? ''}`, item);
+    const claims = (item.dataset.vrOwnerRefs ?? '').split(' ').map(claim => `relation ${claim} ${kind}`);
+    // Its own place first; an index can also pass from one word to another.
+    add([...claims.map(claim => `${claim} ${item.parentElement?.getAttribute('class') ?? ''}`), ...claims], item);
   });
   return found;
 }
@@ -56,11 +61,11 @@ export function enterStep(root: SVGGElement, ref: Ref, { now, reducedMotion, idP
   const cleanups: Array<() => void> = [];
   const moving = !reducedMotion && entrance.before && elapsed < SWEEP_DELAY_MS + SWEEP_MS ? entrance.before : null;
   // Read every ink before the first animation changes one.
-  const inks = [...marks(root)].map(([key, element]) => ({ key, element, ink: Number(getComputedStyle(element).opacity) }));
-  entrance.shown = new Map(inks.map(({ key, ink }) => [key, ink]));
+  const inks = marks(root).map(mark => ({ ...mark, ink: Number(getComputedStyle(mark.element).opacity) }));
+  entrance.shown = new Map(inks.flatMap(({ keys, ink }) => keys.map(key => [key, ink] as const)));
   if (!moving) return () => {};
-  for (const { key, element, ink } of inks) {
-    const from = moving.get(key) ?? 0;
+  for (const { keys, element, ink } of inks) {
+    const from = moving.get(keys.find(key => moving.has(key)) ?? '') ?? 0;
     if (ink < 0.02 || Math.abs(from - ink) < 0.02) continue;
     const path = from === 0 ? element.querySelector<SVGPathElement>('.babel-trajectory-path') : null;
     if (path) {
