@@ -125,7 +125,7 @@ export function volume(materials: Materials, catalogue: boolean) {
     defines:{READING:1,CATALOGUE:catalogue},side:materials.reading.side,
     uniforms:{...materials.uniforms,bindingWeight:{value:1},impression:{value:null},written:{value:0},
       spread:{value:null},inkWeight:{value:0},fan:{value:0},falling:{value:false},tabView:{value:new Vector3(0,0,1)},
-      tabShadow:{value:Array.from({length:8},()=>new Vector4())},tabCount:{value:0},inRoom:{value:new Matrix4()},lightChart:{value:new Vector4()},edition:{value:new Vector4(0,0,0,-1)},printed:{value:1},fingers:{value:Array.from({length:24},()=>new Vector3(0,20,0))},bookLight:{value:1}},
+      tabShadow:{value:Array.from({length:8},()=>new Vector4())},tabCount:{value:0},inRoom:{value:new Matrix4()},amber:{value:new Vector3()},lightChart:{value:new Vector4()},edition:{value:new Vector4(0,0,0,-1)},printed:{value:1},fingers:{value:Array.from({length:24},()=>new Vector3(0,20,0))},bookLight:{value:1}},
   });
   // Cross the two levels of detail while the binding is seated. Keep
   // the ordinary depth test and write so the hand and the shelf lip
