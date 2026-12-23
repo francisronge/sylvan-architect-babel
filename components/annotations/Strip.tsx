@@ -21,9 +21,11 @@ export function Strip({host,label,point,note,choices,message,onKeyDown}:{
     if(!from)return;
     const {offsetWidth:w,offsetHeight:h}=el,gap=9,area=clearArea(host,outer);
     const x=from.x-outer.left,y=from.y-outer.top;
+    // A free note keeps the dot that draws its tail just under it.
+    const dot=note&&!note.tip?17:0;
     const at=(above:boolean,shift:number)=>({
       left:clamp(x-w/2+shift,area.left,Math.max(area.left,area.right-w)),
-      top:above?y-from.height/2-gap-h:y+from.height/2+gap});
+      top:above?y-from.height/2-gap-h:y+from.height/2+gap+dot});
     // Settle once on the clearer side, then move with the tree.
     const key=label+(message??'')+w;
     if(place.current?.key!==key){

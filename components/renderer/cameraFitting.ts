@@ -50,7 +50,7 @@ export function createFittedCamera({ session, layout }: { session: CameraSession
     svgRef,
     reportViewError,
     manualCameraRef,
-    holdsView
+    edition
   } = session;
   const {
     stagePlaqueContainmentBounds,
@@ -111,17 +111,20 @@ export function createFittedCamera({ session, layout }: { session: CameraSession
     // An edit redraws the analysis under the reader's hand, so the syntax both
     // drawings share stays where it stood. The view follows only a change that
     // would otherwise be painted off the canvas.
-    const edited = holdsView && previousFit && previousFit.fitRevision === fitRevision
-      && previousFit.width === containerWidth && previousFit.height === containerHeight
-      && (previousFit.data !== data || previousFit.signature !== derivationStagesSignature) ? previousFit : null;
+    const edited = edition && previousFit?.edition && previousFit.edition !== edition && previousFit.fitRevision === fitRevision
+      && previousFit.width === containerWidth && previousFit.height === containerHeight ? previousFit : null;
     const heldPose = (pose: d3.ZoomTransform) => {
       const carried = carryCamera(pose, edited!.paintedNodes, paintedNodes);
       return d3.zoomIdentity.translate(carried.x, carried.y).scale(carried.k);
     };
     if (edited) {
       const held = heldPose(edited.transform);
-      const kept = stageFitContainmentBounds ? containCamera(held, stageFitContainmentBounds,
-        { left: Math.min(fitLeft, 12), right: containerWidth - 12, top: Math.min(fitTop, 12), bottom: containerHeight - 12 }) : held;
+      // Where the drawing has reached since it was last fitted, it may stay.
+      const was = edited.reached;
+      const kept = stageFitContainmentBounds ? containCamera(held, stageFitContainmentBounds, {
+        left: Math.min(fitLeft, 12, was?.left ?? 12), right: Math.max(containerWidth - 12, was?.right ?? 0),
+        top: Math.min(fitTop, 12, was?.top ?? 12), bottom: Math.max(containerHeight - 12, was?.bottom ?? 0)
+      }) : held;
       fitted = d3.zoomIdentity.translate(kept.x, kept.y).scale(kept.k);
     }
     // Keep the accepted pose, under the containment rule, when the same step
@@ -141,9 +144,14 @@ export function createFittedCamera({ session, layout }: { session: CameraSession
         { left: fitLeft, right: fitRight, top: fitTop, bottom: fitBottom }, { crossing });
       fitted = d3.zoomIdentity.translate(advanced.x, advanced.y).scale(advanced.k);
     }
+    const edges = stageFitContainmentBounds, before = edited?.reached;
+    const reached = edges ? {
+      left: Math.min(edges.minX * fitted.k + fitted.x, before?.left ?? Infinity), right: Math.max(edges.maxX * fitted.k + fitted.x, before?.right ?? -Infinity),
+      top: Math.min(edges.minY * fitted.k + fitted.y, before?.top ?? Infinity), bottom: Math.max(edges.maxY * fitted.k + fitted.y, before?.bottom ?? -Infinity)
+    } : before;
     autoCameraRef.current = {
       data, signature: derivationStagesSignature, width: containerWidth,
-      height: containerHeight, stepIndex: activeStepIndex, fitRevision, transform: fitted, stageIndex, closesOnEntry, heldOnEntry, paintedNodes,
+      height: containerHeight, stepIndex: activeStepIndex, fitRevision, edition, reached, transform: fitted, stageIndex, closesOnEntry, heldOnEntry, paintedNodes,
       completed: completedReplayStep !== undefined, controls
     };
     // Labels and complete fallback badges keep their accepted automatic-Fit

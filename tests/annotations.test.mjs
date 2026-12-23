@@ -9,6 +9,7 @@ import { shareTree, openFragment, shareFragment } from '../services/libraryShare
 import { syntaxTerms, matchBook } from '../components/library/search.ts';
 import { prepareReplay } from '../replay/prepareReplay.ts';
 import { shownDerivation } from '../replay/foldPhrases.ts';
+import { layout, placeAt, places, restore } from '../components/annotations/json.ts';
 import { creditFor } from '../components/library/credit.ts';
 
 const mia = {id:'m',label:'D',children:[{id:'one',label:'N',word:'Mia',children:[]}],lineageId:'subject'};
@@ -289,4 +290,20 @@ test('triangles and hidden relations travel with a shared copy and must name rea
   // Removing an earlier relation moves the address of a hidden one.
   const late=hideRelations(a,[{stage:4,relation:1}],true,steps);
   assert.deepEqual(replaceRelation(late,4,0).annotation.hiddenRelations,[{stage:4,relation:0}]);
+});
+
+test('stage JSON lists the tree a node to a line, reads back unchanged and knows where each part is written', () => {
+  const agree={relation:'Agree',anchors:{probe:'v',goal:'two'},values:{phi:'3sg'}};
+  const written={...stage(clause),relations:[agree]},text=layout(written);
+  assert.deepEqual(restore(JSON.parse(text)),written);
+  assert.equal(text.split('\n').filter(line=>line.includes('"label"')).length,nodesOf(written).length);
+  const at=needle=>placeAt(text,text.indexOf(needle)+1);
+  assert.equal(at('"label": "V"').node,'v');
+  assert.equal(at('"probe"').relation,0);
+  assert.equal(at('"two"').node,'two','a node named in a relation leads to that node');
+  const {start,end}=places(text).find(p=>p.node==='vp');
+  assert.deepEqual(restore(JSON.parse(text.slice(start,end))),clause.children[1]);
+  // Half-written JSON still knows its nodes.
+  const [half,whole]=[text.slice(0,text.indexOf('"two"')+5),text].map(t=>places(t).find(p=>p.relation===0).start);
+  assert.equal(half,whole);
 });

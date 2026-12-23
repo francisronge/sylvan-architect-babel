@@ -727,7 +727,7 @@ const TreeVisualizer: React.FC<TreeVisualizerProps> = ({
           replayDerivationFrames, derivationReplayPlan, relationRenderPlan, committedDerivationVisualLinks,
           movementChainIndexCatalogue, playbackSteps: layoutPlaybackSteps
         }, activeStepIndex, measureCategoryText, { includeRelationIndices: true }) : undefined
-      }, camera: { zoomBehavior, cameraAnimationRef, manualCameraRef, data, derivationStagesSignature, autoCameraRef, fitRevision, holdsView: editingCopy }, lifecycle: {
+      }, camera: { zoomBehavior, cameraAnimationRef, manualCameraRef, data, derivationStagesSignature, autoCameraRef, fitRevision, edition: editingCopy ? preparedReplay : undefined }, lifecycle: {
         svgRef,
         printTarget,
         containerRef,

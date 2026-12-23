@@ -108,7 +108,7 @@ again.
 A label or word offers **Rename** or **Replace**, **Relation**, **Note** and, on
 a phrase, **Triangle**. Click it a second time to write on it at once. The keys
 are Enter, R, N and T, and the arrow keys walk to the mother, daughters and
-sisters.
+sisters. With nothing chosen, the up or down arrow starts at the root.
 
 To draw a relation, drag from one node to another and pick its name. Pointing at
 a name draws that relation on the tree before you choose. You can also press R,
@@ -132,10 +132,9 @@ that points back. Drag the note, its tip or either side handle. **This frame**
 shows a note on a single step; otherwise it stays from that frame onward. Delete
 or Backspace removes the chosen note, and **Undo** brings it back.
 
-**Relations and notes** lists what is on the tree, relations by stage with the
-nodes they join. Point at a line to light it on the tree. **Find** also finds
-nodes. The eye beside a line hides it, and the one beside a heading hides them
-all. Hidden relations stay in the analysis, and printed pages, exports and
+To hide everything at once, open **More edits** (•••) and choose **Hide notes**
+or **Hide relations**. **Show notes** and **Show relations** bring back whatever
+is hidden. Hidden relations stay in the analysis, and printed pages, exports and
 shared links follow what the copy shows.
 
 Click the **Stage record** under the tree to rewrite it where it stands. The
@@ -144,11 +143,12 @@ italic statement above it identifies the stage and does not change.
 Babel saves each edit in this browser. Each analysis has its own Undo,
 Redo and **Version history** under **More edits**. Name a version to make it
 easy to find again. History keeps up to 24 changes, favouring named versions.
-**Edit source** opens the stage’s JSON beside a live preview. Choose a stage
-and edit the whole stage or just one part. You can also tap a node in the tree
-to open its source. While the JSON is incomplete, the last working preview
-stays visible. Node IDs and branch order stay fixed so Replay can still build
-the tree.
+**Edit JSON** opens the stage as it is stored, one node to a line, beside the
+tree. Click a node on the tree to go to its line, or put the cursor on a line to
+light that node or relation on the tree. The tree redraws as you type. If the
+JSON cannot be read, the line at fault is marked and the last working tree stays.
+**Apply** keeps the change. Node IDs and branch order stay fixed so Replay can
+still build the tree.
 
 **Done** hides the editing tools. To continue later, open the copy in the
 Library, choose **Replay** and tap **Edit copy**. Export from the book to include

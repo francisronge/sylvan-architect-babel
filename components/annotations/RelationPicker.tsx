@@ -1,9 +1,16 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { recipes, type Recipe } from '../../services/annotationRelations.ts';
 import { anchorOf, clearArea, clearSpot, labelBox, treeInk, useFollow, type Host } from './interaction';
-import { markEnds } from './Pop';
 import { RelationInk } from './relationInk';
 import type { Point } from '../../services/annotations.ts';
+
+/** Says at which ends a list goes on, so that it fades there. */
+function markEnds(list:HTMLElement|null) {
+  if(!list)return;
+  const {scrollTop,scrollHeight,clientHeight}=list;
+  list.toggleAttribute('data-above',scrollTop>1);
+  list.toggleAttribute('data-below',scrollTop+clientHeight<scrollHeight-1);
+}
 
 /** Names a relation beside the nodes it joins. Whatever name is under the
  * pointer is drawn on the tree itself, in Replay's own ink. */

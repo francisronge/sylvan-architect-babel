@@ -71,11 +71,11 @@ export function layoutNote(note:TreeNote) {
     }
     lines.push(line);
   }
-  const height=(lines.length*1.18 + .8)*font;
+  const line=1.98*font,height=line+(lines.length-1)*1.18*font;
   const width=note.fitText ? Math.min(limit,
     lines.reduce((w,line)=>Math.max(w,ctx.measureText(line).width+inset*2),3*font)) : note.width;
   const box={x:note.x-width/2,y:note.y-height/2,width,height};
-  return {font,lines,inset,box,limit};
+  return {font,lines,inset,line,box,limit};
 }
 
 // The pointer starts partway from the middle of the edge to its target.
@@ -161,7 +161,8 @@ export function positionNote(root:SVGGElement, note:TreeNote, area:Box): TreeNot
     for(const box of boxes) {
       const a=Math.min(left+w,box.x+box.width+pad)-Math.max(left,box.x-pad);
       const b=Math.min(top+h,box.y+box.height+pad)-Math.max(top,box.y-pad);
-      if (a>0 && b>0) score+=a*b+pad*6;
+      // Hiding a label costs more than crossing any line.
+      if (a>0 && b>0) score+=a*b+pad*40;
       // Keep the pointer clear of labels between the body and its target.
       if (note.x>=box.x && note.x<=box.x+box.width && note.y>=box.y && note.y<=box.y+box.height) continue;
       if(crossesLabel(note,dx,dy,box,pad*.6))score+=pad*10;

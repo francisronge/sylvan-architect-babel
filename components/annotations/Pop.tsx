@@ -2,19 +2,9 @@ import { useLayoutEffect, useRef, type ReactNode } from 'react';
 import { clamp } from './noteInk';
 import { useFollow, type Host } from './interaction';
 
-/** Says at which ends a list goes on, so that it fades there. */
-export function markEnds(list:HTMLElement|null) {
-  if(!list)return;
-  const {scrollTop,scrollHeight,clientHeight}=list;
-  list.toggleAttribute('data-above',scrollTop>1);
-  list.toggleAttribute('data-below',scrollTop+clientHeight<scrollHeight-1);
-}
-
 /** A slim list hung from its button in the toolbar. */
-export function Pop({host,trigger,label,className,edge=false,children}:{
-  host:Host;trigger:string;label:string;className?:string;
-  /** It stands at the desk's edge, clear of the tree, instead of under its button. */
-  edge?:boolean;children:ReactNode;
+export function Pop({host,trigger,label,className,children}:{
+  host:Host;trigger:string;label:string;className?:string;children:ReactNode;
 }) {
   const box=useRef<HTMLDivElement>(null);
   useLayoutEffect(()=>{
@@ -25,7 +15,7 @@ export function Pop({host,trigger,label,className,edge=false,children}:{
     const el=box.current,button=host.current!.querySelector(trigger)?.getBoundingClientRect();
     if(!el||!button)return;
     const panel=host.current!.querySelector('[data-babel-replay-panel]')?.getBoundingClientRect();
-    el.style.right=edge?'10px':clamp(outer.right-button.right-6,10,Math.max(10,outer.width-el.offsetWidth-10))+'px';
+    el.style.right=clamp(outer.right-button.right-6,10,Math.max(10,outer.width-el.offsetWidth-10))+'px';
     // On a phone with two readings the tools stand in the panel, so it opens upwards.
     if(button.top-outer.top>outer.height/2)
       Object.assign(el.style,{top:'',bottom:outer.bottom-button.top+8+'px',maxHeight:button.top-outer.top-64+'px'});

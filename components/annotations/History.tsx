@@ -13,9 +13,11 @@ export function History({base,preview,restore,name}:{
   const [target,setTarget]=useState(base);
   const [problem,warn]=useState('');
   const {past}=base.reading.annotation;
+  // The finished tree is compared with a finished tree.
+  const atEnd=base.start===base.replay.playbackSteps.length-1;
   function choose(i:number) {
     try {
-      const shown=i<0?base:scene(previousVersion(base.reading,i),base.start);
+      const shown=i<0?base:scene(previousVersion(base.reading,i),atEnd?Number.MAX_SAFE_INTEGER:base.start);
       preview(i<0?undefined:shown);select(i);setTarget(shown);warn('');
     } catch (e) { warn(message(e)); }
   }

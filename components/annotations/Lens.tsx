@@ -87,9 +87,10 @@ export function LabelLens({host,name,initial,keep,leave}:{
 
 const PROMPT='Note';
 
-/** Where a new note was put down: the side of it that stays there as it grows. */
-export type Pin=Point & {side:-1|1};
-export const pinned=(note:TreeNote,{x,y,side}:Pin,width:number):TreeNote=>({...note,x:x+side*width/2,y});
+/** Where a new note was put down. Its first line stays there, and it grows to this side and up or down. */
+export type Pin=Point & {side:-1|1;down:-1|1};
+export const pinned=(note:TreeNote,{x,y,side,down}:Pin,{width,height}:{width:number;height:number},line:number):TreeNote=>
+  ({...note,x:x+side*width/2,y:y+down*(height-line)/2});
 
 export function NoteLens({host,note,pin,keep,leave}:{host:Host;note:TreeNote;pin?:Pin;keep:(text:string)=>void;leave:()=>void}) {
   const [text,write]=useState(note.text);
@@ -104,10 +105,10 @@ export function NoteLens({host,note,pin,keep,leave}:{host:Host;note:TreeNote;pin
     const el=box.current,area=clearArea(host,outer);
     if(!el||!field.current)return;
     // The drawn note's own line breaks, at reading size.
-    const {font,inset,box:drawn}=layoutNote({...note,text:text||PROMPT});
+    const {font,inset,line,box:drawn}=layoutNote({...note,text:text||PROMPT});
     const real=root.getScreenCTM()!.a*font,size=Math.min(Math.max(legible(),real),(area.right-area.left)/(drawn.width/font));
     const scale=size/font,w=drawn.width*scale+1,h=drawn.height*scale;
-    const at=camera(root,pin?pinned(note,pin,w/real*font):note);
+    const at=camera(root,pin?pinned(note,pin,{width:w/real*font,height:h/real*font},line*size/real):note);
     const target=tipPosition(root,note),tip=target&&camera(root,target);
     // It grows away from what it points at, so the words stay in sight.
     const grow=(side:'x'|'y',length:number)=>{

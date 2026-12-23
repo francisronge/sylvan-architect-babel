@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
+import { restore } from '../../components/annotations/json.ts';
 import { normalizeParseBundle } from '../../server/babelParser/parseNormalization.js';
 import { library, bundle, sentence, medianColour, keyboardViewport } from '../helpers/libraryBrowser.mjs';
 
@@ -226,10 +227,12 @@ test('a phone copy keeps editing controls reachable alongside the analysis picke
   await button('My first reading, parse 1 of 2, choose a parse').waitFor();
   await tap('Next parse');
   await tap('More edits');
-  await tap('Edit source JSON');
-  const source=page.getByRole('textbox',{name:'Source JSON'});
-  const whole=JSON.parse(await source.inputValue());
-  assert.deepEqual(whole.workspaceForest,readings.analyses[1].derivationStages.at(-1).workspaceForest);
+  await tap('Edit JSON');
+  const source=page.getByRole('textbox',{name:'Stage JSON'});
+  const stage=await source.inputValue();
+  assert.deepEqual(restore(JSON.parse(stage)).workspaceForest,readings.analyses[1].derivationStages.at(-1).workspaceForest);
+  // One more space is enough to have something to apply.
+  await source.fill(stage+' ');
   await source.focus();
   await keyboardViewport(page,425,1,80);
   for(const field of [source,button('Apply')]){
@@ -303,18 +306,12 @@ test('two tree notes remain individually readable and can be hidden separately',
   await page.keyboard.press('Enter');
   const second=page.getByRole('img',{name:question});
   await second.waitFor();
-  await button('Relations and notes').click();
-  const list=page.getByRole('region',{name:'Notes'});
-  const first=list.getByText('Why here?',{exact:true}),next=list.getByText(question,{exact:true});
-  await first.waitFor();
-  for(const entry of [first,next]) {
-    assert.ok(await entry.evaluate(el=>el.scrollWidth<=el.clientWidth && el.scrollHeight<=el.clientHeight),
-      'each short question fits in the Notes menu');
-  }
-  await button('Hide note 2').click();
+  await second.locator('[data-note-text]').first().click();
+  await button('Hide note').click();
   await second.waitFor({state:'detached'});
   assert.ok(await note.isVisible());
-  await button('Show note 2').click();
+  await button('More edits').click();
+  await button('Show notes').click();
   await second.waitFor();
 });
 
@@ -701,8 +698,8 @@ test('a phrase folds into a triangle, one that must stay open says why beside it
     return end.y-words.getBoundingClientRect().bottom;
   });
   assert.ok(gap>=0,'the arrow must stay below the folded words, not '+gap+' inside them');
-  await button('Relations and notes').tap();
-  await button('Hide all relations').tap();
+  await button('More edits').tap();
+  await button('Hide relations').tap();
   await page.waitForFunction(()=>!document.querySelector('.babel-trajectory-path,.babel-feature-plaque-shell,.babel-theta-grid-shell'));
   assert.equal(await triangles.count(),2);
   await button('Undo').tap();
