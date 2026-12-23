@@ -40,7 +40,7 @@ export const CLOSET_Z = 1.417;
 // Z towards the reader, with the origin on the floor under the jamb.
 export const DESK = 1.019;
 export const SLOPE = {foot:-.118,head:-.476,low:.021,high:.142,half:.302};
-export const LEDGE = .118;
+export const LEDGE = .172;
 export const INKWELL = {x:.283,z:-.566};
 export const STAIR_X = 1.19;
 export const STAIR_R = .91;

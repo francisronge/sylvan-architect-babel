@@ -1837,6 +1837,18 @@ test('the original passes over the blank copy without touching it',async t=>{
   }
 });
 
+test('the whole original stays in view above the copy while it is set on the ledge',async t=>{
+  const pose=await closet(t);
+  const corner=new Vector3();
+  for(const [width,height] of [[1000,686],[1280,808],[390,762],[1900,900]])for(let seconds=.9;seconds<=SET_DOWN+.2;seconds+=.05){
+    const {book,twin,stage}=pose(width,height,seconds);
+    const edge=(boards,y,pick)=>pick(...boards.flatMap(board=>[0,END/2,END].map(x=>
+      corner.set(x,y*HEIGHT/2,0).applyMatrix4(board.matrixWorld).project(stage).y)));
+    const gap=edge([book.front,book.back],-1,Math.min)-edge([twin.front,twin.back],1,Math.max);
+    assert.ok(gap>.05,width+' px: the foot of the original sank behind the copy at '+seconds.toFixed(2)+' s ('+gap.toFixed(3)+')');
+  }
+});
+
 test('neither wrist jumps between the original, the inkwell and the page',async t=>{
   const pose=await closet(t);
   for(const [width,height] of [[1280,808],[390,762]]){

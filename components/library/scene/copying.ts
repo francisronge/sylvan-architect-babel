@@ -13,10 +13,13 @@ import type { Plates } from '../facsimile';
 // The original goes up on the ledge, the left hand comes down to hold
 // the blank page, and the right hand takes the quill from the inkwell.
 // Past 1 the page is dry and the hand comes to rest beside it.
-export const LIFT_PAIR=3.05, WRITE_COPY=1.9, WRITTEN=1.3;
+export const LIFT_PAIR=3.45, WRITE_COPY=2.4, WRITTEN=1.3;
 export const SET_DOWN=1.62;
 const OPEN=1.056, CLEAR=1.93, TAKEN=2.42;
 
+// Starts gently and then turns at an even rate.
+const ease=(t:number)=>{const x=clamp(t);return x<.2?x*x/.4:x-.1+.1*interval(x,.2,1);};
+const AMBER=new Vector3(.054,-.014,-.123);
 const turn=(x:number,y=0,z=0)=>new Quaternion().setFromEuler(new Euler(x,y,z,'YXZ'));
 const rigid=(position:Vector3,rotation:Quaternion)=>new Matrix4().compose(position,rotation,new Vector3(1,1,1));
 
@@ -43,7 +46,7 @@ const narrow=(aspect:number)=>1-interval(aspect,.5,.85);
 export function overDesk(view:View,aspect:number,seconds:number):View {
   const tall=narrow(aspect),wide=interval(aspect,1.6,2.6);
   const settled=interval(seconds,.52,2.9);
-  const reach=interval(seconds,.62,1.55)*(1-interval(seconds,TAKEN-.12,LIFT_PAIR));
+  const reach=interval(seconds,.62,1.55)*(1-interval(seconds,TAKEN-.2,LIFT_PAIR));
   // A short, wide window has to hold the two books one above the other.
   return {...view,x:view.x-mix(settled*(mix(.188,.123,tall)-.19*wide),mix(.366,.243,tall),reach),
     y:view.y+settled*(mix(.015,.06,tall)+.03*wide)*(1-reach),
@@ -76,6 +79,7 @@ export function copying(world:World,original:Volume,hands:Hands,plates:Plates,si
     scene.add(twin.group);
     // Half light there matches the reading light in the hands.
     twin.illuminate(.52);
+    second.amber.value.set(0,0,0);
     desk.clone().multiply(onSlope).decompose(twin.group.position,twin.group.quaternion,twin.group.scale);
     second.inRoom.value.identity();
     second.written.value=0;
@@ -149,7 +153,7 @@ export function copying(world:World,original:Volume,hands:Hands,plates:Plates,si
     toEye.multiplyMatrices(camera.matrixWorldInverse,desk);
     // The opposite hand must keep its pinch until the first hand has
     // rounded the corner. The hinge and grip each ease their own motion.
-    const opening=seconds<OPEN?mix(HANDOVER,LAID_OPEN,clamp((seconds-.22)/(OPEN-.22)))
+    const opening=seconds<OPEN?mix(HANDOVER,LAID_OPEN,ease((seconds-.2)/(OPEN-.2)))
       :mix(LAID_OPEN,1,clamp((seconds-OPEN)/(SET_DOWN-OPEN)));
     const open=coverAngle(opening);
     const breath=interval(seconds,TAKEN,LIFT_PAIR)*Math.sin(time*1.76);
@@ -173,15 +177,20 @@ export function copying(world:World,original:Volume,hands:Hands,plates:Plates,si
     group.quaternion.slerp(angle.setFromEuler(pose),start);
     book.multiplyMatrices(toEye,onLedge);
     target.setFromMatrixPosition(book);
-    // Back over the page first, then down onto the ledge.
-    const over=interval(seconds,.70,1.31),down=interval(seconds,1.18,SET_DOWN);
-    group.position.set(mix(group.position.x,target.x,over),mix(group.position.y,target.y,down)+.17*Math.sin(Math.PI*over**1.4),mix(group.position.z,target.z,over));
-    group.quaternion.slerp(angle.setFromRotationMatrix(book),interval(seconds,.70,1.31));
+    // Up and over the blank page, then down onto the ledge from above, so
+    // the foot of the original is never lost behind the head of the copy.
+    const rise=interval(seconds,.52,1.2),over=interval(seconds,.62,1.24),down=interval(seconds,1.16,SET_DOWN);
+    group.position.set(mix(group.position.x,target.x,over),
+      mix(group.position.y,target.y+.05*(1-down),rise)+.045*Math.sin(Math.PI*over),mix(group.position.z,target.z,over));
+    group.quaternion.slerp(angle.setFromRotationMatrix(book),over);
     group.updateMatrixWorld(true);
 
     page.multiplyMatrices(toEye,onSlope);
     actors.add(twin.group);
     twin.illuminate(1);
+    // The room is printed warmer than the hands. Let the paper pass from
+    // one to the other instead of turning white between two frames.
+    second.amber.value.copy(AMBER).multiplyScalar(1-interval(seconds,0,.9));
     page.decompose(twin.group.position,twin.group.quaternion,twin.group.scale);
     twin.group.updateMatrixWorld(true);
     second.inRoom.value.copy(camera.matrixWorld);
@@ -198,7 +207,7 @@ export function copying(world:World,original:Volume,hands:Hands,plates:Plates,si
       l.position.lerp(away,parting);
       l.digits=l.digits.map((v,i)=>mix(v,RELAXED[i],.5*parting));
     }
-    const rest=interval(seconds,CLEAR-.17,TAKEN);
+    const rest=interval(seconds,CLEAR-.25,TAKEN+.38);
     const palm=seen(page,{position:new Vector3(-.232,-.232,paper(.232)+PALM.height+.0012*breath),
       rotation:turn(PALM.pitch,-PALM.roll,-.40),digits:PALM.digits});
     const hover=Math.sin(Math.PI*rest);
@@ -211,6 +220,8 @@ export function copying(world:World,original:Volume,hands:Hands,plates:Plates,si
     actors.add(right.wrist);
     right.wrist.visible=seconds>0;
     let r=seen(group.matrixWorld,holdRight(opening,original,false,false));
+    // It comes up from the reader's side to take the other cover.
+    r.position.add(new Vector3(.06,-.24,.02).multiplyScalar(1-interval(seconds,0,.36)));
     const taking=seconds>=TAKEN;
     if(parting){
       r.position.add(new Vector3(.07,-.02,.06).multiplyScalar(parting));
@@ -226,7 +237,7 @@ export function copying(world:World,original:Volume,hands:Hands,plates:Plates,si
       r.position.z+=.05*Math.sin(Math.PI*reach);
     }else{
       // Down the page with the ink, then a pause clear of the tree.
-      const w=clamp(writing),done=interval(writing,1,WRITTEN);
+      const w=clamp(writing),done=interval(writing,.93,WRITTEN);
       const stroke=interval(w,0,.08)*(1-done);
       const sweep=stroke*Math.sin(w*37);
       const across=(i:number)=>mix(WRITING.from[i],WRITING.to[i],w)-.5;
