@@ -1,5 +1,5 @@
 import { STEP_DELAY_MS } from '../../replay/playbackFormatting.ts';
-import { animateReplayCamera } from '../replayCameraMotion.ts';
+import { animateReplayCamera, CAMERA_GLIDE_MS } from '../replayCameraMotion.ts';
 import { paint, place, png, raster, serialize, type Drawing } from './printDrawing.ts';
 import { checkCancelled } from './cancellation.ts';
 
@@ -77,7 +77,7 @@ async function video(canvas:HTMLCanvasElement):Promise<Writer>{
 async function pan({svg,move}:Drawing,write:(ms:number)=>Promise<void>){
   if(!move)return 0;
   let tick:((time:number)=>void)|undefined,elapsed=0;
-  animateReplayCamera(move.from,move.to,360,pose=>place(svg,pose),()=>{tick=undefined;},{
+  animateReplayCamera(move.from,move.to,CAMERA_GLIDE_MS,pose=>place(svg,pose),()=>{tick=undefined;},{
     now:()=>0,request:next=>{tick=next;return 1;},cancel:()=>{tick=undefined;},
   });
   while(tick){

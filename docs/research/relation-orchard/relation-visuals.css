@@ -4,6 +4,12 @@
 :root {
   --babel-relation-ink: #34d399;
 }
+/* A step fades its marks by this share of their own ink (stepEntrance.ts). */
+@property --babel-entering {
+  syntax: '<number>';
+  inherits: false;
+  initial-value: 1;
+}
 .babel-lens-node {
   cursor: pointer;
   pointer-events: auto;
@@ -14,7 +20,7 @@
 }
 .vr-relation-active {
   --babel-relation-ink: #6ee7b7;
-  opacity: 1 !important;
+  opacity: var(--babel-entering, 1) !important;
   filter: drop-shadow(0 0 6px rgba(52, 211, 153, 0.5)) !important;
 }
 .vr-relation-hovered {
@@ -22,13 +28,13 @@
   filter: drop-shadow(0 0 6px rgba(52, 211, 153, 0.5)) !important;
 }
 .vr-relation-quiet {
-  opacity: 0.3 !important;
+  opacity: calc(0.3 * var(--babel-entering, 1)) !important;
 }
 .vr-relation-quiet.babel-partial-copy-deletion-mark {
-  opacity: 0.58 !important;
+  opacity: calc(0.58 * var(--babel-entering, 1)) !important;
 }
 .vr-relation-active.babel-ellipsis-ghost-label {
-  opacity: 0.82 !important;
+  opacity: calc(0.82 * var(--babel-entering, 1)) !important;
   filter: drop-shadow(0 0 6px rgba(52, 211, 153, 0.5)) !important;
 }
 .vr-relation-active .babel-trajectory-path {

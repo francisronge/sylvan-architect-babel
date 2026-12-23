@@ -96,6 +96,8 @@ test('an agreement restatement shares one plaque and keeps both Replay moments a
       const frame = plaque.locator('.babel-feature-plaque-frame');
       const owner = await frame.evaluate(e => e.closest('.vr-item').getAttribute('data-vr-owner-refs'));
       assert.equal(owner, si === 0 ? '0:0' : '0:0 1:0');
+      await page.locator('svg[data-babel-rendered-step]').evaluate(svg =>
+        Promise.all(svg.getAnimations({ subtree: true }).map(animation => animation.finished.catch(() => {}))));
       assert.equal(await frame.evaluate(e => getComputedStyle(e.closest('.vr-item')).opacity), ri === 0 ? '1' : '0.3');
       if (ri === 1) {
         const measure = e => ({ rect: e.querySelector('rect').outerHTML, text: e.textContent, transform: e.getAttribute('transform') });
@@ -107,4 +109,62 @@ test('an agreement restatement shares one plaque and keeps both Replay moments a
     }
     assert.deepEqual(errors, []);
   } finally { await browser.close(); }
+});
+
+test('Next eases new syntax and a quieted relation in, and leaves everything already on screen alone', async t => {
+  const build = [
+    { id: 'v', label: 'V', word: 'read' }, { id: 'dp', label: 'DP', word: 'books' }
+  ];
+  const tree = { id: 'vp', label: 'VP', children: build };
+  const stages = [{ statement: 'Build a phrase.', stageRecord: 'Two independent authored claims.', workspaceForest: [tree], relations: [
+    { relation: 'ThetaAssignment', anchors: { predicate: 'v', Theme: 'dp' } },
+    { relation: 'An open Case claim', anchors: { source: 'v', recipient: 'dp' }, values: { case: 'accusative' } }
+  ] }];
+  const steps = prepareReplay({ sentence: 'read books', derivationStages: stages, includePlayback: true }).playbackSteps;
+  const runtime = await buildQualificationReviewRuntime();
+  const script = await bundleTsxEntry(`import React from 'react'; import {createRoot} from 'react-dom/client';
+      import TreeVisualizer from './components/TreeVisualizer';
+      createRoot(document.getElementById('root')).render(<TreeVisualizer data={${JSON.stringify(tree)}}
+        derivationStages={${JSON.stringify(stages)}} sentence="read books" animated autoPlay={false} />);`);
+  const browser = await chromium.launch({ headless: true });
+  t.after(() => browser.close());
+  for (const reducedMotion of ['no-preference', 'reduce']) {
+    const page = await browser.newPage({ viewport: { width: 1200, height: 900 }, reducedMotion });
+    await page.setContent(`<style>${runtime.css}</style><div id="root" style="height:900px"></div><script>${script}</script>`);
+    await page.locator('svg[data-babel-rendered-step="0"]').waitFor();
+    await page.evaluate(() => document.fonts.ready);
+    // Read every mark in the frame that first shows a step, before it is painted.
+    const next = index => page.evaluate(index => new Promise(resolve => {
+      const svg = document.querySelector('svg[data-babel-rendered-step]');
+      const read = () => [...svg.querySelectorAll('.node-group,path.branch,.vr-item:not(.vr-relation-hit-target)')]
+        .filter(mark => !mark.parentElement.closest('.vr-item')).map(mark => [
+          mark.dataset.nodeGroupId ?? `${mark.getAttribute('class')} ${mark.dataset.vrOwnerRefs ?? mark.dataset.targetNodeId}`,
+          Number(getComputedStyle(mark).opacity), mark.hasAttribute('mask')]);
+      const observer = new MutationObserver(() => {
+        if (svg.getAttribute('data-babel-rendered-step') !== String(index)) return;
+        observer.disconnect();
+        const first = read();
+        Promise.all(svg.getAnimations({ subtree: true }).map(animation => animation.finished.catch(() => {}))).then(() => resolve({ first, last: read() }));
+      });
+      observer.observe(svg, { attributes: true });
+      document.querySelector('button[title="Next step"]').click();
+    }), index);
+    let quieted = 0;
+    // The first step has its own opening, so begin from the second.
+    let known = new Set((await next(1)).last.filter(([, ink]) => ink).map(([key]) => key));
+    for (let index = 2; index < steps.length; index++) {
+      const { first, last } = await next(index);
+      const settled = new Map(last.map(([key, ink]) => [key, ink]));
+      quieted += last.filter(([, ink], mark) => ink === 0.3 && first[mark][1] > 0.35).length;
+      assert.ok(last.every(([, , masked]) => !masked), 'no mask should outlive the step');
+      for (const [key, ink, masked] of first) {
+        if (key.includes('vr-item') || !settled.get(key)) continue;
+        if (reducedMotion === 'reduce' || known.has(key)) assert.equal(ink, settled.get(key), `${key} changed at step ${index}`);
+        else assert.ok(ink < settled.get(key) || masked, `${key} snapped in at step ${index}`);
+      }
+      known = new Set([...settled].filter(([, ink]) => ink).map(([key]) => key));
+    }
+    assert.equal(quieted > 0, reducedMotion !== 'reduce', 'an earlier relation should ease to its quiet ink');
+    await page.close();
+  }
 });

@@ -11,7 +11,7 @@ import {
 } from '../replay/stageCamera.ts';
 import { createCameraHarness } from './helpers/cameraHarness.mjs';
 import { createSvgDom } from './helpers/svgDom.mjs';
-import { animateReplayCamera } from '../components/replayCameraMotion.ts';
+import { animateReplayCamera, CAMERA_GLIDE_MS } from '../components/replayCameraMotion.ts';
 import { rawCases } from '../docs/design/visual-relations-lab-cards.ts';
 import { toRendererStages } from '../docs/design/visual-relations-lab-adapter.ts';
 import { prepareReplay } from '../replay/prepareReplay.ts';
@@ -223,7 +223,7 @@ for (const [width, height, uiBounds] of [[1440, 840, { headerBottom: 57, panelTo
       const [x, y] = onScreen(first, frame21[id]);
       assert(x >= 0 && x <= width && y >= 0 && y <= height, `${id} stays on the canvas, including the moved DP`);
     }
-    harness.advance(360);
+    harness.advance(CAMERA_GLIDE_MS);
     assert.deepEqual(harness.paints.at(-1), settled, 'the animation finishes at the settled pose');
     assert.equal(harness.session.svgRef.current.getAttribute('data-babel-camera-settled-step'), '20');
     assert.equal(harness.frames.size, 0);
@@ -256,7 +256,7 @@ for (const [width, height, uiBounds] of [[1440, 840, { headerBottom: 57, panelTo
       const [x, y] = onScreen(back, frame20[id]), [oldX, oldY] = onScreen(midway, frame21[id]);
       assert(Math.hypot(x - oldX, y - oldY) < 1e-6, `${id} begins Prev where the interrupted camera showed it`);
     }
-    harness.advance(360);
+    harness.advance(CAMERA_GLIDE_MS);
     assert.deepEqual(harness.paints.at(-1), stage1Fit, 'Prev settles on the stage 1 fit');
     assert.equal(settledStep(), '19');
     assert.equal(harness.frames.size, 0);

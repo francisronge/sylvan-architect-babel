@@ -22,6 +22,7 @@ import type { PlaybackStep, ReplayDerivationFrame } from '../../replay/types.ts'
 import { type HierNode } from '../../replay/types.ts';
 import { type SyntaxNode } from '../../types.ts';
 import { revealPlaqueCollections } from '../collectionReveal.ts';
+import { beginStep, enterStep, type StepEntrance } from '../stepEntrance.ts';
 import { guardViewCallback } from '../viewErrorHandling.ts';
 import { installCameraInteraction, updateScreenStableText, type CameraEffects } from './cameraInteraction.ts';
 import { deferredTreeMatrix, type CameraSession, type TreeObstacles } from './cameraState.ts';
@@ -100,6 +101,7 @@ interface FrameLifecycle extends Pick<CameraSession, 'svgRef' | 'reportViewError
   containerRef: { current: HTMLDivElement | null };
   openingSelectionRef: { current: { steps: PlaybackStep[]; startedAt: number } | null };
   collectionRevealRef: { current: { steps: PlaybackStep[]; stepIndex: number; startedAt: number } | null };
+  stepEntranceRef: { current: StepEntrance | null };
   trajectoryLabelMaskId: string;
   applyRelationEmphasisRef: { current: (() => void) | null };
 }
@@ -163,7 +165,8 @@ export function drawTreeFrame({ layout, replay, relations, camera, lifecycle }: 
     openingSelectionRef,
     trajectoryLabelMaskId,
     applyRelationEmphasisRef,
-    collectionRevealRef
+    collectionRevealRef,
+    stepEntranceRef
   } = lifecycle;
   // TreeVisualizer draws only once the SVG is mounted.
   const svg = d3.select(svgRef.current!);
@@ -440,6 +443,8 @@ export function drawTreeFrame({ layout, replay, relations, camera, lifecycle }: 
     } else {
       openingSelectionRef.current = null;
     }
+    if (animated && !lifecycle.printTarget) beginStep(stepEntranceRef, playbackSteps, activeStepIndex, performance.now());
+    let finishEntrance: (() => void) | undefined;
     const deferredRelationFrame = window.requestAnimationFrame(guardViewCallback(() => {
       deferredAcceptedRelationDraws.forEach((draw) => draw());
       // Relation lines pass under visible tree text through a mask of each
@@ -515,11 +520,19 @@ export function drawTreeFrame({ layout, replay, relations, camera, lifecycle }: 
           idPrefix: `${trajectoryLabelMaskId}-collection`
         });
       } else collectionRevealRef.current = null;
+      if (animated && !lifecycle.printTarget) {
+        finishEntrance = enterStep(g.node()!, stepEntranceRef, {
+          now: performance.now(),
+          reducedMotion: window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+          idPrefix: `${trajectoryLabelMaskId}-entrance`
+        });
+      }
       svg.attr('data-babel-rendered-step', activeStepIndex);
     }, reportViewError));
     return () => {
       cameraRuntime.cancel?.();
       openingAnimation?.cancel();
+      finishEntrance?.();
       cameraEffects.finishCollectionReveal?.();
       window.cancelAnimationFrame(deferredRelationFrame);
       cameraEffects.refreshIdentityForestLight = undefined;
