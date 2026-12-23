@@ -1,71 +1,30 @@
 import { useEffect, useRef, useState } from 'react';
-import { Check, ChevronDown, MousePointer2 } from 'lucide-react';
-import type { DerivationStage } from '../../types.ts';
-import { editSource, nodesOf } from '../../services/annotationEdits.ts';
+import { Check, ChevronDown, X } from 'lucide-react';
+import { editSource } from '../../services/annotationEdits.ts';
 import { message, scene, stageEnd, type Picked, type Scene } from './scene';
-import { relationName } from '../../services/annotationRelations.ts';
-import { nodeName } from './names';
-
+import { flaw, layout, placeAt, places, restore, type Place } from './json.ts';
 import { SourceText } from './SourceText';
 
-export type Scope = {stage:number; field:string};
-function scopeFor(target:Picked):Scope {
-  return {stage:target.stage,field:target.kind==='relation'?'r:'+target.index:'n:'+target.id};
-}
-
-function part(stage:DerivationStage, field:string, value?:unknown) {
-  if (field==='all') return value===undefined?stage:value;
-  if (field==='record') {
-    if(value!==undefined)stage.stageRecord=String(value);
-    return stage.stageRecord;
-  }
-  if (field==='statement') {
-    if(value!==undefined)stage.statement=String(value);
-    return stage.statement;
-  }
-  if(field.startsWith('r:')) {
-    const i=Number(field.slice(2));
-    if (value!==undefined)stage.relations[i]=value as DerivationStage['relations'][number];
-    return stage.relations[i];
-  }
-  const node=nodesOf(stage).find(n=>n.id===field.slice(2));
-  if (!node) throw new Error('Choose a node in the selected stage.');
-  if(value!==undefined) {
-    if (!value || typeof value!=='object' || Array.isArray(value)) throw new Error('Enter one node object.');
-    for (const key of Object.keys(node)) delete node[key];
-    Object.defineProperties(node,Object.getOwnPropertyDescriptors(value));
-  }
-  return node;
-}
-function code(view:Scene,scope:Scope) {
-  const value=part(view.reading.derivationStages[scope.stage],scope.field);
-  return typeof value==='string'?value:JSON.stringify(value,null,2);
-}
-
-export function Source({base,initial,preview,apply,pick,markDirty}:{
-  base:Scene;initial:Scope;preview:(scene:Scene)=>void;apply:(scene:Scene)=>void;
-  pick:React.RefObject<((target:Picked)=>void)|null>;markDirty:(value:boolean)=>void;
+/** A stage's own JSON beside the tree it draws. Whatever the caret is on is lit
+ * on the tree, and choosing something on the tree goes to where it is written. */
+export function Source({base,initial,preview,apply,pick,look,markDirty,close}:{
+  base:Scene;initial:number;preview:(scene:Scene)=>void;apply:(scene:Scene)=>void;
+  pick:React.RefObject<((target:Picked)=>void)|null>;look:(target?:Picked)=>void;markDirty:(value:boolean)=>void;close:()=>void;
 }) {
-  const [scope,select]=useState(initial);
-  const [buffer,write]=useState(()=>code(base,initial));
-  const [status,describe]=useState('');
-  const [candidate,ready]=useState<Scene>();
-  const [picking,aim]=useState(false);
-  const [discard,ask]=useState<Scope>();
-  const input=useRef<HTMLTextAreaElement>(null);
-  const {stage,field}=scope;
+  const [stage,select]=useState(initial);
   const source=base.reading.derivationStages[stage];
-  const plain=field==='record'||field==='statement';
-  const dirty=code(base,scope)!==buffer;
-  function show(next:Scope) {
-    ask(undefined);aim(false);select(next);write(code(base,next));
-    ready(undefined);describe('');
-    preview({...base,start:stageEnd(base,next.stage)});
-  }
-  function change(next:Scope) {
-    if(next.stage===stage && next.field===field)return;
-    if(dirty)ask(next);
-    else show(next);
+  const [buffer,write]=useState(()=>layout(source));
+  const [status,describe]=useState('');
+  const [fault,point]=useState<number>();
+  const [candidate,ready]=useState<Scene>();
+  /** Where to go once the changes here are given up. */
+  const [next,ask]=useState<{stage:number;target?:Picked}>();
+  const [here,stand]=useState<Place>();
+  const input=useRef<HTMLTextAreaElement>(null);
+  const dirty=layout(source)!==buffer;
+  function show(to:number) {
+    ask(undefined);select(to);write(layout(base.reading.derivationStages[to]));
+    ready(undefined);describe('');stand(undefined);look(undefined);
   }
   useEffect(()=>{
     markDirty(dirty);
@@ -75,66 +34,68 @@ export function Source({base,initial,preview,apply,pick,markDirty}:{
     }
     const timer=window.setTimeout(()=>{
       try {
-        const value=plain ? buffer : JSON.parse(buffer);
-        const newStage=field==='all'?value:structuredClone(source);
-        if (field!=='all')part(newStage,field,value);
-        const reading=editSource(base.reading,stage,newStage);
-        const view=scene(reading,base.start);
+        const view=scene(editSource(base.reading,stage,restore(JSON.parse(buffer))),base.start);
         view.start=stageEnd(view,stage);
         preview(view);ready(view);describe('');
       } catch(error) {
         ready(undefined);
-        describe(error instanceof SyntaxError ? 'Check the JSON. '+error.message : message(error));
+        point(undefined);
+        if(!(error instanceof SyntaxError))return describe(message(error));
+        const found=flaw(buffer),line=found&&buffer.slice(0,found.at).split('\n').length;
+        point(line);
+        describe(found?'Line '+line+': '+found.says+'.':'Check the JSON.');
       }
     },180);
     return ()=>window.clearTimeout(timer);
-  },[base,stage,source,buffer,dirty,field,plain,preview,markDirty]);
-  function type(value:string) { write(value);describe('');ready(undefined);ask(undefined); }
+  },[base,stage,source,buffer,dirty,preview,markDirty]);
+  function stop(place?:Place) {
+    stand(place);
+    look(place&&(place.node!==undefined?{kind:'node',id:place.node,word:false,stage}:{kind:'relation',stage,index:place.relation!}));
+  }
+  /** Goes to where something is written: in its own stage, for a relation the one that made it. */
+  function visit(target:Picked,text:string) {
+    const place=places(text).find(p=>target.kind==='node'?p.node===target.id:p.relation===target.index);
+    if(!place)return;
+    stand(place);look(target);
+    requestAnimationFrame(()=>{
+      const el=input.current;
+      if(!el)return;
+      const {start}=place,before=text.slice(0,start).split('\n'),style=getComputedStyle(el);
+      el.setSelectionRange(start,start);
+      // Deep in the tree the indentation is wider than a phone, so the line starts at its first word.
+      const letter=(el.scrollWidth-2*parseFloat(style.paddingLeft))/Math.max(1,...text.split('\n').map(l=>l.length));
+      const indent=before.at(-1)!.length*letter;
+      el.scrollTo({left:indent>el.clientWidth*.2?indent-letter:0,top:(before.length-1)*parseFloat(style.lineHeight)-el.clientHeight*.3});
+    });
+  }
+  function leave({stage:to,target}:{stage:number;target?:Picked}) {
+    show(to);
+    if(target)visit(target,layout(base.reading.derivationStages[to]));
+  }
   useEffect(()=>{
     pick.current=target=>{
-      if(!picking){change(scopeFor(target));return;}
-      if(target.kind!=='node'||!input.current)return;
-      const el=input.current;
-      const a=el.selectionStart,b=el.selectionEnd;
-      const quoted=buffer[a-1]==='"' && buffer[b]==='"';
-      const token=JSON.stringify(target.id);
-      const value=quoted?token.slice(1,-1):token;
-      type(buffer.slice(0,a)+value+buffer.slice(b));
-      aim(false);el.focus();
-      requestAnimationFrame(()=>el.setSelectionRange(a,a+value.length));
+      if(target.stage===stage)visit(target,buffer);
+      else if(dirty)ask({stage:target.stage,target});
+      else leave({stage:target.stage,target});
     };
     return ()=>{pick.current=null;};
   });
-  const fields={all:'Whole stage',statement:'Statement',record:'Stage record'};
-  const nodes=nodesOf(source);
-  const title=field.startsWith('n:')?nodeName(nodes.find(n=>n.id===field.slice(2))!):
-    field.startsWith('r:')?relationName(source.relations[Number(field.slice(2))]):fields[field];
-  return <div className="ann-source-editor">
-    <div className="ann-source-pickers">
+  return <div className="ann-source">
+    <header>
       <label>
-        <span aria-hidden="true">Stage {stage+1}</span><ChevronDown size={14}/>
-        <select aria-label="Source stage" value={stage} onChange={e=>change({stage:Number(e.target.value),field:'all'})}>
+        <span aria-hidden="true">Stage {stage+1}</span><ChevronDown size={12}/>
+        <select aria-label="Stage" value={stage} onChange={e=>{const to=Number(e.target.value);if(dirty)ask({stage:to});else show(to);}}>
           {base.reading.derivationStages.map((s,i)=><option key={i} value={i}>Stage {i+1} · {s.statement}</option>)}
         </select>
       </label>
-      <i aria-hidden="true">/</i>
-      <label>
-        <span aria-hidden="true">{title}</span><ChevronDown size={14}/>
-        <select aria-label="Edit part" value={field} onChange={e=>change({stage,field:e.target.value})}>
-          {Object.entries(fields).map(([id,name])=><option value={id} key={id}>{name}</option>)}
-          <optgroup label="Relations">{source.relations.map((r,i)=><option key={i} value={'r:'+i}>{relationName(r)}</option>)}</optgroup>
-          <optgroup label="Nodes">{nodes.map(n=><option key={n.id} value={'n:'+n.id}>{nodeName(n)}</option>)}</optgroup>
-        </select>
-      </label>
-    </div>
-    <SourceText key={stage+':'+field} input={input} plain={plain} value={buffer} invalid={!!status} change={type}
-      submit={()=>candidate&&apply(candidate)}/>
-    {status&&<p role="alert">{status}</p>}
-    {discard?<div className="ann-confirm"><p>Discard your source changes?</p><footer>
-        <button onClick={()=>ask(undefined)}>Keep editing</button><button onClick={()=>show(discard)}>Discard</button>
-      </footer></div>:<footer>
-      {!plain&&<button aria-pressed={picking} onClick={()=>{input.current?.blur();aim(!picking);}}><MousePointer2 size={14}/>{picking?'Select a node':'Pick node ID'}</button>}
-      <button className="ann-primary" disabled={!candidate} onClick={()=>candidate&&apply(candidate)}><Check size={15}/>Apply</button>
-    </footer>}
+      {dirty&&<button type="button" className="ann-primary" disabled={!candidate} title="Apply  ⌘↵" onClick={()=>candidate&&apply(candidate)}><Check size={14}/>Apply</button>}
+      <button type="button" aria-label="Close" title="Close" onClick={close}><X size={15}/></button>
+    </header>
+    <SourceText key={stage} input={input} value={buffer} invalid={!!status} here={here} fault={status?fault:undefined}
+      change={(value,at)=>{write(value);describe('');ready(undefined);ask(undefined);stop(placeAt(value,at));}}
+      move={at=>stop(placeAt(buffer,at))} submit={()=>candidate&&apply(candidate)}/>
+    {next?<p role="alert">Discard these changes?
+        <button type="button" onClick={()=>leave(next)}>Discard</button><button type="button" onClick={()=>ask(undefined)}>Keep</button></p>:
+      status&&<p role="alert">{status}</p>}
   </div>;
 }

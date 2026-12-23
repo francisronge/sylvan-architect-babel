@@ -9,6 +9,7 @@ import { shareTree, openFragment, shareFragment } from '../services/libraryShare
 import { syntaxTerms, matchBook } from '../components/library/search.ts';
 import { prepareReplay } from '../replay/prepareReplay.ts';
 import { shownDerivation } from '../replay/foldPhrases.ts';
+import { flaw, layout, placeAt, places, restore } from '../components/annotations/json.ts';
 import { creditFor } from '../components/library/credit.ts';
 
 const mia = {id:'m',label:'D',children:[{id:'one',label:'N',word:'Mia',children:[]}],lineageId:'subject'};
@@ -166,11 +167,10 @@ test('invalid participants in source never leave an unselectable relation behind
   assert.deepEqual(a.derivationStages[0].relations,[]);
 });
 
-test('each illustrated relation has a working example in Babel’s existing visual language',async()=>{
+test('each relation on offer has a working example in Babel’s existing visual language',async()=>{
   const {recipes,composeRelation}=await import('../services/annotationRelations.ts');
   const reading=fresh(), steps=replay(reading).playbackSteps;
   const examples={'':'dual',goal:'3sg',probe:'uφ',case:'dative',role:'Theme',feature:'number',value:'pl',probeLabel:'UNM/DEP',goalLabel:'DEP'};
-  const {plates}=await import('../components/annotations/relationPlates.ts');
   const failures=[];
   for(const recipe of recipes){
     const rows=(recipe.fields??[]).map(key=>({key:key||'number',value:recipe.initial?.[key]??examples[key]}));
@@ -178,7 +178,7 @@ test('each illustrated relation has a working example in Babel’s existing visu
     const marked=addRelation(reading,steps,steps.length-1,claim);
     const {relationRenderPlan}=replay(marked);
     const ink=relationRenderPlan.frames.at(-1).items;
-    if(!ink.length || ink.some(mark=>mark.claimTier!==1) || !plates[recipe.relation]?.[1])failures.push(recipe.title);
+    if(!ink.length || ink.some(mark=>mark.claimTier!==1))failures.push(recipe.title);
   }
   assert.deepEqual(failures,[]);
 });
@@ -290,4 +290,27 @@ test('triangles and hidden relations travel with a shared copy and must name rea
   // Removing an earlier relation moves the address of a hidden one.
   const late=hideRelations(a,[{stage:4,relation:1}],true,steps);
   assert.deepEqual(replaceRelation(late,4,0).annotation.hiddenRelations,[{stage:4,relation:0}]);
+});
+
+test('stage JSON lists the tree a node to a line, reads back unchanged and knows where each part is written', () => {
+  const agree={relation:'Agree',anchors:{probe:'v',goal:'two'},values:{phi:'3sg'}};
+  const written={...stage(clause),relations:[agree]},text=layout(written);
+  assert.deepEqual(restore(JSON.parse(text)),written);
+  assert.equal(text.split('\n').filter(line=>line.includes('"label"')).length,nodesOf(written).length);
+  const at=needle=>placeAt(text,text.indexOf(needle)+1);
+  assert.equal(at('"label": "V"').node,'v');
+  assert.equal(at('"probe"').relation,0);
+  assert.equal(at('"two"').node,'two','a node named in a relation leads to that node');
+  const {start,end}=places(text).find(p=>p.node==='vp');
+  assert.deepEqual(restore(JSON.parse(text.slice(start,end))),clause.children[1]);
+  // A slip is named on the line that has it, in the same words in every browser.
+  assert.equal(flaw(text),undefined);
+  for(const [right,wrong,says] of [['"3sg"','"3sg','a quote is missing'],['"probe":','"probe"','a colon is missing'],['"v", "goal"','"v" "goal"','a comma is missing'],['"3sg"','','a value is missing']]) {
+    const broken=text.replace(right,wrong),found=flaw(broken);
+    assert.deepEqual([broken.slice(0,found.at).split('\n').length,found.says],[text.slice(0,text.indexOf(right)).split('\n').length,says]);
+  }
+  assert.equal(flaw('{').says,'a } is missing');
+  // Half-written JSON still knows its nodes.
+  const [half,whole]=[text.slice(0,text.indexOf('"two"')+5),text].map(t=>places(t).find(p=>p.relation===0).start);
+  assert.equal(half,whole);
 });

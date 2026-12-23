@@ -727,7 +727,7 @@ const TreeVisualizer: React.FC<TreeVisualizerProps> = ({
           replayDerivationFrames, derivationReplayPlan, relationRenderPlan, committedDerivationVisualLinks,
           movementChainIndexCatalogue, playbackSteps: layoutPlaybackSteps
         }, activeStepIndex, measureCategoryText, { includeRelationIndices: true }) : undefined
-      }, camera: { zoomBehavior, cameraAnimationRef, manualCameraRef, data, derivationStagesSignature, autoCameraRef, fitRevision }, lifecycle: {
+      }, camera: { zoomBehavior, cameraAnimationRef, manualCameraRef, data, derivationStagesSignature, autoCameraRef, fitRevision, edition: editingCopy ? preparedReplay : undefined }, lifecycle: {
         svgRef,
         printTarget,
         containerRef,
@@ -802,7 +802,8 @@ const TreeVisualizer: React.FC<TreeVisualizerProps> = ({
     // d3-zoom takes an optional fourth argument for the initiating event.
     // Pass it through so a later frame treats this as the reader's own zoom.
     const move: (...args: [...Parameters<typeof zoomBehavior.transform>, Event?]) => void = zoomBehavior.transform;
-    move(d3.select(svg), transform, undefined, event);
+    const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    move(d3.select(svg).transition().duration(still ? 0 : 320), transform, undefined, event);
   }, [zoomBehavior]);
 
   // The D3 frame owns its contents. Put notes in its camera group after
@@ -1007,14 +1008,13 @@ const TreeVisualizer: React.FC<TreeVisualizerProps> = ({
           keep={keep} desk={desk}
         />
       )}
-      {/* An edit to a copy leaves the tree in place until the changed one is laid out,
-          and shows the mark only if that takes unusually long. */}
+      {/* An edit to a copy leaves the tree in place until the changed one is laid out. */}
       {!layoutReady && <div className={`absolute inset-0 z-20 flex items-center justify-center ${editingCopy ? '' : 'bg-[#03130e]/90'}`}>
         {plaqueLayoutError || missingReplayCoordinates ? <div role="alert" className="text-center text-emerald-100">
           <p>Could not lay out this tree.</p>
           <button type="button" onClick={retryPlaqueLayout} className="mt-3 underline">Retry</button>
         </div> : printTarget !== 'paper' && <div role="status" aria-label="Loading">
-          <div className="babel-preparation-mark" style={editingCopy ? { animationDelay: '900ms' } : undefined}><LoadingMark compact /></div>
+          {!editingCopy && <div className="babel-preparation-mark"><LoadingMark compact /></div>}
         </div>}
       </div>}
       <svg

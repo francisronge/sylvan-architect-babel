@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
+import { restore } from '../../components/annotations/json.ts';
 import { normalizeParseBundle } from '../../server/babelParser/parseNormalization.js';
 import { library, bundle, sentence, medianColour, keyboardViewport } from '../helpers/libraryBrowser.mjs';
 
@@ -8,25 +9,16 @@ async function selectCopyLabel(page,label,touch=false){
   const original=await label.boundingBox();
   if(touch)await label.tap();
   else await label.click();
-  await page.getByRole('button',{name:'Rename',exact:true}).waitFor();
-  const overlayHeight=await page.locator('.ann-selection').evaluate(ring=>{
-    const text=document.createRange();
-    text.selectNodeContents(ring);
-    return text.getBoundingClientRect().height;
-  });
-  // The choices grow out of the label. A panel around them would cover the tree.
-  const [menu,choice]=await Promise.all([page.locator('.ann-float'),page.getByRole('button',{name:'Add a relation'})]
-    .map(el=>el.boundingBox()));
+  const strip=page.locator('.ann-strip');
+  await strip.waitFor();
+  const [menu,selected]=[await strip.boundingBox(),await label.boundingBox()];
   assert.ok(menu.x>=0&&menu.x+menu.width<=page.viewportSize().width,'the choices must stay on the screen');
-  assert.ok(menu.width<=choice.width+24,'the choices must take no more room than their words');
-  if(touch){
-    const dx=Math.max(menu.x-original.x-original.width,original.x-menu.x-menu.width,0);
-    const dy=Math.max(menu.y-original.y-original.height,original.y-menu.y-menu.height,0);
-    assert.ok(Math.hypot(dx,dy)<=60,'on a phone the choices must sit beside their label, not past the tree');
-  }
-  const selected=await label.boundingBox();
-  assert.ok(selected.height===original.height && selected.width===original.width && overlayHeight<=original.height,
-    'selecting a label must not enlarge its text over nearby syntax');
+  assert.ok(menu.height<=40,'the choices are one line');
+  const dx=Math.max(menu.x-selected.x-selected.width,selected.x-menu.x-menu.width,0);
+  const dy=Math.max(menu.y-selected.y-selected.height,selected.y-menu.y-menu.height,0);
+  assert.ok(dy>0&&Math.hypot(dx,dy)<=24,'the choices must sit beside their label without covering it');
+  if(touch)assert.ok(selected.height>=11,'a tap must bring a label too small to read close');
+  else assert.ok(selected.height===original.height && selected.width===original.width,'selecting a label must not enlarge it');
 }
 
 async function scopeReadings(){
@@ -165,24 +157,29 @@ test('a reader can carry a saved book to Annotations, return it untouched or kee
   await top.filter({hasText:'My CP'}).waitFor();
   await top.click();
   await click('Add a relation');
-  await click('Case');
-  await page.getByRole('combobox',{name:'Choose bearer'}).selectOption({index:1});
+  await page.keyboard.type('ca');
+  await page.getByRole('option',{name:'Case',exact:true}).click();
+  await page.getByRole('status').filter({hasText:'Choose the bearer'}).waitFor();
+  const bearer=await graphic.locator('.node-group .category-label').nth(1).boundingBox();
+  await page.mouse.click(bearer.x+bearer.width/2,bearer.y+bearer.height/2);
   await page.getByRole('textbox',{name:'Value 1'}).fill('nominative');
-  await click('Close');
+  await page.keyboard.press('Escape');
   await page.getByRole('textbox',{name:'Value 1'}).waitFor({state:'detached'});
-  assert.equal(await graphic.locator('.babel-feature-text').filter({hasText:'nominative'}).count(),0,'closing the page adds nothing');
+  assert.equal(await graphic.locator('.babel-feature-text').filter({hasText:'nominative'}).count(),0,'Escape adds nothing');
   await top.click();
   // The arrow keys walk down to a daughter and back up.
-  const chosen=page.locator('.ann-grown');
+  const chosen=page.locator('.ann-strip');
   const mother=await chosen.getAttribute('aria-label');
   await page.keyboard.press('ArrowDown');
-  await page.waitForFunction(name=>document.querySelector('.ann-grown').getAttribute('aria-label')!==name,mother);
+  await page.waitForFunction(name=>document.querySelector('.ann-strip').getAttribute('aria-label')!==name,mother);
   await page.keyboard.press('ArrowUp');
-  await page.waitForFunction(name=>document.querySelector('.ann-grown').getAttribute('aria-label')===name,mother);
+  await page.waitForFunction(name=>document.querySelector('.ann-strip').getAttribute('aria-label')===name,mother);
   await page.keyboard.press('r');
-  await click('Agree');
-  const [goal]=await page.getByRole('combobox',{name:'Choose goal'}).selectOption({index:1});
-  assert.equal(await page.getByRole('combobox',{name:'Change goal'}).inputValue(),goal);
+  // From the keyboard: a few letters, Enter, an arrow to the other node, Enter.
+  await page.keyboard.type('agr');
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Enter');
   // The plaque opens to be written on, and one press on Done keeps it and leaves.
   await page.getByRole('textbox',{name:'Value 1'}).press('Enter');
   await page.getByRole('alert').filter({hasText:'Fill in both sides.'}).waitFor();
@@ -217,13 +214,12 @@ test('a phone copy keeps editing controls reachable alongside the analysis picke
   const tap=name=>button(name).tap();
   const label=page.locator('svg[data-babel-tree] .node-group .category-label').first();
   await selectCopyLabel(page,label,true);
-  await label.tap();
-  await button('Rename').waitFor({state:'hidden'});
+  await page.keyboard.press('Escape');
+  await page.locator('.ann-strip').waitFor({state:'detached'});
   // A label deep in the tree is where the choices could end up far away.
-  const deep=page.locator('svg[data-babel-tree] .node-group .category-label').nth(6);
-  await selectCopyLabel(page,deep,true);
-  await deep.tap();
-  await button('Rename').waitFor({state:'hidden'});
+  await tap('Fit tree');
+  await selectCopyLabel(page,page.locator('svg[data-babel-tree] .node-group .category-label').nth(6),true);
+  await page.keyboard.press('Escape');
   await tap('More edits');
   await tap('Name analysis');
   await page.getByRole('textbox',{name:'Analysis 1'}).fill('My first reading');
@@ -231,10 +227,12 @@ test('a phone copy keeps editing controls reachable alongside the analysis picke
   await button('My first reading, parse 1 of 2, choose a parse').waitFor();
   await tap('Next parse');
   await tap('More edits');
-  await tap('Edit source JSON');
-  const source=page.getByRole('textbox',{name:'Source JSON'});
-  const whole=JSON.parse(await source.inputValue());
-  assert.deepEqual(whole.workspaceForest,readings.analyses[1].derivationStages.at(-1).workspaceForest);
+  await tap('Edit JSON');
+  const source=page.getByRole('textbox',{name:'Stage JSON'});
+  const stage=await source.inputValue();
+  assert.deepEqual(restore(JSON.parse(stage)).workspaceForest,readings.analyses[1].derivationStages.at(-1).workspaceForest);
+  // One more space is enough to have something to apply.
+  await source.fill(stage+' ');
   await source.focus();
   await keyboardViewport(page,425,1,80);
   for(const field of [source,button('Apply')]){
@@ -243,7 +241,7 @@ test('a phone copy keeps editing controls reachable alongside the analysis picke
   }
   await keyboardViewport(page,0);
   await source.fill('{');
-  await page.getByRole('alert').filter({hasText:'Check the JSON'}).waitFor();
+  await page.getByRole('alert').filter({hasText:'Line 1: a } is missing.'}).waitFor();
   assert.ok(await button('Apply').isDisabled());
   await tap('Previous parse');
   await tap('Keep editing');
@@ -308,18 +306,12 @@ test('two tree notes remain individually readable and can be hidden separately',
   await page.keyboard.press('Enter');
   const second=page.getByRole('img',{name:question});
   await second.waitFor();
-  await button('Notes').click();
-  const list=page.getByRole('list');
-  const first=list.getByText('Why here?',{exact:true}),next=list.getByText(question,{exact:true});
-  await first.waitFor();
-  for(const entry of [first,next]) {
-    assert.ok(await entry.evaluate(el=>el.scrollWidth<=el.clientWidth && el.scrollHeight<=el.clientHeight),
-      'each short question fits in the Notes menu');
-  }
-  await button('Hide note 2').click();
+  await second.locator('[data-note-text]').first().click();
+  await button('Hide note').click();
   await second.waitFor({state:'detached'});
   assert.ok(await note.isVisible());
-  await button('Show note 2').click();
+  await button('More edits').click();
+  await button('Show notes').click();
   await second.waitFor();
 });
 
@@ -671,20 +663,6 @@ test('a phrase folds into a triangle, one that must stay open says why beside it
   };
   const triangles=graphic.locator('.babel-folded-phrase');
   const marks=graphic.locator('.vr-item[data-vr-relation-index]');
-  // Near the screen's edge the menu opens inward, and its branches still reach
-  // out from the label instead of doubling back over the words.
-  await page.setViewportSize({width:1000,height:760});
-  await page.waitForFunction(()=>document.querySelector('svg[data-babel-tree]')?.getBoundingClientRect().width>900);
-  await press(label(/^DP/).last());
-  await button('Triangle').waitFor();
-  const back=await page.locator('.ann-branches path').evaluate(path=>{
-    const length=path.getTotalLength();
-    return Math.max(...Array.from({length:201},(_,i)=>path.getPointAtLength(length*i/200).x));
-  });
-  assert.ok(back<=0,'a branch must not run back over the menu, '+back+' past its dots');
-  await page.keyboard.press('Escape');
-  await page.setViewportSize({width:390,height:844});
-  await page.waitForFunction(()=>document.querySelector('svg[data-babel-tree]')?.getBoundingClientRect().width<400);
   await label(/^VP$/).last().tap();
   await button('Triangle').tap();
   const answer=page.getByRole('alert');
@@ -694,6 +672,7 @@ test('a phrase folds into a triangle, one that must stay open says why beside it
   assert.ok(said.y>phrase.y+phrase.height || said.y+said.height<phrase.y || said.x>phrase.x+phrase.width || said.x+said.width<phrase.x,
     'the answer must leave its phrase in view');
   assert.equal(await triangles.count(),0);
+  await button('Fit tree').tap();
   await press(label(/^DP/).first());
   await answer.waitFor({state:'detached'});
   await page.evaluate(()=>{
@@ -720,10 +699,74 @@ test('a phrase folds into a triangle, one that must stay open says why beside it
   });
   assert.ok(gap>=0,'the arrow must stay below the folded words, not '+gap+' inside them');
   await button('More edits').tap();
-  await button('Nodes and relations').tap();
-  await button('Hide all').tap();
+  await button('Hide relations').tap();
   await page.waitForFunction(()=>!document.querySelector('.babel-trajectory-path,.babel-feature-plaque-shell,.babel-theta-grid-shell'));
   assert.equal(await triangles.count(),2);
   await button('Undo').tap();
   await graphic.locator('.babel-theta-grid-shell').first().waitFor();
+});
+
+test('a line pulled out of a node joins two nodes or leaves a note, and the view holds still', {timeout:55_000},async t=>{
+  const farmer=JSON.parse(await readFile(new URL('../../public/farmer-tree.json',import.meta.url),'utf8'));
+  const {page,button,click}=await library(t,1,{width:1000,height:760},{},{...farmer,sentence:'The farmer ate the pig.'});
+  await click('Open catalogue');
+  await click('Read The farmer ate the pig.');
+  await page.locator('.lib-tree .lib-impression svg').waitFor();
+  await click('Edit');
+  await click('Copy and edit');
+  const graphic=page.locator('svg[data-babel-tree][data-babel-rendered-step]');
+  const label=(name,nth)=>graphic.locator('.node-group .category-label').filter({hasText:name}).nth(nth);
+  const middle=async at=>{const b=await at.boundingBox();return [b.x+b.width/2,b.y+b.height/2];};
+  const pull=async(from,to)=>{
+    await page.mouse.move(...await middle(from));
+    await page.mouse.down();
+    await page.mouse.move(...to,{steps:6});
+    await page.mouse.up();
+  };
+  await label(/^T$/,0).waitFor();
+  const marks=graphic.locator('.vr-item[data-vr-relation-index]');
+  const plain=await marks.count(),top=label(/^CP/,0),view=await top.boundingBox();
+  await pull(label(/^T$/,0),await middle(label(/^DP/,1)));
+  await page.getByRole('option',{name:'Control',exact:true}).hover();
+  await page.waitForFunction(n=>document.querySelectorAll('.vr-item[data-vr-relation-index]').length>n,plain);
+  assert.deepEqual(await top.boundingBox(),view,'drawing a relation must not move the tree');
+  assert.ok(await button('Undo').isDisabled(),'pointing at a name saves nothing');
+  await page.keyboard.press('Escape');
+  await page.waitForFunction(n=>document.querySelectorAll('.vr-item[data-vr-relation-index]').length===n,plain);
+  const write=async(text)=>{
+    await page.getByRole('textbox',{name:'Note text'}).fill(text);
+    await page.keyboard.press('Enter');
+    const note=graphic.getByRole('img',{name:text});
+    await note.waitFor();
+    return note;
+  };
+  await pull(label(/^DP/,1),[470,190]);
+  await write('Merged as Agent');
+  await page.mouse.dblclick(90,330);
+  const free=await write('Two moves'),paper=await free.boundingBox();
+  assert.ok(paper.x>=80&&paper.x<=100&&paper.y<330&&paper.y+paper.height>330,'a note on empty ground stays where it was begun');
+  const notes=await page.evaluate(async()=>{
+    const bank=await import('/services/treeBankStore.ts');
+    const {entries}=await bank.library();
+    return (await bank.loadTreeBankEntry(entries.find(e=>e.id!=='book-0').id)).bundle.analyses[0].annotation.notes;
+  });
+  assert.ok(notes[0].tip.node,'a note pulled from a node points at it');
+  assert.equal(notes[1].tip,undefined,'a note on empty ground has no tail');
+  // In the JSON, a relation is found in the stage that made it, also once the changes here are given up.
+  await button('More edits').click();
+  await button('Edit JSON').click();
+  const source=page.getByRole('textbox',{name:'Stage JSON'}),stage=page.getByRole('combobox',{name:'Stage'});
+  const last=await stage.inputValue(),plaque=graphic.getByText('[Case: accusative]').first();
+  const arrive=()=>page.waitForFunction(at=>{
+    const text=document.querySelector('[aria-label="Stage JSON"]');
+    return document.querySelector('[aria-label=Stage]').value!==at && text.selectionStart>0 && text.value.slice(text.selectionStart).trimStart().startsWith('{')
+      && text.value.lastIndexOf('"relations"',text.selectionStart)>text.value.lastIndexOf('"workspaceForest"',text.selectionStart);
+  },last);
+  await plaque.click();
+  await arrive();
+  await stage.selectOption(last);
+  await source.fill(await source.inputValue()+' ');
+  await plaque.click();
+  await button('Discard').click();
+  await arrive();
 });

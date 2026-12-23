@@ -1,56 +1,67 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { Check, X, ZoomIn } from 'lucide-react';
+import { Check, Eye, EyeOff, PenLine, X } from 'lucide-react';
 import type { CopyProps } from './CopyReplay';
 import { saveAnnotation } from '../../services/treeBankStore.ts';
 import { bookAnalysis } from '../../services/libraryShelf.ts';
 import { recordEdit, stepHistory, type Editable, type Point, type RelationAddress, type TreeNote } from '../../services/annotations.ts';
-import { addRelation, editRecord, foldPhrase, hideRelations, nodeAt, nodesOf, renameNode, replaceRelation } from '../../services/annotationEdits.ts';
+import { addRelation, editRecord, foldPhrase, hideRelations, mustStayOpen, nodeAt, nodesOf, renameNode, replaceRelation } from '../../services/annotationEdits.ts';
 import TreeVisualizer from '../TreeVisualizer';
 import ViewErrorBoundary from '../ViewErrorBoundary';
 import { scene, message, type Scene, type Picked } from './scene';
-import { Handles, Selection, anchorOf, dragNote, highlight, noteAt, surface, targetAt, useEditorViewport, type DragMode } from './interaction';
-import { atFrame, layoutNote, NOTE_WRAP_WIDTH, positionNote, treePoint } from './noteInk';
-import { composeRelation, plaqueRows, relationName, withRows, type Recipe, type Row } from '../../services/annotationRelations.ts';
-import { Branches, type Choice } from './Branches';
-import { LabelLens, NoteLens, PlaqueLens } from './Lens';
+import { Handles, Selection, Thread, anchorOf, clearArea, dragNote, highlight, labelBox, nodeNear, noteAt, surface, targetAt, useEditorViewport, type DragMode } from './interaction';
+import { atFrame, camera, clamp, layoutNote, NOTE_WRAP_WIDTH, positionNote, treePoint } from './noteInk';
+import { composeRelation, endsOf, plaqueRows, relationName, reversed, withRows, type Recipe, type Row } from '../../services/annotationRelations.ts';
+import { Strip, type Choice } from './Strip';
+import { LabelLens, NoteLens, PlaqueLens, pinned, type Pin } from './Lens';
 import { nodeName } from './names';
-import { Catalogue, Contents, InPlace, Notes, Page, Participants } from './PanelPages';
-import { MoreIcon, PenIcon, PenInHand, RedoIcon, UndoIcon } from './tools';
-import { Source, type Scope } from './Source';
+import { InPlace } from './InPlace';
+import { Pop } from './Pop';
+import { RelationPicker } from './RelationPicker';
+import { MoreIcon, PenIcon, RedoIcon, UndoIcon } from './tools';
+import { Source } from './Source';
 import { History } from './History';
 
 type Props=CopyProps & {persist?:typeof saveAnnotation};
 type NodeTarget=Extract<Picked,{kind:'node'}>;
 type Panel=
-  | {kind:'more'|'record'|'notes'|'history'|'name'|'browse'|'place'}
+  | {kind:'more'|'history'|'name'|'place'}
   | {kind:'choose';choices:Picked[]}
-  | {kind:'source';scope:Scope}
-  | {kind:'note';note:TreeNote}
+  | {kind:'source';stage:number}
+  | {kind:'note';note:TreeNote;pin?:Pin}
   | {kind:'selected'|'aim';id:string}
   | Picked
-  | {kind:'rename'|'gallery';target:NodeTarget}
+  | {kind:'rename';target:NodeTarget}
   | {kind:'values';target:Extract<Picked,{kind:'relation'}>}
-  | {kind:'compose';recipe:Recipe;ids:string[];flipped?:boolean;target:NodeTarget};
+  /** A relation being drawn. With no name yet the list is open; with a name it asks for the next node. */
+  | {kind:'relate';ids:string[];recipe?:Recipe;held?:string};
 type Show = (next:Panel|null,at?:Point)=>void;
 
-function Tool({name,icon,action,disabled,text,primary=false,expanded,pressed}:{
-  name:string;icon:ReactNode;action:()=>void;disabled?:boolean;text?:string;primary?:boolean;expanded?:boolean;pressed?:boolean;
+function Tool({name,keys,icon,action,disabled,text,primary=false,expanded,pressed}:{
+  name:string;keys?:string;icon:ReactNode;action:()=>void;disabled?:boolean;text?:string;primary?:boolean;expanded?:boolean;pressed?:boolean;
 }) {
-  return <button type="button" className={primary?'ann-primary':text?'ann-text':'ann-icon'} title={name} aria-label={name}
+  return <button type="button" className={primary?'ann-primary':text?'ann-text':'ann-icon'} title={keys?name+'  '+keys:name} aria-label={name}
     disabled={disabled} aria-expanded={expanded} aria-pressed={pressed} onClick={action}>{icon}{text&&<span>{text}</span>}</button>;
 }
 
-function composeNote(at:Point,target:string|undefined,view:Scene,frame:number):TreeNote {
+/** Pointing at something gives a note a tail. On empty ground it stands free. */
+function composeNote(at:Point,tip:TreeNote['tip'],view:Scene,frame:number):TreeNote {
   const step=view.replay.playbackSteps[frame];
   return {...at,id:crypto.randomUUID(),text:'',fitText:true,width:NOTE_WRAP_WIDTH,
     stage:step.replayFrameIndex!,step:step.replayStageStepIndex??0,
-    tip:target?{...at,node:target}:at};
+    ...(tip?{tip}:{})};
 }
+
+const touch=()=>matchMedia('(pointer:coarse)').matches;
+/** Tree units to pixels at which a phone's labels read as text. */
+const READABLE=.38;
+/** Far enough back for a phone to show most of a clause with its labels still legible. */
+const OVERLOOK=.22;
 
 // Leave room for a line or two before there is anything to measure.
 const BEFORE_WRITING='What this node is doing here in the tree';
 
-function fitNote(root:SVGGElement,note:TreeNote) {
+/** The part of the tree in view, between the tools and the panel. */
+function inView(root:SVGGElement) {
   const scale=root.getScreenCTM()!.a;
   const svg=root.ownerSVGElement!;
   const bounds=svg.getBoundingClientRect();
@@ -58,8 +69,9 @@ function fitNote(root:SVGGElement,note:TreeNote) {
   const panel=svg.parentElement!.querySelector('[data-babel-replay-panel]')!.getBoundingClientRect();
   const top=header.bottom+8;
   const start=treePoint(root,bounds.left+24,top);
-  return positionNote(root,note,{...start,width:(bounds.width-48)/scale,height:(panel.top-top-12)/scale});
+  return {...start,width:(bounds.width-48)/scale,height:(panel.top-top-12)/scale};
 }
+const fitNote=(root:SVGGElement,note:TreeNote)=>positionNote(root,note,inView(root));
 
 /** Asks over everything else; the browser keeps Tab inside and gives the focus back. */
 function Leaving({stay,children}:{stay:()=>void;children:ReactNode}) {
@@ -100,6 +112,14 @@ export default function AnnotatedReplay({visit,index,step,paused,exitGuard,onSte
     measure();
     return ()=>resize.disconnect();
   },[multiple]);
+  // A tree brought close on a phone ends at the panel instead of running on behind it.
+  useLayoutEffect(()=>{
+    const el=host.current,ground=el?.querySelector('.ann-stage'),floor=ground?.querySelector('[data-babel-replay-panel]');
+    if(!el||!ground||!floor||!editing)return;
+    const resize=new ResizeObserver(()=>el.style.setProperty('--floor',ground.getBoundingClientRect().bottom-floor.getBoundingClientRect().top-18+'px'));
+    resize.observe(floor);resize.observe(ground);
+    return ()=>{resize.disconnect();el.style.removeProperty('--floor');};
+  },[editing]);
   const pick=useRef<((target:Picked)=>void)|null>(null);
   const release=useRef<(()=>void)|undefined>(undefined);
   const deferred=useRef<(()=>void)|undefined>(undefined);
@@ -119,20 +139,45 @@ export default function AnnotatedReplay({visit,index,step,paused,exitGuard,onSte
   const writing=panel?.kind==='note'?panel.note.id:undefined;
   const annotation=draft?{...a,notes:a.notes.map(n=>n.id===draft.id?draft:n)}:
     writing?{...a,notes:a.notes.filter(n=>n.id!==writing)}:view.reading.annotation;
-  const show:Show=(next,at)=>{
-    setPanel(next);anchor(at);report('');markDirty(false);
+  function unpreview() {
     if(preview){previewScene(undefined);setBase({...base,start:frame});}
+  }
+  const show:Show=(next,at)=>{
+    setPanel(next);anchor(at);report('');markDirty(false);lookAt(undefined);
+    unpreview();
   };
-  const pickTarget=panel ? ('target' in panel ? panel.target : panel.kind==='node'||panel.kind==='relation' ? panel : undefined) : undefined;
-  useLayoutEffect(()=>highlight(host,pickTarget),[pickTarget]);
-  function zoomIn(event:React.MouseEvent) {
-    const root=surface(host);
-    const box=root && anchorOf(root,undefined,point);
-    if(!root || !box)return;
-    const center=treePoint(root,box.x,box.y);
-    const factor=pickTarget?.kind==='node'?25/box.height:Math.min(3,180/box.width);
-    inspect.current?.(center,root.getScreenCTM()!.a*Math.max(1.2,factor),event.nativeEvent);
-    anchor(center);
+  const [looked,lookAt]=useState<Picked>();
+  const [pull,drawFrom]=useState<string>();
+  const drawn=preview&&panel?.kind==='relate'?{kind:'relation',stage,index:reading.derivationStages[stage].relations.length} as const:undefined;
+  const pickTarget:Picked|undefined=looked??drawn??(panel ? ('target' in panel ? panel.target : panel.kind==='node'||panel.kind==='relation' ? panel : undefined) : undefined);
+  const marked=JSON.stringify(pickTarget);
+  useLayoutEffect(()=>highlight(host,marked?JSON.parse(marked) as Picked:undefined),[marked]);
+  /** A finger cannot work on lettering it cannot read, so a tap brings that part of the tree close,
+   * and choosing a relation's other node steps back to look for it. Anything out of view comes into it. */
+  function approach(what:string|Point,{side,back=false,beside}:{side?:Pin['side'];back?:boolean;beside?:string}={}) {
+    if(!touch())return;
+    const root=surface(host),owner=host.current;
+    const near=root&&(typeof what==='string'?labelBox(root,what):camera(root,what));
+    if(!near||!owner)return;
+    const outer=owner.getBoundingClientRect(),area=clearArea(host,outer),scale=root.getScreenCTM()!.a;
+    // Away from the tree, it comes only as close as keeps the nearest part of the tree in sight.
+    const other=beside&&labelBox(root,beside),room=area.bottom-area.top;
+    const close=other?clamp(scale*room*(other.y>near.y?.5:.15)/Math.max(1,Math.abs(other.y-near.y)),OVERLOOK,READABLE):READABLE;
+    let to=back?Math.min(scale,OVERLOOK):Math.max(scale,close);
+    const x=near.x-outer.left,y=near.y-outer.top,wide=area.right-area.left;
+    // A free note opens to one side of the tap. It leaves that much room, and the label on its other side in view.
+    const gap=side&&other?Math.max(0,side*(near.x-other.x)+other.width/2)/scale:0;
+    const behind=gap&&gap+NOTE_WRAP_WIDTH<wide/OVERLOOK?gap:0;
+    if(behind)to=Math.min(to,wide/(behind+NOTE_WRAP_WIDTH));
+    const left=side&&(side>0?area.left+Math.max(behind*to,12):area.right-Math.max(behind*to,12));
+    if(to===scale&&(!left||side*(left-x)>=0)&&x>=area.left&&x<=area.right&&y>=area.top&&y<=area.bottom)return;
+    const at=treePoint(root,near.x,near.y);
+    // It comes to rest above the middle, which leaves room for a list below it.
+    inspect.current?.({x:at.x+(left===undefined?0:(outer.width/2-left)/to),y:at.y+room*.25/to},to,new Event('approach'));
+  }
+  /** On a phone, shows the whole tree again. */
+  function overlook() {
+    if(touch())host.current?.querySelector<HTMLButtonElement>('.babel-replay-controls [aria-label="Fit tree"]')?.click();
   }
   useEffect(()=>{
     mounted.current=true;
@@ -182,6 +227,8 @@ export default function AnnotatedReplay({visit,index,step,paused,exitGuard,onSte
     go(()=>{
       show(null);
       edit(!editing);
+      // Finished, it is read whole.
+      if(editing)overlook();
       onChange({...visit,bookmark:{...visit.bookmark,editing:!editing}});
     });
   }
@@ -238,13 +285,29 @@ export default function AnnotatedReplay({visit,index,step,paused,exitGuard,onSte
   function moveNote(note:TreeNote) {
     say(write({...reading,annotation:{...a,notes:a.notes.map(n=>n.id===note.id?note:n)}},'Edit note',{then:{kind:'selected',id:note.id}}));
   }
-  function startNote(at:Point,target?:string) {
-    const root=surface(host),note=composeNote(at,target,base,frame);
-    show({kind:'note',note:root?{...fitNote(root,{...note,text:BEFORE_WRITING}),text:''}:note},at);
+  function startNote(at:Point,tip?:TreeNote['tip'],pin?:Pin) {
+    const root=surface(host),note=composeNote(at,tip,base,frame);
+    show({kind:'note',pin,note:root&&tip&&!pin?{...fitNote(root,{...note,text:BEFORE_WRITING}),text:''}:note},at);
   }
-  function finishNote(note:TreeNote,text:string) {
+  /** A note on empty ground grows away from a label it would otherwise run into. */
+  function freeNote(root:SVGGElement,{clientX:x,clientY:y}:{clientX:number;clientY:number}) {
+    const beside=nodeNear(root,x,y,Infinity),near=beside?labelBox(root,beside):undefined;
+    const scale=root.getScreenCTM()!.a,ahead=near?near.x-x:0;
+    const side=near&&ahead>0&&ahead-near.width/2<NOTE_WRAP_WIDTH*scale&&Math.abs(near.y-y)<near.height*2?-1:1;
+    const at=treePoint(root,x,y);
+    startNote(at,undefined,{...at,side,down:near&&near.y>y&&near.y-y<160?-1:1});
+    approach(at,{side,beside});
+  }
+  function finishNote(note:TreeNote,text:string,pin?:Pin) {
     const root=surface(host);
     const written={...note,text};
+    if(pin) {
+      // It stays where it was written, which is never past the edge of the view.
+      const {box:{width,height},line}=layoutNote(written),at=pinned(written,pin,{width,height},line);
+      if(!root)return storeNote(at);
+      const area=inView(root),within=(n:number,from:number,size:number,own:number)=>clamp(n,from+own/2,Math.max(from+own/2,from+size-own/2));
+      return storeNote({...at,x:within(at.x,area.x,area.width,width),y:within(at.y,area.y,area.height,height)});
+    }
     // A long new note can need another spot than the one it was begun in.
     storeNote(root&&note.tip&&!note.text&&layoutNote(written).lines.length>2?
       fitNote(root,{...written,x:note.tip.x,y:note.tip.y}):written);
@@ -257,25 +320,42 @@ export default function AnnotatedReplay({visit,index,step,paused,exitGuard,onSte
   function removeNote(note:TreeNote){
     say(write({...reading,annotation:{...a,notes:a.notes.filter(n=>n.id!==note.id)}},'Delete note'));
   }
-  function changeNotes(notes:TreeNote[],hidden:boolean,then:Panel|null=null) {
-    say(write({...reading,annotation:{...a,notes,hideNotes:hidden}},'Change visible notes',{then}));
+  function changeNotes(notes:TreeNote[],hidden:boolean) {
+    say(write({...reading,annotation:{...a,notes,hideNotes:hidden}},hidden?'Hide notes':'Change visible notes'));
+  }
+  // Everything on the tree is chosen there. Only what is hidden has to be brought back from somewhere else.
+  const {hiddenRelations=[]}=a,someNotes=!a.hideNotes&&a.notes.some(n=>!n.hidden),lostNotes=!!a.hideNotes||a.notes.some(n=>n.hidden);
+  const shownRelations=steps.flatMap(({replayRelationIdentity:r})=>r?[{stage:r.stageIndex,relation:r.relationIndex}]:[]);
+  const hideNotes=()=>changeNotes(a.notes,true),showNotes=()=>changeNotes(a.notes.map(({hidden:_hidden,...n})=>n),false);
+  /** The reading with this relation on it, and the frame that shows it. */
+  function joined(recipe:Recipe,ids:string[],rows:Row[]) {
+    const next=addRelation(reading,steps,frame,composeRelation(recipe,ids,rows));
+    const inserted=next.derivationStages[stage].relations.length-1;
+    const view=scene(next,frame);
+    // Stay on a completed stage. Otherwise show the new moment.
+    const at=view.replay.playbackSteps.findIndex(s=>active.operation==='StageRecord' ?
+      s.operation==='StageRecord' && s.replayFrameIndex===stage :
+      s.replayRelationIdentity?.stageIndex===stage && s.replayRelationIdentity.relationIndex===inserted);
+    return {...view,start:at>=0?at:frame};
   }
   function relate(recipe:Recipe,ids:string[],rows:Row[]) {
     try {
-      const next=addRelation(reading,steps,frame,composeRelation(recipe,ids,rows));
-      const inserted=next.derivationStages[stage].relations.length-1;
-      // Stay on a completed stage. Otherwise show the new moment.
-      const at=scene(next,frame).replay.playbackSteps.findIndex(s=>active.operation==='StageRecord' ?
-        s.operation==='StageRecord' && s.replayFrameIndex===stage :
-        s.replayRelationIdentity?.stageIndex===stage && s.replayRelationIdentity.relationIndex===inserted);
-      return write(next,'Add '+recipe.title,{where:at>=0?at:frame});
+      const next=joined(recipe,ids,rows);
+      return write(next.reading,'Add '+recipe.title,{where:next.start});
     } catch(error) {return message(error);}
   }
-  function participants(panel:Extract<Panel,{kind:'compose'}>,ids:string[]) {
+  /** Draws a relation on the tree before it is kept. */
+  function sketch(recipe:Recipe|undefined,ids:string[]) {
+    if(!recipe||ids.length<recipe.roles.length)return unpreview();
+    try {previewScene(joined(recipe,ids,recipe.fields?.map(key=>({key:key||'feature',value:recipe.initial?.[key]??'…'}))??[]));}
+    catch {unpreview();}
+  }
+  function draw(ids:string[],recipe?:Recipe) {
     report('');
-    const {recipe}=panel;
-    if(ids.length===recipe.roles.length&&!recipe.fields)return say(relate(recipe,panel.flipped?[...ids].reverse():ids,[]));
-    setPanel({...panel,ids,target:ids[0]===panel.target.id?panel.target:{...panel.target,id:ids[0],word:false}});
+    if(recipe&&ids.length===recipe.roles.length&&!recipe.fields)return say(relate(recipe,ids,[]));
+    setPanel({kind:'relate',ids,recipe});lookAt(undefined);
+    if(recipe&&ids.length<recipe.roles.length)approach(ids.at(-1)!,{back:true});
+    sketch(recipe,ids);
   }
 
   useEffect(()=>{
@@ -286,9 +366,15 @@ export default function AnnotatedReplay({visit,index,step,paused,exitGuard,onSte
         if(panel){event.preventDefault();go(()=>show(null));}
         return;
       }
-      if(!editing||!(event.ctrlKey||event.metaKey)||event.key.toLowerCase()!=='z')return;
-      if((event.target as Element)?.closest('textarea,input,select,[contenteditable]'))return;
-      event.preventDefault();undo(event.shiftKey?'future':'past');
+      if(!editing||(event.target as Element)?.closest?.('textarea,input,select,[contenteditable]'))return;
+      const key=event.key.toLowerCase(),command=event.ctrlKey||event.metaKey;
+      if(command&&key==='z'){event.preventDefault();undo(event.shiftKey?'future':'past');}
+      else if(!command&&!event.altKey&&!panel&&key==='n'){event.preventDefault();show({kind:'place'});}
+      // From here the arrow keys walk the tree.
+      else if(!command&&!panel&&(key==='arrowdown'||key==='arrowup')){
+        const top=reading.derivationStages[stage].workspaceForest.find(n=>n.id&&visible.has(n.id));
+        if(top){event.preventDefault();show({kind:'node',id:top.id!,word:false,stage});}
+      }
     };
     window.addEventListener('keydown',keys);
     return ()=>window.removeEventListener('keydown',keys);
@@ -300,8 +386,46 @@ export default function AnnotatedReplay({visit,index,step,paused,exitGuard,onSte
     release.current=dragNote(host,note,mode,event,drag,moveNote,()=>{
       if(mode==='tip')show({kind:'aim',id:note.id});
       else if(mode==='body'&&selected?.id===note.id)show({kind:'note',note},note);
-      else show({kind:'selected',id:note.id});
+      else {show({kind:'selected',id:note.id});approach(note);}
     });
+  }
+  /** Pull a line out of a node: let go on another to join the two, or on
+   * empty ground to write a note there. */
+  function pullFrom(event:React.PointerEvent,id:string) {
+    const root=surface(host)!,owner=host.current!,pointerId=event.pointerId;
+    const from={x:event.clientX,y:event.clientY};
+    event.preventDefault();
+    let pulling=false;
+    const move=(next:PointerEvent)=>{
+      if(next.pointerId!==pointerId||pulling||Math.hypot(next.clientX-from.x,next.clientY-from.y)<7)return;
+      pulling=true;
+      owner.setPointerCapture(pointerId);
+      show(null);drawFrom(id);
+    };
+    const clear=()=>{
+      if(owner.hasPointerCapture(pointerId))owner.releasePointerCapture(pointerId);
+      window.removeEventListener('pointermove',move);
+      window.removeEventListener('pointerup',stop);
+      window.removeEventListener('pointercancel',stop);
+      drawFrom(undefined);
+    };
+    const stop=(last:PointerEvent)=>{
+      if(last.pointerId!==pointerId)return;
+      clear();
+      if(!pulling||last.type==='pointercancel')return;
+      pointer.current=undefined;
+      const {clientX:x,clientY:y}=last,over=nodeNear(root,x,y,14);
+      if(over&&over!==id&&visible.has(over))return draw([id,over]);
+      const label=labelBox(root,id),svg=root.ownerSVGElement!.getBoundingClientRect();
+      const panel=owner.querySelector('[data-babel-replay-panel]')!.getBoundingClientRect();
+      if(over||!label||Math.hypot(x-label.x,y-label.y)<34||y<svg.top||y>panel.top||x<svg.left||x>svg.right)return;
+      const at=treePoint(root,x,y);
+      startNote(at,{...treePoint(root,label.x,label.y),node:id},{...at,side:x<label.x?-1:1,down:y<label.y?-1:1});
+    };
+    window.addEventListener('pointermove',move);
+    window.addEventListener('pointerup',stop);
+    window.addEventListener('pointercancel',stop);
+    release.current=clear;
   }
   function start(event:React.PointerEvent) {
     if(paused||busy||!(event.target as Element).closest('svg[data-babel-tree]'))return;
@@ -315,7 +439,15 @@ export default function AnnotatedReplay({visit,index,step,paused,exitGuard,onSte
     if (note && !dirty && !preview && panel?.kind!=='place' && panel?.kind!=='aim'){
       pointer.current=undefined;
       begin(event,note,'body');
+      return;
     }
+    // A finger pans from anywhere, so it pulls only from the node it has chosen.
+    const held=!dirty&&!preview&&event.button===0&&(!panel||panel.kind==='node'||panel.kind==='place')&&heldNode(event);
+    if(held&&(event.pointerType!=='touch'||panel?.kind==='node'&&panel.id===held))pullFrom(event,held);
+  }
+  function heldNode(at:{clientX:number;clientY:number}) {
+    const root=surface(host),id=root&&nodeNear(root,at.clientX,at.clientY,2);
+    return id&&visible.has(id)?id:undefined;
   }
   function clickTree(event:React.MouseEvent) {
     if(paused||busy||!pointer.current || !(event.target as Element).closest('svg[data-babel-tree]'))return;
@@ -338,17 +470,24 @@ export default function AnnotatedReplay({visit,index,step,paused,exitGuard,onSte
     if(panel?.kind==='source'){if(first)pick.current?.(first);return;}
     if(panel?.kind==='history')return;
     if(panel?.kind==='place'){
-      startNote(at,label);
+      if(label||first)startNote(at,{...at,...(label?{node:label}:{})});
+      else return freeNote(root,event);
+      approach(at);
       return;
     }
     if(panel?.kind==='aim'&&selected){
       moveNote({...selected,tip:{...at,...(label?{node:label}:{})}});
       return;
     }
-    if(panel?.kind==='compose' && panel.ids.length<panel.recipe.roles.length){
+    if(panel?.kind==='relate' && !(panel.recipe?panel.ids.length===panel.recipe.roles.length:panel.ids.length>1)){
       if(first?.kind==='node' && visible.has(first.id) && !panel.ids.includes(first.id)){
-        participants(panel,[...panel.ids,first.id]);
+        draw([...panel.ids,first.id],panel.recipe);
+        return;
       }
+      if(panel.recipe)return;
+    }
+    if(event.detail===2&&!first&&!panel){
+      freeNote(root,event);
       return;
     }
     if(first?.kind==='node'){
@@ -357,25 +496,26 @@ export default function AnnotatedReplay({visit,index,step,paused,exitGuard,onSte
       // A triangle's words belong to the phrase, not to one node.
       if(node.children?.length)first.word=false;
     }
+    // Once chooses it. Again writes on it, as with a note.
     if(panel?.kind==='node'&&first?.kind==='node'&&first.id===panel.id&&first.word===panel.word){
-      show(null);
+      show({kind:'rename',target:panel},point);
       return;
     }
-    go(()=>show(choices.length>1?{kind:'choose',choices}:first??null,at));
+    go(()=>{
+      show(choices.length>1?{kind:'choose',choices}:first??null,at);
+      if(first)approach(first.kind==='node'?first.id:at);
+    });
   }
-  const page=(kind:'browse'|'record'|'name'|'history')=>()=>show({kind});
-  const visibleCount=a.hideNotes?0:a.notes.filter(n=>!n.hidden).length;
-  const notesButton=a.notes.length>0&&<button type="button" className="ann-notes-toggle" aria-label="Notes" aria-expanded={panel?.kind==='notes'}
-    aria-description={visibleCount+' of '+a.notes.length+' visible'}
-    onClick={()=>go(()=>show(panel?.kind==='notes'?null:{kind:'notes'}))}>Notes <span>{visibleCount<a.notes.length&&visibleCount+'/'}{a.notes.length}</span></button>;
   const placing=panel?.kind==='place',aiming=panel?.kind==='aim';
+  const asking=panel?.kind==='relate'&&panel.recipe&&panel.ids.length<panel.recipe.roles.length?panel.recipe.roles[panel.ids.length]:undefined;
+  const hanging=panel?.kind==='more'||panel?.kind==='history'||panel?.kind==='name';
   const controls=<div className="ann-tools" role="group" aria-label="Annotation tools">
     <Tool {...press('Undo',()=>undo('past'))} icon={<UndoIcon/>} disabled={!a.past.length}/>
     <Tool {...press('Redo',()=>undo('future'))} icon={<RedoIcon/>} disabled={!a.future.length}/>
-    <Tool {...press('Add note',()=>go(()=>show(placing||aiming?null:{kind:'place'})))}
-      text={placing?'Tap the tree':aiming?'Tap its new end':'Add note'} pressed={placing||aiming} icon={<PenIcon/>}/>
-    <Tool {...press('More edits',()=>go(()=>show(panel?.kind==='more'?null:{kind:'more'})))} expanded={panel?.kind==='more'} icon={<MoreIcon/>}/>
-    <Tool {...press('Done',toggle)} text="Done" primary icon={<Check size={16}/>}/>
+    <Tool {...press('Add note',()=>go(()=>show(placing||aiming?null:{kind:'place'})))} keys="N"
+      text="Note" pressed={placing||aiming} icon={<PenIcon/>}/>
+    <Tool {...press('More edits',()=>go(()=>show(panel?.kind==='more'?null:{kind:'more'})))} expanded={hanging} icon={<MoreIcon/>}/>
+    <Tool {...press('Done',toggle)} text="Done" primary icon={<Check size={15}/>}/>
   </div>;
   const title=(t:Picked)=>{
     if(t.kind==='relation')return relationName(reading.derivationStages[t.stage].relations[t.index]);
@@ -384,55 +524,61 @@ export default function AnnotatedReplay({visit,index,step,paused,exitGuard,onSte
   };
   const close=()=>go(()=>show(null));
   const wide=panel?.kind==='source';
-  // Choices grow from what was tapped, writing happens on the thing itself,
-  // and anything that needs room opens in the panel under the tree.
-  let grown:ReactNode=null,lens:ReactNode=null,sheet:ReactNode=null;
-  const branches=(label:string,choices:Choice[],more:Partial<Parameters<typeof Branches>[0]>={})=>
-    <Branches key={label} host={host} label={label} point={point} choices={choices} message={problem} {...more}/>;
+  // Choices stand beside what was chosen, writing happens on the thing itself,
+  // and a list hangs from its button. Nothing takes the tree's place.
+  let strip:ReactNode=null,lens:ReactNode=null,pop:ReactNode=null;
+  const actions=(label:string,choices:Choice[],more:Partial<Parameters<typeof Strip>[0]>={})=>
+    <Strip key={label} host={host} label={label} point={point} choices={choices} message={problem} {...more}/>;
   /** The arrow keys walk the tree from the chosen node. */
-  function walk(event:React.KeyboardEvent,t:NodeTarget) {
+  function walk(event:React.KeyboardEvent,id:string,to:(id:string)=>void) {
     if(!event.key.startsWith('Arrow'))return;
     const nodes=nodesOf(reading.derivationStages[stage]).filter(n=>visible.has(n.id!));
-    const parent=nodes.find(n=>n.children?.some(c=>c.id===t.id)),node=nodes.find(n=>n.id===t.id);
+    const parent=nodes.find(n=>n.children?.some(c=>c.id===id)),node=nodes.find(n=>n.id===id);
     const sisters=parent?.children??reading.derivationStages[stage].workspaceForest;
-    const at=sisters.findIndex(n=>n.id===t.id);
+    const at=sisters.findIndex(n=>n.id===id);
     const next=event.key==='ArrowUp'?parent:event.key==='ArrowDown'?node?.children?.[0]:sisters[at+(event.key==='ArrowRight'?1:-1)];
     event.preventDefault();event.stopPropagation();
-    if(next?.id&&visible.has(next.id))show({kind:'node',id:next.id,word:false,stage});
+    if(next?.id&&visible.has(next.id))to(next.id);
   }
+  const more='.ann-tools [aria-label="More edits"]';
   switch(panel?.kind) {
     case 'more':
-      grown=branches('More edits',[
-        {name:'Nodes and relations',act:page('browse')},
-        {name:'Stage record',act:page('record')},
-        {name:'Name analysis',act:page('name')},
-        {name:'Version history',act:page('history')},
-        {name:'Edit source',detail:'JSON',act:()=>show({kind:'source',scope:{stage,field:'all'}})},
-      ],{trigger:'.ann-tools [aria-expanded=true]',message:undefined});break;
+      pop=<Pop key="more" host={host} trigger={more} label="More edits" className="ann-menu"><ul className="ann-list">{([
+        ...(someNotes?[['Hide notes',hideNotes] as const]:[]),
+        ...(lostNotes&&a.notes.length?[['Show notes',showNotes] as const]:[]),
+        ...(shownRelations.length?[['Hide relations',()=>hide(shownRelations,true)] as const]:[]),
+        ...(hiddenRelations.length?[['Show relations',()=>hide(hiddenRelations,false)] as const]:[]),
+        ['Name analysis',()=>show({kind:'name'})],
+        ['Version history',()=>{show({kind:'history'});overlook();}],
+        ['Edit JSON',()=>show({kind:'source',stage})],
+      ] as const).map(([name,act])=><li key={name}><button type="button" data-row onClick={act}>{name}</button></li>)}</ul></Pop>;break;
     case 'choose':
-      grown=branches('Select a relation',panel.choices.map(t=>({name:title(t),act:()=>show(t,point)})));break;
+      strip=actions('Select a relation',panel.choices.map(t=>({name:title(t),act:()=>show(t,point)})));break;
     case 'node': {
       const t=panel,folded=!!a.folded?.includes(t.id);
       const phrase=!t.word&&!!nodeAt(reading,t.stage,t.id)?.children?.length;
-      const act=folded?'Remove triangle':'Triangle';
-      grown=branches(title(t),[
-        {name:t.word?'Replace word':'Rename',keys:'Enter',act:()=>show({kind:'rename',target:t},point)},
-        {name:'Add note',label:'Add a note here',keys:'n',act:()=>{
-          const root=surface(host),box=root&&anchorOf(root,undefined,point);
-          if(root&&box)startNote(treePoint(root,box.x,box.y),t.id);
-        }},
-        {name:'Add relation',label:'Add a relation',keys:'r',act:()=>show({kind:'gallery',target:t},point)},
-        ...(phrase?[{name:act,keys:'t',hint:folded?'Show the branches inside':'Draw this phrase as a triangle',
+      const act=folded?'Remove triangle':'Triangle',open=phrase&&!folded&&mustStayOpen(reading,t.id,steps);
+      strip=actions(title(t),[
+        {name:t.word?'Replace':'Rename',label:t.word?'Replace word':'Rename',keys:'Enter',act:()=>show({kind:'rename',target:t},point)},
+        {name:'Relation',label:'Add a relation',keys:'r',act:()=>{anchor(point);draw([t.id]);}},
+        ...(phrase?[{name:folded?'Open':act,label:act,keys:'t',off:open,hint:open?'Can’t draw a triangle over a movement.':undefined,
           act:()=>say(attempt(()=>foldPhrase(reading,t.id,steps),act+' '+title(t),{where:here}))}]:[]),
-      ],{onKeyDown:event=>walk(event,t)});break;
+        {name:'Note',label:'Add a note here',keys:'n',act:()=>{
+          const root=surface(host),box=root&&anchorOf(root,undefined,point);
+          if(!root||!box)return;
+          const at=treePoint(root,box.x,box.y);
+          startNote(at,{...at,node:t.id});
+        }},
+      ],{onKeyDown:event=>walk(event,t.id,id=>show({kind:'node',id,word:false,stage}))});break;
     }
     case 'relation': {
       const t=panel,claim=reading.derivationStages[t.stage]?.relations[t.index];
       if(!claim)break;
-      const off=isHidden(t.stage,t.index),name=relationName(claim);
+      const off=isHidden(t.stage,t.index),name=relationName(claim),turned=reversed(claim);
       const played=steps.findIndex(s=>s.replayRelationIdentity?.stageIndex===t.stage && s.replayRelationIdentity.relationIndex===t.index)<=frame;
-      grown=branches(name,[
+      strip=actions(name,[
         ...(plaqueRows(claim)?[{name:'Edit',label:'Edit '+name,keys:'Enter',act:()=>show({kind:'values',target:t},point)}]:[]),
+        ...(turned?[{name:'Reverse',label:'Reverse '+name,keys:'x',act:()=>say(attempt(()=>replaceRelation(reading,t.stage,t.index,turned),'Reverse '+name,{where:here,then:t}))}]:[]),
         {name:off?'Show':'Hide',label:(off?'Show ':'Hide ')+name,keys:'h',act:()=>hide([{stage:t.stage,relation:t.index}],!off)},
         {name:'Remove',label:'Remove '+name,keys:'Delete Backspace',act:()=>say(attempt(()=>replaceRelation(reading,t.stage,t.index),'Remove '+name,
           {where:played?Math.max(0,frame-1):frame}))},
@@ -440,8 +586,7 @@ export default function AnnotatedReplay({visit,index,step,paused,exitGuard,onSte
     }
     case 'values': {
       const t=panel.target,claim=reading.derivationStages[t.stage].relations[t.index],name=relationName(claim);
-      const rows=plaqueRows(claim)??[];
-      lens=<PlaqueLens key={t.stage+':'+t.index} host={host} title={name} rows={rows} point={point} fixed={claim.relation==='ThetaAssignment'&&!claim.values}
+      lens=<PlaqueLens key={t.stage+':'+t.index} host={host} title={name} rows={plaqueRows(claim)??[]} point={point} about={endsOf(claim)} fixed={claim.relation==='ThetaAssignment'&&!claim.values}
         leave={()=>show(null)} keep={edited=>attempt(()=>replaceRelation(reading,t.stage,t.index,withRows(claim,edited)),'Edit '+name)}/>;break;
     }
     case 'rename': {
@@ -449,55 +594,50 @@ export default function AnnotatedReplay({visit,index,step,paused,exitGuard,onSte
       lens=<LabelLens key={t.id+field} host={host} name={t.word?'Word':'Label'} initial={nodeAt(reading,t.stage,t.id)![field]??''}
         leave={()=>show(null)} keep={text=>say(attempt(()=>renameNode(reading,t.stage,t.id,field,text,steps),name),t)}/>;break;
     }
-    case 'note':
-      lens=<NoteLens key={panel.note.id} host={host} note={panel.note} leave={()=>show(null)} keep={text=>finishNote(panel.note,text)}/>;break;
-    case 'gallery':
-      sheet=<Catalogue target={title(panel.target)} close={close} choose={recipe=>
-        participants({kind:'compose',recipe,target:panel.target,ids:[]},[panel.target.id])}/>;break;
-    case 'compose': {
-      const {recipe,ids,flipped}=panel;
-      sheet=<Participants recipe={recipe} ids={ids} flipped={!!flipped} close={close} flip={()=>setPanel({...panel,flipped:!flipped})}
-        available={nodesOf(reading.derivationStages[stage]).filter(n=>n.id&&visible.has(n.id))} select={next=>participants(panel,next)}/>;
-      if(recipe.fields&&ids.length===recipe.roles.length)
-        lens=<PlaqueLens key={recipe.relation} host={host} title={recipe.title} point={point} examples={recipe.examples}
-          rows={recipe.fields.map(key=>({key,value:recipe.initial?.[key]??''}))} fixed={recipe.relation==='ThetaAssignment'}
-          leave={()=>show(null)} keep={rows=>relate(recipe,flipped?[...ids].reverse():ids,rows)}/>;
+    case 'note': {
+      const {note,pin}=panel;
+      lens=<NoteLens key={note.id} host={host} note={note} pin={pin} leave={()=>show(null)} keep={text=>finishNote(note,text,pin)}/>;break;
+    }
+    case 'relate': {
+      const {ids,recipe,held}=panel;
+      if(!recipe)pop=<RelationPicker host={host} ids={ids} point={point} leave={close} look={next=>sketch(next,ids)} choose={next=>draw(ids,next)}/>;
+      else if(asking)pop=<Thread key={ids.length} host={host} ids={ids} role={asking} held={held} onKeyDown={event=>{
+        if(event.key==='Enter'&&held&&!ids.includes(held)){event.preventDefault();event.stopPropagation();draw([...ids,held],recipe);}
+        else walk(event,held??ids.at(-1)!,id=>setPanel({...panel,held:id}));
+      }}/>;
+      else lens=<PlaqueLens key={recipe.relation} drawing about={ids} host={host} title={recipe.title} point={point} examples={recipe.examples}
+        rows={recipe.fields!.map(key=>({key,value:recipe.initial?.[key]??''}))} fixed={recipe.relation==='ThetaAssignment'}
+        leave={()=>show(null)} keep={rows=>relate(recipe,ids,rows)}/>;
       break;
     }
-    case 'browse':
-      sheet=<Contents reading={reading} stage={stage} visible={visible} steps={steps.slice(0,frame+1)} pick={target=>show(target)}
-        hide={(relations,hidden)=>hide(relations,hidden,{kind:'browse'})} close={close}/>;break;
-    case 'notes':
-      sheet=<Notes reading={reading} close={close} change={(notes,hidden)=>changeNotes(notes,hidden,{kind:'notes'})}
-        open={note=>show({kind:'selected',id:note.id})}/>;break;
     case 'name':
-      sheet=<Page title="Name analysis" context={multiple?'Analysis '+(index+1):undefined} close={close}>
-        <p className="ann-name"><InPlace label={multiple?'Analysis '+(index+1):'Analysis name'} text={a.name??''} placeholder="Untitled" start limit={80} save={name=>{
+      pop=<Pop key="name" host={host} trigger={more} label="Name analysis" className="ann-naming">
+        <InPlace label={multiple?'Analysis '+(index+1):'Analysis name'} text={a.name??''} placeholder="Name this analysis" start limit={80} save={name=>{
           const {name:_prior,...fields}=a;
           say(write({...reading,annotation:name?{...fields,name}:fields},'Name analysis'));
-        }}/><small dir="auto">{base.sentence}</small></p>
-      </Page>;break;
+        }}/></Pop>;break;
     case 'history':
-      sheet=<History base={base} preview={previewScene} close={close}
-        name={version=>say(write(reading,'Name version',{version,then:{kind:'history'}}))}
-        restore={candidate=>say(write(candidate.reading,'Restore version',{where:candidate.start}))}/>;break;
+      pop=<Pop key="history" host={host} trigger={more} label="Version history" className="ann-history">
+        <History base={base} preview={next=>next?previewScene(next):unpreview()}
+          name={version=>say(write(reading,'Name version',{version,then:{kind:'history'}}))}
+          restore={candidate=>say(write(candidate.reading,'Restore version',{where:candidate.start}))}/></Pop>;break;
   }
   // The statement heads the Stage record, which is written where it is read.
   const shownStage=preview?.replay.playbackSteps[preview.start]?.replayFrameIndex??stage;
-  const record=(start=false)=><InPlace key={shownStage} label="Stage record" text={reading.derivationStages[shownStage].stageRecord} start={start} limit={16000}
-    save={value=>say(attempt(()=>editRecord(reading,shownStage,value),'Edit Stage record'))}/>;
+  const record=<><PenLine className="ann-nib" size={11} aria-hidden="true"/><InPlace key={shownStage} label="Stage record" text={reading.derivationStages[shownStage].stageRecord} limit={16000}
+    save={value=>say(attempt(()=>editRecord(reading,shownStage,value),'Edit Stage record'))}/></>;
   // Multiple analyses have their own picker above Replay. At narrow
   // widths the editing tools share the existing playback row instead.
   const insetTools=crowded&&!wide;
-  const tools=editing?controls:<div className="ann-tools"><Tool name="Edit copy" text="Edit copy" action={toggle} icon={<PenIcon/>}/></div>;
-  const zoomButton=<button type="button" className="ann-zoom ann-icon" onClick={zoomIn}
-    title="Zoom to selection" aria-label="Zoom to selection"><ZoomIn size={16}/></button>;
-  const alone=!grown&&!lens&&problem;
-  return <div ref={host} className="ann" data-editing={editing||undefined} data-aside={wide||undefined} data-writing={panel?.kind==='rename'?'label':panel?.kind==='values'?'plaque':undefined}
-    data-compact={insetTools||undefined} data-placing={placing||aiming||panel?.kind==='compose'||undefined} data-pen={placing||aiming||undefined} data-pending={busy||undefined}
+  const tools=editing?controls:<div className="ann-tools">{!!a.notes.length&&<Tool name={someNotes?'Hide notes':'Show notes'} text="Notes" action={someNotes?hideNotes:showNotes} icon={someNotes?<Eye size={16}/>:<EyeOff size={16}/>}/>}
+    <Tool name="Edit copy" text="Edit copy" action={toggle} icon={<PenIcon/>}/></div>;
+  const alone=!strip&&!lens&&problem;
+  return <div ref={host} className="ann" data-editing={editing||undefined} data-aside={wide||undefined} data-writing={panel?.kind==='rename'?'label':undefined}
+    data-compact={insetTools||undefined} data-placing={placing||aiming||!!asking||!!pull||undefined} data-pending={busy||undefined}
     onPointerDownCapture={start} onClickCapture={clickTree}
     onTouchStartCapture={event=>{
-      if(editing && noteAt(event.target as Element,event.changedTouches[0]))event.stopPropagation();
+      const touch=event.changedTouches[0];
+      if(editing && (noteAt(event.target as Element,touch) || panel?.kind==='node'&&heldNode(touch)===panel.id))event.stopPropagation();
     }}
     onKeyDownCapture={event=>{
       if((dirty||busy) && (event.key==='ArrowRight'||event.key==='ArrowLeft') &&
@@ -510,38 +650,32 @@ export default function AnnotatedReplay({visit,index,step,paused,exitGuard,onSte
           sentence={view.sentence} inputTokens={view.inputTokens} sentenceCheck={view.reading.sentenceCheck}
           annotation={annotation} editingCopy={editing} inspectRef={inspect} derivationStages={view.stages}
           desk={{
-            controls:insetTools?<>{!editing&&notesButton}{tools}</>:panel?.kind==='node'?zoomButton:undefined,
-            sheet,
-            record:editing&&!preview?record():undefined,
-            details:panel?.kind==='record'?<>
-              <p className="serif italic text-[14px] sm:text-[18px] leading-snug sm:leading-tight text-emerald-300/90">{reading.derivationStages[stage].statement}</p>
-              <p className="text-[13px] leading-[1.5] text-white/85 whitespace-pre-line">
-                <span className="font-semibold text-emerald-300 mr-1.5">Stage record</span>{record(true)}</p>
-            </>:undefined,
+            controls:insetTools?tools:undefined,
+            record:editing&&!preview?record:undefined,
           }}/>
       </ViewErrorBoundary>
     </div>
     {!paused&&<>
-      {pickTarget&&!lens&&<Selection host={host}/>}
-      {panel?.kind==='compose'&&panel.ids.slice(1).map(id=><Selection key={id} host={host} participant={id}/>)}
-      {!wide&&(!insetTools||editing)&&<div className="ann-bar">
-        {notesButton}{insetTools?panel?.kind==='node'&&zoomButton:tools}
+      {pickTarget&&!lens&&!drawn&&<Selection host={host}/>}
+      {panel?.kind==='relate'&&!lens&&panel.ids.map((id,i)=><Selection key={id} host={host} participant={id} role={panel.recipe?.roles[i]}/>)}
+      {pull&&<><Selection host={host} participant={pull}/><Thread host={host} ids={[pull]}/></>}
+      {!wide&&<div className="ann-bar">
+        {(placing||aiming||asking)?<p role="status">{asking?'Choose the '+asking:(touch()?'Tap ':'Click ')+(aiming?'its new end':'anywhere')}</p>:
+          editing&&!panel&&!a.past.length&&!a.future.length&&<p className="ann-start">Tap any part of the tree</p>}
+        {!insetTools&&tools}
       </div>}
-      {wide&&<aside className="ann-aside"><section aria-label="Edit source" className="ann-card">
-        <header><Tool name="Close" action={close} icon={<X size={17}/>}/></header>
-        <Source base={base} initial={panel.scope} preview={previewScene} pick={pick}
+      {wide&&<aside className="ann-aside" aria-label="Edit JSON">
+        <Source base={base} initial={panel.stage} preview={previewScene} pick={pick} look={lookAt} close={close}
           markDirty={markDirty} apply={candidate=>say(write(candidate.reading,'Edit source',{where:candidate.start}))}/>
         {problem&&<p role="alert">{problem}</p>}
-      </section></aside>}
-      {grown}{lens}
-      {(placing||aiming)&&<PenInHand host={host}/>}
-      {(placing||aiming)&&<p role="status" className="sr-only">{aiming?'Choose where the note points.':'Tap the tree to place a note.'}</p>}
+      </aside>}
+      {strip}{lens}{pop}
       {editing&&visibleNote&&atFrame(visibleNote,active)&&!aiming&&<>
         <Handles host={host} note={visibleNote} begin={(event,mode)=>begin(event,visibleNote,mode)}
           aim={()=>show({kind:'aim',id:visibleNote.id})}/>
-        {!draft&&selected&&branches('Note',[
+        {!draft&&selected&&actions('Note',[
           {name:'Edit',label:'Edit note',keys:'Enter',act:()=>show({kind:'note',note:selected},selected)},
-          {name:selected.single?'Keep on':'This frame only',hint:selected.single?'Show it on the frames that follow as well':undefined,keys:'f',act:()=>{
+          {name:selected.single?'Keep on':'This frame',label:selected.single?'Keep on':'This frame only',hint:selected.single?'Show it on the frames that follow as well':'Show it on this frame only',keys:'f',act:()=>{
             const {single,...rest}=selected;
             moveNote(single?rest:{...rest,single:true});
           }},

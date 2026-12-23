@@ -24,6 +24,10 @@ export type AutoCameraState = TreeCameraState & {
   completed: boolean;
   /** The app controls the fit avoided (see CameraFitGeometry `controls`). */
   controls?: CameraControlBounds;
+  /** See CameraSession `edition`. */
+  edition?: object;
+  /** How far across the canvas the drawing has reached through its editions. */
+  reached?: { left: number; right: number; top: number; bottom: number };
 };
 
 /** Space the app's own controls take from the tree canvas: the sentence console,
@@ -54,6 +58,8 @@ export interface CameraSession {
   svgRef: { current: SVGSVGElement | null };
   reportViewError: (error: unknown) => void;
   manualCameraRef: { current: TreeCameraState | null };
+  /** The edition of a copy being edited: a new one leaves the reader's view where it is. */
+  edition?: object;
 }
 
 /** The tree layer's screen matrix under `deferred`, the pose the camera is

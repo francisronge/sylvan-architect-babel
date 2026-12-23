@@ -1,4 +1,5 @@
-import { memo, useLayoutEffect, useRef, type RefObject, type ReactNode } from 'react';
+import { memo, useLayoutEffect, useRef, type CSSProperties, type RefObject, type ReactNode } from 'react';
+import type { Place } from './json.ts';
 
 // Only the paint is synthetic. The editable value, IME, selection, caret,
 // clipboard and undo stack all belong to one ordinary textarea.
@@ -25,23 +26,33 @@ const JsonInk=memo(function JsonInk({value}:{value:string}) {
   </div>;
 });
 
-export function SourceText({input,plain,value,invalid,change,submit}:{
-  input:RefObject<HTMLTextAreaElement|null>;plain:boolean;value:string;invalid:boolean;
-  change:(next:string)=>void;submit:()=>void;
+export function SourceText({input,value,invalid,here,fault,change,move,submit}:{
+  input:RefObject<HTMLTextAreaElement|null>;value:string;invalid:boolean;here?:Place;fault?:number;
+  change:(next:string,caret:number)=>void;move:(caret:number)=>void;submit:()=>void;
 }) {
   const shell=useRef<HTMLDivElement>(null);
   function sync() {
-    const area=input.current;
-    const box=shell.current;
-    if(!area||!box||plain)return;
+    const area=input.current,box=shell.current;
+    if(!area||!box)return;
     box.style.setProperty('--scroll-x',-area.scrollLeft+'px');
     box.style.setProperty('--scroll-y',-area.scrollTop+'px');
+    // The text fades on whichever sides it goes on.
+    const {scrollLeft:x,scrollTop:y}=area,on=(more:boolean)=>more?'1':'0';
+    box.style.setProperty('--on-left',on(x>1));
+    box.style.setProperty('--on-right',on(x+area.clientWidth<area.scrollWidth-1));
+    box.style.setProperty('--on-top',on(y>1));
+    box.style.setProperty('--on-bottom',on(y+area.clientHeight<area.scrollHeight-1));
   }
   useLayoutEffect(sync);
-  return <div ref={shell} className={plain?'ann-prose':'ann-code'}>
-    {!plain&&<JsonInk value={value}/>}
-    <textarea ref={input} aria-label={plain?'Stage text':'Source JSON'} dir={plain?'auto':'ltr'}
-      value={value} onChange={e=>change(e.target.value)} onScroll={sync} wrap={plain?'soft':'off'}
+  const lines=(end:number)=>value.slice(0,end).split('\n').length;
+  const from=here&&lines(here.start);
+  return <div ref={shell} className="ann-code">
+    {here&&<div className="ann-here" style={{'--from':from!-1,'--lines':lines(here.end)-from!+1} as CSSProperties}/>}
+    {fault&&<div className="ann-here ann-fault" style={{'--from':fault-1,'--lines':1} as CSSProperties}/>}
+    <JsonInk value={value}/>
+    <textarea ref={input} aria-label="Stage JSON" dir="ltr"
+      value={value} onChange={e=>change(e.target.value,e.target.selectionStart)} onScroll={sync} wrap="off"
+      onSelect={e=>{if(document.activeElement===e.currentTarget)move(e.currentTarget.selectionStart);}}
       autoCapitalize="none" autoCorrect="off" spellCheck={false} aria-invalid={invalid}
       onKeyDown={e=>{
         if((e.metaKey||e.ctrlKey)&&e.key==='Enter'&&!e.nativeEvent.isComposing){e.preventDefault();submit();}

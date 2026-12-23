@@ -93,6 +93,7 @@ interface FrameCamera extends Pick<CameraSession,
   | 'derivationStagesSignature'
   | 'autoCameraRef'
   | 'fitRevision'
+  | 'edition'
 > {
   zoomBehavior: CameraSession['zoom'];
 }
@@ -157,7 +158,7 @@ export function drawTreeFrame({ layout, replay, relations, camera, lifecycle }: 
     measurePlaqueText,
     stepLabelRuns
   } = relations;
-  const { zoomBehavior, cameraAnimationRef, manualCameraRef, data, derivationStagesSignature, autoCameraRef, fitRevision } = camera;
+  const { zoomBehavior, cameraAnimationRef, manualCameraRef, data, derivationStagesSignature, autoCameraRef, fitRevision, edition } = camera;
   const {
     svgRef,
     containerRef,
@@ -377,7 +378,8 @@ export function drawTreeFrame({ layout, replay, relations, camera, lifecycle }: 
         activeStepIndex,
         svgRef,
         reportViewError,
-        manualCameraRef
+        manualCameraRef,
+        edition
       }, layout: {
         relationRenderPlan,
         activeDerivationFrameIndex,
