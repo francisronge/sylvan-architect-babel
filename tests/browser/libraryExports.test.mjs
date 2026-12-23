@@ -345,14 +345,14 @@ test('the downloaded Replay preserves its steps, moving camera and selected prin
     const starts=[];
     for(let i=0;i<count;i++){
       const {image}=await decoder.decode({frameIndex:i});
-      if(time%1_000_000===0)starts.push(time/1_000_000);
+      if(time%1_300_000===0)starts.push(time/1_300_000);
       time+=image.duration;
       image.close();
     }
     decoder.close();
     return {starts,time,count};
   },gif.toString('base64'));
-  assert.equal(info.time,18_000_000);
+  assert.equal(info.time,18*1_300_000);
   assert.deepEqual(info.starts,Array.from({length:17},(_,i)=>i));
   assert.ok(info.count>17,'adjacent stages retain the painted camera glide');
   const {Input,MP4,BufferSource}=await import('mediabunny');
@@ -361,7 +361,7 @@ test('the downloaded Replay preserves its steps, moving camera and selected prin
     const track=await movie.getPrimaryVideoTrack();
     assert.equal(await track.getDisplayWidth(),1920);
     assert.equal(await track.getDisplayHeight(),1080);
-    assert.equal(await movie.computeDuration(),18);
+    assert.equal(await movie.computeDuration(),23.4);
     assert.equal((await track.computePacketStats()).packetCount,info.count);
   }finally{movie.dispose();}
   assert.equal(downloads.length,3);

@@ -1112,7 +1112,10 @@ an unseen successor fork, and consistent retained daughter offsets. An internal
 parent must not borrow this position: doing so would change its incoming branch
 or its spacing from sisters. Stage and cross-stage reservations use the same rule.
 
-Automatic camera changes between adjacent Replay steps interpolate over 360 ms.
+Automatic camera changes between adjacent Replay steps interpolate over 620 ms.
+On Next, marks that were not on screen fade in, marks that change emphasis ease to
+their new ink, and a new movement path is drawn from its source, all inside that
+glide (`components/stepEntrance.ts`). Only opacity and a passing mask change.
 They start at the currently painted transform, can be interrupted by another step,
 and yield immediately to manual pan or zoom. Reduced-motion preferences use an
 immediate fit. Structural micro-steps still share one authored-stage fit. Only the
