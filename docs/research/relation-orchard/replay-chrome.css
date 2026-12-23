@@ -582,6 +582,9 @@ Constrain images and videos to the parent width and preserve their intrinsic asp
 :where(.babel-render-mount) .static {
   position: static;
 }
+:where(.babel-render-mount) .\!fixed {
+  position: fixed !important;
+}
 :where(.babel-render-mount) .fixed {
   position: fixed;
 }
@@ -601,9 +604,6 @@ Constrain images and videos to the parent width and preserve their intrinsic asp
   top: 0px;
   bottom: 0px;
 }
-:where(.babel-render-mount) .bottom-12 {
-  bottom: 3rem;
-}
 :where(.babel-render-mount) .bottom-6 {
   bottom: 1.5rem;
 }
@@ -613,9 +613,6 @@ Constrain images and videos to the parent width and preserve their intrinsic asp
 :where(.babel-render-mount) .left-1\/2 {
   left: 50%;
 }
-:where(.babel-render-mount) .left-5 {
-  left: 1.25rem;
-}
 :where(.babel-render-mount) .right-8 {
   right: 2rem;
 }
@@ -624,9 +621,6 @@ Constrain images and videos to the parent width and preserve their intrinsic asp
 }
 :where(.babel-render-mount) .top-1\/2 {
   top: 50%;
-}
-:where(.babel-render-mount) .top-5 {
-  top: 1.25rem;
 }
 :where(.babel-render-mount) .top-6 {
   top: 1.5rem;

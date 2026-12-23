@@ -49,7 +49,8 @@ export function createFittedCamera({ session, layout }: { session: CameraSession
     activeStepIndex,
     svgRef,
     reportViewError,
-    manualCameraRef
+    manualCameraRef,
+    holdsView
   } = session;
   const {
     stagePlaqueContainmentBounds,
@@ -107,6 +108,22 @@ export function createFittedCamera({ session, layout }: { session: CameraSession
     }
     const previousFit = autoCameraRef.current;
     const step = activeStepIndex - (previousFit?.stepIndex ?? NaN);
+    // An edit redraws the analysis under the reader's hand, so the syntax both
+    // drawings share stays where it stood. The view follows only a change that
+    // would otherwise be painted off the canvas.
+    const edited = holdsView && previousFit && previousFit.fitRevision === fitRevision
+      && previousFit.width === containerWidth && previousFit.height === containerHeight
+      && (previousFit.data !== data || previousFit.signature !== derivationStagesSignature) ? previousFit : null;
+    const heldPose = (pose: d3.ZoomTransform) => {
+      const carried = carryCamera(pose, edited!.paintedNodes, paintedNodes);
+      return d3.zoomIdentity.translate(carried.x, carried.y).scale(carried.k);
+    };
+    if (edited) {
+      const held = heldPose(edited.transform);
+      const kept = stageFitContainmentBounds ? containCamera(held, stageFitContainmentBounds,
+        { left: Math.min(fitLeft, 12), right: containerWidth - 12, top: Math.min(fitTop, 12), bottom: containerHeight - 12 }) : held;
+      fitted = d3.zoomIdentity.translate(kept.x, kept.y).scale(kept.k);
+    }
     // Keep the accepted pose, under the containment rule, when the same step
     // repaints (font and geometry refinements), on Next, and on Prev within one
     // stage, so a stage keeps one camera in both directions. Prev out of the
@@ -141,6 +158,10 @@ export function createFittedCamera({ session, layout }: { session: CameraSession
       x: (fitLeft - fitted.x) / fitted.k, y: (fitTop - fitted.y) / fitted.k,
       width: (fitRight - fitLeft) / fitted.k, height: (fitBottom - fitTop) / fitted.k
     });
+    if (edited && manualCameraRef.current?.data === edited.data && manualCameraRef.current.signature === edited.signature) {
+      manualCameraRef.current = { ...manualCameraRef.current, data, signature: derivationStagesSignature,
+        transform: heldPose(manualCameraRef.current.transform) };
+    }
     const manual = manualCameraRef.current;
     if (manual?.data === data && manual.signature === derivationStagesSignature) {
       const live = liveViewportSize(svgRef.current, { width: containerWidth, height: containerHeight });

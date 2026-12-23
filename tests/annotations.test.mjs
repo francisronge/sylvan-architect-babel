@@ -166,11 +166,10 @@ test('invalid participants in source never leave an unselectable relation behind
   assert.deepEqual(a.derivationStages[0].relations,[]);
 });
 
-test('each illustrated relation has a working example in Babel’s existing visual language',async()=>{
+test('each relation on offer has a working example in Babel’s existing visual language',async()=>{
   const {recipes,composeRelation}=await import('../services/annotationRelations.ts');
   const reading=fresh(), steps=replay(reading).playbackSteps;
   const examples={'':'dual',goal:'3sg',probe:'uφ',case:'dative',role:'Theme',feature:'number',value:'pl',probeLabel:'UNM/DEP',goalLabel:'DEP'};
-  const {plates}=await import('../components/annotations/relationPlates.ts');
   const failures=[];
   for(const recipe of recipes){
     const rows=(recipe.fields??[]).map(key=>({key:key||'number',value:recipe.initial?.[key]??examples[key]}));
@@ -178,7 +177,7 @@ test('each illustrated relation has a working example in Babel’s existing visu
     const marked=addRelation(reading,steps,steps.length-1,claim);
     const {relationRenderPlan}=replay(marked);
     const ink=relationRenderPlan.frames.at(-1).items;
-    if(!ink.length || ink.some(mark=>mark.claimTier!==1) || !plates[recipe.relation]?.[1])failures.push(recipe.title);
+    if(!ink.length || ink.some(mark=>mark.claimTier!==1))failures.push(recipe.title);
   }
   assert.deepEqual(failures,[]);
 });

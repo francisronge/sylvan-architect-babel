@@ -10,6 +10,8 @@
   --mono: 'JetBrains Mono',monospace;
   --fine: 600 13px/1.35 'Quicksand', sans-serif;
   --side: clamp(340px,37%,590px);
+  --slip: #04150ff7;
+  --edge: #c4edd826;
   position: absolute;
   inset: 0;
   container: editor / size;
@@ -32,24 +34,39 @@
 .ann[data-editing] [data-tree-note] {cursor:grab}
 .ann[data-placing] [data-babel-tree],.ann[data-placing] [data-babel-tree] * {cursor:crosshair!important}
 .ann[data-pending] {cursor:progress}
-.ann[data-pending] :is(.ann-float,.ann-page) {pointer-events:none}
+.ann[data-pending] :is(.ann-strip,.ann-pop) {pointer-events:none}
 .ann :is(.derivation-slider,.babel-replay-controls>button)[inert] {opacity:.45}
 /* What is being written stands in the lens. */
 .ann[data-writing=label] .node-group[data-edit-selected] text {opacity:0}
 .ann-selection {pointer-events:none;position:absolute;z-index:11;border:1px solid #bca16c;border-radius:999px}
 .ann-selection[data-shape=plaque] {border-radius:7px}
 .ann .ann-selection[hidden] {display:none}
+/* What the node is in the relation being drawn. */
+.ann .ann-selection[data-role]::after,.ann .ann-thread span {
+  position:absolute;left:50%;top:100%;translate:-50% 1px;padding:0 4px;font:italic 400 13px/1.25 var(--serif);color:var(--gold);white-space:nowrap;
+  text-shadow:0 0 3px #03110c,0 0 3px #03110c,0 0 2px #03110c;
+}
+.ann-selection[data-role]::after {content:attr(data-role)}
+.ann-thread {position:absolute;inset:0;z-index:12;pointer-events:none;outline:none;overflow:hidden}
+.ann-thread svg {position:absolute;inset:0;width:100%;height:100%}
+.ann-thread path {fill:none;stroke:var(--gold);stroke-width:1.3;stroke-dasharray:1 4;stroke-linecap:round}
+.ann-thread[data-over=node] path {stroke-dasharray:none}
+.ann-thread rect {fill:#d6b47914;stroke:var(--gold);stroke-width:1.2}
 
 /* The tools. */
-.ann-bar {position:absolute;z-index:45;display:flex;align-items:center;gap:6px;right:22px;top:15px}
-.ann-tools {display:flex;align-items:center;gap:2px}
-.ann :is(.ann-tools button,.ann-notes-toggle) {
-  position:relative;display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:38px;padding:0 9px;
-  font:400 17px/1.1 var(--serif);color:var(--ink);white-space:nowrap;border-radius:7px;transition:color .15s;
+.ann-bar {position:absolute;z-index:45;display:flex;align-items:center;gap:6px;right:18px;top:12px}
+.ann-bar>p {margin:0 6px 0 0;font:italic 400 15px/1.2 var(--serif);color:var(--gold)}
+/* On a phone the whole tree is too small to look like something to touch. */
+.ann-bar>.ann-start {display:none}
+@media (pointer:coarse) {.ann:not([data-compact]) .ann-bar>.ann-start {display:block}}
+.ann-tools {display:flex;align-items:center;gap:1px}
+.ann .ann-tools button {
+  position:relative;display:inline-flex;align-items:center;justify-content:center;gap:5px;min-height:34px;padding:0 8px;
+  font:400 15.5px/1.1 var(--serif);color:var(--ink);white-space:nowrap;border-radius:7px;transition:color .15s;
 }
-.ann .ann-tools button.ann-icon {width:36px;padding:0;color:#b9dccc}
+.ann .ann-tools button.ann-icon {width:33px;padding:0;color:#b9dccc}
 .ann .ann-tools button.ann-primary {color:#a1eac9;gap:5px}
-.ann :is(.ann-tools button,.ann-notes-toggle):enabled:hover {color:#fff}
+.ann .ann-tools button:enabled:hover {color:#fff}
 .ann .ann-tools button.ann-icon:enabled:hover {color:var(--gold)}
 .ann-leaf {fill:var(--leaf);transition:fill .15s}
 .ann-bud {fill:var(--bark);transition:fill .15s}
@@ -57,88 +74,149 @@
 .ann-shoot {transition:rotate .3s cubic-bezier(.3,1.7,.5,1)}
 .ann button:enabled:active .ann-shoot {rotate:-14deg}
 .ann button[aria-label=Redo]:enabled:active .ann-shoot {rotate:14deg}
-.ann-notes-toggle span {font:600 12px/1 'Quicksand',sans-serif;color:var(--leaf);font-variant-numeric:tabular-nums}
 /* A stroke of ink under whatever is in use. */
-.ann :is(.ann-tools button,.ann-notes-toggle)::after {
+.ann .ann-tools button::after {
   content:"";position:absolute;inset:auto 7px 3px;height:1.5px;border-radius:2px;background:linear-gradient(90deg,var(--gold),#d6b47900 );
   scale:0 1;transform-origin:0 50%;transition:scale .28s ease-out;
 }
-.ann .ann-notes-toggle[aria-expanded=true]::after,.ann .ann-tools [aria-pressed=true]::after {scale:1}
-.ann :is(.ann-tools button,.ann-notes-toggle)[aria-pressed=true] {color:var(--gold)}
-.ann-pen,.ann-pen-in-hand {background:url(/library/pen.webp) 50% 100%/100% auto no-repeat}
-.ann-pen {width:9px;height:31px;rotate:42deg;margin:0 7px 0 8px;border-radius:3px 3px 0 0;transition:translate .2s ease-out,opacity .15s;
-  mask-image:linear-gradient(transparent,#000 6px)}
-.ann button:hover>.ann-pen {translate:2px -3px}
-.ann button[aria-pressed=true]>.ann-pen {opacity:.16}
-.ann-pen-in-hand {
-  position:fixed;left:0;top:0;z-index:70;width:16px;height:160px;margin:-160px 0 0 -8px;pointer-events:none;
-  transform-origin:50% 100%;rotate:42deg;transition:opacity .15s;filter:drop-shadow(5px 5px 4px #0009);
-  animation:ann-lift .3s ease-out;
+.ann .ann-tools :is([aria-expanded=true],[aria-pressed=true])::after {scale:1}
+.ann .ann-tools button[aria-pressed=true] {color:var(--gold)}
+/* A tree brought close passes behind the tools without running into them. */
+.ann .ann-tools::before {
+  content:"";position:absolute;z-index:-1;inset:-3px -6px 0 -8px;pointer-events:none;
+  background:#03120d;filter:blur(7px);border-radius:12px;
 }
-.ann-pen-in-hand:not([data-held]) {transition:none}
-.ann-pen-in-hand[data-off] {opacity:0}
-@keyframes ann-lift {from {opacity:0;scale:.35}}
-@media (pointer:fine) {
-  .ann[data-pen] [data-babel-tree],.ann[data-pen] [data-babel-tree] * {cursor:none!important}
+.ann-pen {
+  width:8px;height:27px;rotate:42deg;margin:0 6px 0 7px;border-radius:3px 3px 0 0;background:url(/library/pen.webp) 50% 100%/100% auto no-repeat;
+  transition:translate .2s ease-out;mask-image:linear-gradient(transparent,#000 6px);
 }
-@media (pointer:coarse) {.ann-pen-in-hand {display:none}}
-.ann :is(.ann-bar,.babel-replay-controls)>.ann-zoom {display:grid;place-items:center;width:40px;height:40px;border-radius:9px;color:#ffffffbf}
-.ann :is(.ann-bar,.babel-replay-controls)>.ann-zoom:hover {color:#fff}
+.ann button:is(:hover,[aria-pressed=true])>.ann-pen {translate:2px -3px}
 .ann-problem {
-  position:absolute;z-index:45;top:58px;right:24px;display:flex;align-items:center;gap:4px;max-width:min(330px,100% - 32px);
+  position:absolute;z-index:45;top:50px;right:20px;display:flex;align-items:center;gap:4px;max-width:min(330px,100% - 32px);
   color:#f0dcb4;text-shadow:0 1px 4px #000;
 }
 .ann-problem p {margin:0;font:italic 400 15px/1.3 var(--serif)}
 .ann-problem button {width:30px;height:30px;display:grid;place-items:center;color:var(--mist)}
 
-/* What can be done with something grows out of it. */
-.ann-float {position:absolute;left:0;top:0;z-index:50;width:max-content;max-width:calc(100% - 24px)}
-.ann-grown {position:relative;display:grid;justify-items:start;isolation:isolate;outline:none}
-.ann-grown>:is(button,p) {position:relative}
-.ann-grown>:is(button,p)::before {content:"";position:absolute;inset:1px -3px;background:#02110be6;filter:blur(7px);z-index:-1}
-.ann .ann-grown button {
-  color:#e4faeb;min-height:30px;padding:0 9px;font:400 16px/1 var(--serif);white-space:nowrap;text-shadow:0 1px 3px #000;
-  transition:color .12s;
+/* What can be done with something, on one line beside it. */
+.ann-strip {
+  position:absolute;left:0;top:0;z-index:50;display:flex;width:max-content;max-width:calc(100% - 20px);outline:none;
+  background:var(--slip);border:1px solid var(--edge);border-radius:8px;box-shadow:0 3px 12px #0007;animation:ann-bud .13s ease-out;
 }
-.ann .ann-grown button:hover {color:#89edbc}
-.ann-grown small {margin-left:7px;font:500 10px/1 var(--mono);color:var(--gold)}
-.ann .ann-grown p {
-  margin:0;padding:5px 9px;font:italic 400 14.5px/1.22 var(--serif);color:#f0dcb4;text-shadow:0 1px 3px #000;
-  max-width:168px;text-wrap:balance;
-}
-.ann-branches {position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none}
-.ann-branches path {fill:none;stroke:var(--bark);stroke-width:.9;stroke-dasharray:1;animation:ann-grow .26s ease-out}
-.ann-branches circle {fill:#dab67b}
-.ann-grown :is(button,p,.ann-branches circle) {animation:ann-bud .22s ease-out both}
-.ann-grown :is(button:nth-of-type(2),circle:nth-of-type(2)) {animation-delay:.04s}
-.ann-grown :is(button:nth-of-type(3),circle:nth-of-type(3)) {animation-delay:.08s}
-.ann-grown :is(button:nth-of-type(n+4),circle:nth-of-type(n+4)) {animation-delay:.12s}
-@keyframes ann-grow {from {stroke-dashoffset:1}}
+.ann-strip::after {content:"";position:absolute;left:var(--stem);width:1px;height:8px;background:var(--bark)}
+.ann-strip[data-side=above]::after {top:100%}
+.ann-strip[data-side=below]::after {bottom:100%}
+.ann .ann-strip button {height:27px;padding:0 9px;font:400 14.5px/1 var(--serif);color:#e4faeb;white-space:nowrap;transition:color .12s}
+.ann .ann-strip button:hover {color:var(--leaf)}
+.ann .ann-strip button[data-off] {opacity:.38}
+.ann .ann-strip p {margin:0;padding:4px 10px 5px;font:italic 400 14px/1.25 var(--serif);color:#f0dcb4}
 @keyframes ann-bud {from {opacity:0}}
-.ann-grown.ann-left {justify-items:end}
-.ann .ann-left p {text-align:right}
-.ann-left .ann-branches {transform:scaleX(-1)}
-@media (pointer:coarse) {.ann .ann-grown button {min-height:36px}}
 
-/* You write on the thing itself, brought up to reading size. */
-.ann-lens {position:absolute;z-index:52;translate:-50% -50%;animation:ann-near .17s ease-out}
-@keyframes ann-near {from {scale:var(--from,1)}}
+/* A slim list: relations to choose from, what stands on the tree, versions. */
+.ann-pop {
+  position:absolute;z-index:51;display:flex;flex-direction:column;overflow:hidden;outline:none;
+  font:400 14.5px/1.2 var(--serif);color:#dcefe4;background:var(--slip);border:1px solid var(--edge);border-radius:9px;
+  box-shadow:0 5px 20px #0008;animation:ann-bud .13s ease-out;
+}
+.ann-pop>input {
+  flex:none;height:29px;margin:0;padding:0 11px;border:0;border-bottom:1px solid var(--hairline);border-radius:0;background:none;
+  font:italic 400 14.5px/1 var(--serif);color:var(--ink);caret-color:var(--gold);appearance:none;
+}
+.ann .ann-pop>input:focus-visible {outline:none}
+.ann-pop>input::placeholder {color:#83a898;opacity:1}
+.ann-pop ul,.ann-pop ol {margin:0;padding:0;list-style:none}
+.ann-pop :is(ul[role=listbox],.ann-list) {overflow-y:auto;overscroll-behavior:contain;padding:4px 0;scrollbar-width:thin;scrollbar-color:#456d5e55 transparent}
+.ann-pop p {margin:0;padding:8px 11px;font-style:italic;color:var(--mist)}
+.ann-pop p[role=alert] {color:#f0dcb4}
+.ann-picker {width:184px}
+/* The list fades where it goes on. */
+:is(.ann-picker ul,.ann-index .ann-list):is([data-above],[data-below]) {
+  mask-image:linear-gradient(#0000,#000 var(--top,0px),#000 calc(100% - var(--under,0px)),#0000);
+}
+.ann-picker ul[data-above] {--top:22px}
+:is(.ann-picker ul,.ann-index .ann-list)[data-below] {--under:22px}
+.ann-picker ul {max-height:206px}
+.ann-picker li {position:relative;display:flex;align-items:center;gap:9px;height:25px;padding:0 11px 0 10px;cursor:pointer;white-space:nowrap}
+.ann-picker li[aria-selected=true] {background:#5ee9ae17;color:#c9ffe4}
+.ann-picker li[data-apart] {margin-top:9px}
+.ann-picker li[data-apart]::before {content:"";position:absolute;left:11px;right:11px;height:1px;top:-5px;background:var(--hairline)}
+.ann-ink-mark {flex:none;width:28px;height:15px;fill:none;stroke:#34d399;stroke-width:1.1;stroke-linecap:round;stroke-linejoin:round;overflow:visible}
+.ann-ink-mark .w {fill:#e2f5ea;stroke:none}
+.ann-ink-mark .h {fill:#34d399;stroke:none}
+.ann-ink-mark .b {fill:#10b98124;stroke-width:.9}
+.ann-ink-mark .t {stroke:#d9fbe9;stroke-width:1}
+.ann-ink-mark .d {stroke-dasharray:2 2.2}
+.ann-ink-mark .k {stroke:var(--bark);stroke-width:.9}
+.ann-ink-mark .i {stroke:var(--gold)}
+.ann-ink-mark .q {opacity:.45}
+.ann-pop :is(section li,.ann-menu li,.ann-versions li) {display:flex;align-items:center}
+.ann-pop [data-row] {flex:1;min-width:0;height:25px;padding:0 11px;display:flex;align-items:center;gap:9px;text-align:left;white-space:nowrap;transition:color .1s,background .1s}
+.ann-pop [data-row]:hover {background:#5ee9ae12;color:#c9ffe4}
+.ann .ann-pop [data-row]:focus-visible {outline:none;background:#5ee9ae1f}
+.ann-pop [data-row] span {flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.ann-pop [data-row] i {flex:1 0 auto;max-width:60%;margin-left:auto;text-align:right;font:500 11.5px/1 'Quicksand',sans-serif;color:var(--mist);overflow:hidden;text-overflow:ellipsis}
+.ann-pop [data-row] b {min-width:22px;font:700 12px/1 'Quicksand',sans-serif;color:#fff}
+.ann-pop [data-row] b+i[data-silent] {color:#8a9a92}
+.ann-pop [data-row] b+i {flex:1;margin-left:0;text-align:left;font:italic 400 14px/1.2 var(--serif);color:#6ee7b7}
+.ann-index {width:290px;background:#05160f}
+.ann-index>input::-webkit-search-cancel-button {display:none}
+.ann-index h3 {display:flex;align-items:center;justify-content:space-between;height:22px;margin:0;padding:0 5px 0 11px;font:700 9.5px/1 'Quicksand',sans-serif;letter-spacing:.14em;text-transform:uppercase;color:#8de5bf99}
+/* Each heading keeps its place at the edge of the list, so what is further down can be seen to be there. */
+.ann-index .ann-list {padding:0 0 4px}
+.ann-index section {display:contents}
+.ann-index h3 {position:sticky;z-index:1;top:0;bottom:-4px;background:#05160f}
+.ann-index section+section h3 {margin-top:5px;border-top:1px solid var(--hairline)}
+.ann-index section li {padding-right:5px}
+.ann-index [data-row] {height:auto;min-height:26px;padding-block:3px}
+.ann-index [data-row] span {white-space:normal;line-height:1.15}
+.ann-index small {display:inline-block;font:italic 400 13px/1.15 var(--serif);color:var(--mist)}
+.ann-index em {flex:none;width:11px;margin-left:11px;font:italic 400 12.5px/1 var(--serif);color:var(--gold)}
+.ann-index em+[data-row] {padding:0 5px 0 6px}
+.ann-index [data-hidden] [data-row] {opacity:.42}
+.ann-eye {flex:none;width:24px;height:24px;display:grid;place-items:center;color:#a4c6b7;opacity:0;transition:opacity .1s}
+.ann-eye:hover {color:var(--gold)}
+:is(.ann-index li,.ann-index h3):is(:hover,:focus-within,[data-hidden]) .ann-eye {opacity:1}
+@media (hover:none) {.ann-eye {opacity:.75}}
+.ann-menu {width:max-content}
+.ann-history {width:250px}
+.ann-versions li {flex-wrap:wrap}
+.ann-versions [aria-pressed=true] {color:#fff}
+.ann-versions [data-named] span {font-style:italic;color:var(--gold)}
+.ann .ann-gold {height:25px;padding:0 11px;color:var(--gold)}
+.ann .ann-gold:hover {color:#f3d9a5}
+.ann-versions .ann-in-place {width:100%;padding:0 11px 6px 20px;font-style:italic;color:var(--gold)}
+.ann .ann-versions .ann-in-place:not(:focus) {background:none;box-shadow:none}
+.ann-versions li:has(.ann-in-place) {margin-bottom:4px;border-bottom:1px solid var(--hairline)}
+.ann-naming {width:216px;padding:7px 11px 8px}
+.ann-naming .ann-in-place:focus {background:none;box-shadow:none}
+@media (pointer:coarse) {
+  .ann .ann-strip button {height:36px;padding:0 11px;font-size:15.5px}
+  .ann-pop,.ann-pop>input {font-size:16px}
+  .ann-pop>input {height:36px}
+  .ann-picker {width:206px}
+  .ann-picker ul {max-height:268px}
+  .ann-picker li,.ann-pop [data-row],.ann-eye,.ann .ann-gold {height:34px}
+  .ann-eye {width:32px}
+  .ann-index h3 {height:30px}
+  .ann-index {width:min(330px,100% - 20px)}
+  .ann-index [data-row] {min-height:36px;padding-block:5px}
+}
+
+/* You write on the thing itself, at its own size. */
+.ann-lens {position:absolute;z-index:52;translate:-50% -50%}
 .ann-lens input {
   appearance:none;min-width:0;border:0;padding:0;margin:0;background:none;font:inherit;color:inherit;letter-spacing:inherit;
   caret-color:var(--gold);border-radius:0;
 }
 .ann .ann-lens :is(input,textarea):focus-visible {outline:none}
 .ann-lens ::placeholder {color:#83a898;opacity:.75}
-.ann-label-lens {display:grid;min-width:1.4em;max-width:calc(100% - 24px);text-align:center;line-height:1.3;isolation:isolate}
-.ann-label-lens::before {content:"";position:absolute;inset:-4px -16px;background:#02110bf2;filter:blur(9px);z-index:-1}
+.ann-label-lens {display:grid;min-width:1em;max-width:calc(100% - 24px);text-align:center;line-height:1.25;background:#03130d;border-radius:3px}
 .ann-label-lens::after {
-  content:"";position:absolute;inset:auto -3px -2px;height:1.5px;border-radius:2px;background:linear-gradient(90deg,var(--gold),#d6b47940);
-  transform-origin:0 50%;animation:ann-stroke .3s ease-out;
+  content:"";position:absolute;inset:auto 0 -1px;height:1px;background:var(--gold);
 }
-@keyframes ann-stroke {from {scale:0 1}}
-.ann-label-lens>* {grid-area:1/1;white-space:pre;padding-inline:3px}
+.ann-label-lens>* {grid-area:1/1;white-space:pre;padding-inline:2px}
 .ann-label-lens>span {visibility:hidden;overflow:hidden}
-.ann .ann-label-lens input {width:0;min-width:100%;text-align:center;padding-inline:3px}
+.ann .ann-label-lens input {width:0;min-width:100%;text-align:center;padding-inline:2px}
 .ann-note-lens svg {position:absolute;left:50%;top:50%;width:1px;height:1px;overflow:visible;pointer-events:none}
 .ann-note-lens path {fill:#09241c;stroke:#78cba7;stroke-linejoin:round;filter:drop-shadow(0 4px 14px #0009)}
 .ann .ann-note-lens textarea {
@@ -146,122 +224,35 @@
   font-family:var(--serif);font-weight:600;line-height:1.18;color:#ecfdf5;caret-color:var(--gold);
 }
 .ann-plaque-lens {
-  display:grid;gap:3px;padding:8px 13px 10px;max-width:calc(100% - 24px);overflow-x:auto;scrollbar-width:none;
-  font:600 14px/1.5 var(--mono);color:#f1fff8;white-space:nowrap;
-  background:#02180ffa;border:1px solid #34d399b0;border-radius:6px;box-shadow:0 6px 22px #000a;
+  display:grid;justify-items:start;gap:2px;padding:6px 9px 7px;max-width:calc(100% - 24px);overflow-x:auto;scrollbar-width:none;
+  font:600 11.5px/1.5 var(--mono);color:#f1fff8;white-space:nowrap;
+  background:#02180f;border:1px solid #34d399b0;border-radius:5px;box-shadow:0 4px 14px #0008;
 }
-.ann-plaque-lens h2 {margin:0 0 1px;font:700 9.5px/1.4 var(--mono);letter-spacing:.12em;text-transform:uppercase;color:#a7f3d0}
+.ann-plaque-lens[data-drawing] {opacity:0}
+.ann-plaque-lens[data-settling] {transition:left .22s ease-out,top .22s ease-out}
+.ann-plaque-lens h2 {margin:0;font:700 8.5px/1.4 var(--mono);letter-spacing:.12em;text-transform:uppercase;color:#a7f3d0}
 .ann .ann-plaque-lens input {border-radius:0}
 .ann-plaque-lens input:not([readonly]) {box-shadow:0 1px #d6b47950}
 .ann-plaque-lens input:not([readonly]):focus {box-shadow:0 1px var(--gold)}
-.ann-plaque-lens [data-next] {opacity:.45;transition:opacity .15s}
-.ann-plaque-lens [data-next]:is(:hover,:focus-within) {opacity:1}
-.ann-plaque-lens p {margin:3px 0 0;font:italic 400 14px/1.25 var(--serif);color:#f0dcb4;white-space:normal}
+.ann-plaque-lens h2 span {display:none}
+@media (pointer:coarse) {
+  /* A finger has no Enter or Escape until the keyboard is up. */
+  .ann-plaque-lens h2 {display:flex;justify-self:stretch;align-items:center;justify-content:space-between;gap:18px}
+  .ann-plaque-lens h2 span {display:flex;gap:2px;margin:-5px -7px -3px 0}
+  .ann .ann-plaque-lens h2 button {width:32px;height:28px;display:grid;place-items:center;color:var(--leaf)}
+  .ann .ann-plaque-lens h2 button:first-child {color:var(--mist)}
+}
+.ann-plaque-lens button {font:500 10.5px/1.5 var(--mono);color:#83a898}
+.ann-plaque-lens button:hover {color:var(--gold)}
+.ann-plaque-lens p {margin:2px 0 0;font:italic 400 13.5px/1.25 var(--serif);color:#f0dcb4;white-space:normal}
 @media (pointer:coarse) {
   .ann-plaque-lens {font-size:16px}
   .ann-in-place:focus {font-size:16px}
 }
 
-/* The panel under the tree, given over to one page. */
-.ann-page {flex:1;min-height:0;display:flex;flex-direction:column;font:400 16px/1.35 var(--serif);color:var(--ink);white-space:normal}
-.ann-page>header {display:flex;align-items:center;gap:4px;min-height:34px;margin:-5px -6px 7px 0}
-.ann-page h2 {flex:1;min-width:0;margin:0;font:italic 400 18px/1.2 var(--serif);color:#6ee7b7e6;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.ann-page h2 span {margin-left:.6em;color:var(--gold)}
-.ann-page header button {min-height:32px;padding:0 8px;font:400 15px/1 var(--serif);color:#c9e6d9;white-space:nowrap;border-radius:6px;transition:color .12s}
-.ann-page header button:hover {color:#fff}
-.ann-page header button.ann-gold {color:var(--gold)}
-.ann-page header .ann-icon {display:grid;place-items:center;width:34px;padding:0;color:var(--mist)}
-.ann-page p[role=alert] {margin:6px 0 0;color:#f0dcb4;font-style:italic}
-.ann-find {display:flex;align-items:center;gap:7px;color:var(--mist);border-bottom:1px solid var(--hairline);transition:border-color .15s}
-.ann-find:focus-within {border-color:var(--gold)}
-.ann .ann-find input {width:92px;height:28px;border:0;padding:0;background:none;color:var(--ink);font:400 16px/1.2 var(--serif)}
-.ann .ann-find input:focus-visible {outline:none}
-.ann-find input::placeholder {color:#83a898;opacity:1}
-
-/* Relations as drawings on a shelf, in the Orchard's own ink. */
-.ann-shelf {
-  flex:1;min-height:0;display:flex;gap:26px;overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;margin-inline:-16px;padding:0 16px;
-  scrollbar-width:thin;scrollbar-color:#456d5e55 transparent;
-}
-.ann-shelf section {display:flex;flex-direction:column;flex:none}
-.ann-shelf h3 {position:sticky;left:0;width:max-content;margin:0 0 2px 10px;font:700 10px/1.5 'Quicksand',sans-serif;letter-spacing:.16em;text-transform:uppercase;color:#8de5bfb0}
-.ann-shelf section>div {flex:1;min-height:0;display:flex;gap:2px}
-.ann-shelf button {
-  position:relative;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:5px;width:158px;padding:0 4px 7px;
-  font:400 15px/1.1 var(--serif);color:#dcece2;border-radius:9px;transition:color .15s,background .15s;
-}
-.ann-shelf button:hover {color:var(--leaf);background:radial-gradient(closest-side,#5ee9ae17,transparent)}
-.ann-plate {flex:1;min-height:0;width:100%;overflow:visible;transition:scale .25s ease-out}
-.ann-shelf button:hover .ann-plate {scale:1.07}
-.ann-plate text {font:italic 700 12.5px 'Quicksand',sans-serif;text-anchor:middle;paint-order:stroke;stroke:#04130e;stroke-width:3px;stroke-linejoin:round}
-.ann-plate .v {font:700 22px 'Quicksand',sans-serif}
-.ann-plate .c {font:700 10.5px 'Quicksand',sans-serif}
-.ann-plate .i {font:italic 700 8.5px var(--serif);text-anchor:start}
-.ann-plate .r {font:700 8px var(--mono);fill:#d9fbe9;stroke:none}
-.ann-plate .b {stroke:#c29d65;stroke-opacity:.72;stroke-width:1}
-.ann-shelf p {margin:auto;font-style:italic;color:var(--mist)}
-
-/* A relation's participants, in the glossed lines Replay records them with. */
-.ann-relation {flex:1;min-height:0;display:flex;align-items:center;justify-content:center;gap:clamp(16px,5%,46px)}
-.ann-relation .ann-plate {flex:none;width:200px;height:min(150px,100%)}
-.ann-roles {position:relative;min-width:0;display:grid;grid-template-columns:auto auto auto}
-.ann-roles label {display:grid;grid-template-columns:subgrid;grid-column:1/3;font:400 17px/1.3 var(--serif)}
-.ann-roles label>span {padding:5px 0}
-.ann-roles label>span:first-child {font-style:italic;font-size:16px;text-align:right;color:#6ee7b7e6}
-.ann-roles label>span+span {position:relative;margin-left:16px;padding-left:16px;border-left:1px solid #c9a46a4d;min-height:32px;overflow-wrap:anywhere}
-.ann-roles [data-next]>span+span {color:var(--gold);animation:ann-wait 1.7s ease-in-out infinite alternate}
-@keyframes ann-wait {to {color:#f7e3bb}}
-.ann-roles svg {display:inline;vertical-align:-2px;margin-left:5px}
-.ann .ann-roles select {position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;font-size:16px}
-.ann-roles label:has(:focus-visible) {outline:1px solid var(--gold);outline-offset:1px;border-radius:4px}
-.ann-roles>button {grid-area:1/3/3;align-self:center;width:36px;height:44px;margin-left:10px;display:grid;place-items:center;color:var(--mist)}
-.ann-roles>button:hover {color:var(--gold)}
-.ann-roles>button svg {margin:0}
-
-/* The whole tree as syntacticians write it on a line, and its relations. */
-.ann-contents {flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;display:grid;align-content:start;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:0 30px;scrollbar-width:thin;scrollbar-color:#456d5e66 transparent}
-.ann-brackets {margin:0;font:400 16px/1.72 var(--serif);color:var(--bark)}
-.ann-brackets button {font:700 13px/1.3 var(--serif);color:#dff1e7;padding:1px 2px;border-radius:3px;white-space:nowrap}
-.ann-brackets .ann-word {font:italic 400 16px/1.3 var(--serif);color:#34d399;padding-inline:3px}
-.ann-brackets .ann-word[data-silent] {color:#ffffff8c}
-.ann-brackets button:hover {color:var(--gold)}
-.ann-gloss {margin:0;display:grid;grid-template-columns:auto minmax(0,1fr)}
-.ann-gloss>div {display:grid;grid-template-columns:subgrid;grid-column:1/3}
-.ann-gloss dt {padding:3px 14px 3px 0;font-style:italic;text-align:right;color:#6ee7b7e6;white-space:nowrap}
-.ann-gloss dd {margin:0;padding:3px 0 3px 14px;border-left:1px solid #c9a46a4d;display:flex;flex-wrap:wrap;gap:0 13px}
-.ann-gloss dd span {display:inline-flex;align-items:center}
-.ann-gloss dd button {text-align:left}
-.ann-gloss dd button:first-child:hover,.ann-notes li button:first-child:hover {color:var(--leaf)}
-.ann-eye {width:26px;height:24px;display:grid;place-items:center;color:#a4c6b799;opacity:0;transition:opacity .12s}
-.ann-eye:hover {color:var(--gold)}
-:is(.ann-gloss span,.ann-notes li):is(:hover,:focus-within,[data-hidden]) .ann-eye {opacity:1}
-@media (hover:none) {.ann-eye {opacity:1}}
-:is(.ann-gloss span,.ann-notes li)[data-hidden]>button:first-child {opacity:.45}
-.ann-notes {flex:1;min-height:0;overflow-y:auto;margin:0;padding:0;list-style:none;counter-reset:note;columns:2 300px;column-gap:34px;scrollbar-width:thin}
-.ann-notes li {counter-increment:note;break-inside:avoid;display:flex;align-items:start;border-bottom:1px solid #d6fff10f}
-.ann-notes li::before {content:counter(note);width:22px;padding-top:7px;font:italic 400 15px/1.3 var(--serif);color:var(--gold)}
-.ann-notes li button:first-child {flex:1;min-width:0;padding:6px 0;text-align:left;font:400 16px/1.3 var(--serif);overflow-wrap:anywhere;transition:color .12s}
-.ann-notes .ann-eye {height:32px;width:32px}
-
-/* Versions along one branch, oldest first. */
-.ann-versions {flex:1;min-height:0;display:flex;align-items:center;margin:0 -16px;padding:0 16px 8px;list-style:none;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:thin;scrollbar-color:#456d5e55 transparent}
-.ann-versions li {position:relative;flex:none;width:146px;align-self:flex-start;margin-top:16px;padding-top:20px}
-.ann-versions li:last-child {width:190px}
-.ann-versions li::before {content:"";position:absolute;top:4px;left:4px;right:-4px;height:1px;background:var(--bark);opacity:.7}
-.ann-versions li:last-child::before {display:none}
-.ann-versions li::after {content:"";position:absolute;top:0;left:0;width:9px;height:9px;border-radius:50%;background:#061a13;border:1px solid var(--gold);pointer-events:none}
-.ann-versions li[data-named]::after {border-radius:1px;rotate:45deg;scale:.9;background:var(--gold)}
-.ann-versions li:has([aria-pressed=true])::after {background:#a7f3d0;border-color:#a7f3d0;box-shadow:0 0 0 4px #a7f3d026}
-.ann-versions button {position:relative;padding:0 14px 0 0;text-align:left;font:400 15px/1.2 var(--serif);color:#d3e6db;transition:color .12s}
-.ann-versions button::before {content:"";position:absolute;inset:-34px 0 -6px -6px}
-.ann-versions :is(button:hover,[aria-pressed=true]) {color:#fff}
-.ann-versions time {display:block;margin-top:4px;font:600 11px/1.3 'Quicksand',sans-serif;color:var(--mist)}
-.ann-versions .ann-in-place {position:relative;display:block;margin-top:3px;font-style:italic;color:var(--gold)}
-.ann-name {margin:auto 0;display:grid;gap:8px;font:400 27px/1.2 var(--serif)}
-.ann-name small {font:italic 400 16px/1.3 var(--serif);color:var(--mist)}
-
 /* Written where it is read. */
 .ann-in-place {outline:none;cursor:text;border-radius:3px;caret-color:var(--gold);white-space:pre-wrap;transition:background .15s;box-decoration-break:clone;-webkit-box-decoration-break:clone}
+.ann-nib {display:inline;margin:-3px 5px 0 0;color:var(--bark);vertical-align:middle}
 .ann-in-place:hover {background:#d6b47912}
 .ann-in-place:focus {background:#d6b4790f;box-shadow:0 1px #d6b47966}
 .ann-in-place:empty::before {content:attr(data-placeholder);color:#83a898}
@@ -352,6 +343,13 @@
 .ann-aside p {font:italic 400 15px/1.35 var(--serif);color:var(--mist);overflow-wrap:anywhere}
 .ann-aside p[role=alert] {color:#f0dcb4;overflow:auto}
 
+@container editor (max-width:640px) {
+  .ann-stage svg[data-babel-tree] {clip-path:inset(0 0 var(--floor,0px))}
+  /* A tree brought close sinks away before it reaches the tools. */
+  .ann[data-editing] .ann-stage::after {content:"";position:absolute;inset:0 0 auto;height:62px;pointer-events:none;background:linear-gradient(#03120d 30px,#03120d00)}
+  /* What to do next has a line of its own under the tools. */
+  .ann:not([data-compact]) .ann-bar>p {position:absolute;right:4px;top:100%;margin:2px 0 0;white-space:nowrap}
+}
 @container editor (max-width: 900px) {
   .ann[data-aside] .ann-stage {right:0;bottom:49%}
   .ann[data-aside] .ann-stage .babel-replay-panel {height:91px;min-height:0;padding-block:4px;bottom:4px!important}
@@ -371,11 +369,6 @@
   .ann[data-aside] .ann-stage {bottom:0;right:47%}
   .ann .ann-aside {inset:0 0 0 53%;border-radius:16px}
 }
-@container editor (max-height: 500px) {
-  .ann-page>header {margin-bottom:0}
-  .ann-shelf h3 {display:none}
-  .ann-shelf button {gap:2px;padding-bottom:2px}
-}
 @container editor (max-width: 760px) {
   .ann-bar {right:12px;top:13px;gap:0}
   .ann .ann-tools {gap:0}
@@ -385,39 +378,24 @@
   .ann[data-compact] .babel-replay-panel .ann-tools button {width:32px;min-width:32px;padding:0}
   .ann[data-compact] .babel-replay-panel .ann-tools button span {display:none}
   .ann[data-compact] .babel-replay-panel .babel-replay-controls {gap:0}
-  .ann[data-compact] .babel-replay-panel .babel-replay-controls>button:not(.ann-notes-toggle) {width:36px;min-width:36px;height:36px}
+  .ann[data-compact] .babel-replay-panel .babel-replay-controls>button {width:36px;min-width:36px;height:36px}
 }
 @container editor (max-width: 620px) {
   .ann-problem {right:14px}
-  .ann .ann-grown button {font-size:15px;padding-inline:8px}
-  .ann-branches path {stroke-width:.75}
-  .ann-branches circle {r:1.6px}
-  .ann-page h2 {font-size:17px}
-  .ann-shelf {gap:18px}
-  .ann-shelf button {width:136px}
-  .ann-relation {gap:14px}
-  .ann-relation .ann-plate {width:128px;height:96px}
-  .ann-roles>button {margin-left:0}
-  .ann-page:has(.ann-find input:not(:placeholder-shown),.ann-find:focus-within) h2 {display:none}
-  .ann .ann-find input {width:64px}
-  .ann-roles label {font-size:16px}
-  .ann-roles label>span+span {margin-left:10px;padding-left:10px}
-  .ann-contents {grid-template-columns:minmax(0,1fr);gap:12px}
 }
 @container editor (max-width: 420px) {
-  .ann .ann-notes-toggle {padding-inline:4px}
   .ann .ann-tools button.ann-icon {width:32px}
 }
-.ann[data-compact] .babel-replay-panel .ann-notes-toggle {margin-right:5px}
 @media (pointer:coarse) {
   .ann-source-editor .ann-code {--code-font:400 16px/24px 'JetBrains Mono',monospace}
 }
 @container editor (max-width:460px) {
+  .ann-index {width:calc(100% - 20px)}
   .ann[data-compact] .ann-bar {top:63px;right:13px}
 }
 @container editor (max-width:359px) {
   .ann[data-compact] .babel-replay-panel .ann-tools button {width:27px;min-width:27px;margin:0}
-  .ann[data-compact] .babel-replay-panel .babel-replay-controls>button:not(.ann-notes-toggle) {width:30px;min-width:30px}
+  .ann[data-compact] .babel-replay-panel .babel-replay-controls>button {width:30px;min-width:30px}
 }
 /* A phone's keyboard would cover the panel, so it rides above. */
 .ann[data-keyboard] .babel-replay-panel:focus-within {

@@ -54,6 +54,8 @@ export interface CameraSession {
   svgRef: { current: SVGSVGElement | null };
   reportViewError: (error: unknown) => void;
   manualCameraRef: { current: TreeCameraState | null };
+  /** A copy being edited: a change to the analysis leaves the reader's view where it is. */
+  holdsView: boolean;
 }
 
 /** The tree layer's screen matrix under `deferred`, the pose the camera is

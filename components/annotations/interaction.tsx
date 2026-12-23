@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, type PointerEvent as ReactPointerEvent, type RefObject } from 'react';
+import { useLayoutEffect, useRef, type KeyboardEvent, type PointerEvent as ReactPointerEvent, type RefObject } from 'react';
 import { camera, clamp, noteBox, noteFontSize, tipPosition, treePoint, world } from './noteInk';
 import type { Point, TreeNote } from '../../services/annotations.ts';
 import type { Picked } from './scene';
@@ -58,6 +58,9 @@ function nearText(root:SVGElement, selector:string, x:number,y:number,distance:n
 function nearLabel(root:SVGGElement, x:number,y:number,distance:number) {
   return nearText(root,'.node-group .terminal-label,.node-group .category-label',x,y,distance);
 }
+const nodeOf=(label?:Element|null)=>label?.closest<SVGElement>('[data-node-group-id]')?.dataset.nodeGroupId?.replace(/::__leaf$|__silent$/u,'');
+/** The node whose label or word is within reach of a point on the screen. */
+export const nodeNear=(root:SVGGElement,x:number,y:number,distance:number)=>nodeOf(nearLabel(root,x,y,distance));
 
 // Extend a small note's touch target into empty space, never over syntax.
 export function noteAt(target:Element, touch?:{clientX:number;clientY:number}) {
@@ -69,13 +72,27 @@ export function noteAt(target:Element, touch?:{clientX:number;clientY:number}) {
     ?.closest<SVGElement>('[data-tree-note]')?.dataset.treeNote;
 }
 
+/** The arrow within a fingertip of a point on the screen. */
+function nearMark(root:SVGGElement,x:number,y:number) {
+  let nearest:SVGElement|null=null,distance=14;
+  for(const path of root.querySelectorAll<SVGPathElement>('.vr-relation-hit-target')) {
+    const length=path.getTotalLength(),matrix=path.getScreenCTM()!;
+    for(let i=0;i<=40;i++){
+      const at=path.getPointAtLength(length*i/40).matrixTransform(matrix),d=Math.hypot(at.x-x,at.y-y);
+      if(d<distance){distance=d;nearest=path.closest<SVGElement>('.vr-item[data-vr-stage-index][data-vr-relation-index]');}
+    }
+  }
+  return nearest;
+}
+
 export function targetAt(root:SVGGElement, event:React.MouseEvent, stage:number): {choices:Picked[]; label?:string} {
   const element=event.target as Element;
-  const relation=element.closest<SVGElement>('.vr-item[data-vr-stage-index][data-vr-relation-index]');
+  let relation=element.closest<SVGElement>('.vr-item[data-vr-stage-index][data-vr-relation-index]');
   const label=element.closest('.category-label,.terminal-label')??nearLabel(root,event.clientX,event.clientY,
     relation&&!element.closest('.vr-relation-hit-target')?2:8);
   const id=label?.closest<SVGElement>('[data-node-group-id]')?.dataset.nodeGroupId;
-  if (id) return {choices:[{kind:'node',id:id.replace(/::__leaf$|__silent$/u,''),word:!!label?.matches('.terminal-label'),stage}],label:id};
+  if (id) return {choices:[{kind:'node',id:nodeOf(label)!,word:!!label?.matches('.terminal-label'),stage}],label:id};
+  relation??=matchMedia('(pointer:coarse)').matches?nearMark(root,event.clientX,event.clientY):null;
   if (relation) {
     const {vrOwnerRefs,vrStageIndex,vrRelationIndex}=relation.dataset;
     const refs=(vrOwnerRefs||vrStageIndex+':'+vrRelationIndex).split(' ');
@@ -124,15 +141,17 @@ export function useFollow(host:Host, position:(root:SVGGElement,box:DOMRect)=>vo
     return ()=>{observer.disconnect();size.disconnect();};
   });
 }
+type Spot={x:number;y:number;width:number;height:number};
 // Frame the SVG text in place so indices, italics and zoom always match the tree.
-function selectedLabel(root:SVGGElement,participant?:string) {
-  const text=root.querySelector(participant?'[data-node-group-id="'+CSS.escape(participant)+'"] text':'.node-group[data-edit-selected] text');
+function framed(text:Element|null):Spot|undefined {
   if(!text)return;
   const b=text.getBoundingClientRect();
   if(!b.width||!b.height)return;
   const height=Math.max(12,b.height+6);
   return {x:b.x+b.width/2,y:b.y+b.height/2,width:Math.max(height,b.width+8),height};
 }
+export const labelBox=(root:SVGGElement,id:string)=>framed(root.querySelector('[data-node-group-id="'+CSS.escape(id)+'"] text'));
+const selectedLabel=(root:SVGGElement)=>framed(root.querySelector('.node-group[data-edit-selected] text'));
 
 const PLAQUES='.babel-feature-plaque-shell,.babel-theta-grid-shell,.babel-pf-plate-shell,.babel-pf-morphology-shell,.babel-pf-correspondence-shell,.vr-plaque';
 
@@ -143,13 +162,37 @@ export function treeInk(root:SVGGElement,except?:string) {
     .map(el=>el.getBoundingClientRect());
 }
 
-/** The place a menu or an open plaque belongs to. */
-export function anchorOf(root:SVGGElement,note?:TreeNote,point?:Point) {
+/** The part of the desk the page still shows, above a phone's keyboard. */
+export function clearArea(host:Host,outer:DOMRect) {
+  const view=window.visualViewport;
+  const box=(selector:string)=>host.current!.querySelector(selector)?.getBoundingClientRect();
+  const seen=view?view.offsetTop+view.height:innerHeight;
+  const top=Math.max(box('.ann-bar')?.bottom??outer.top,view?.offsetTop??0)-outer.top+4;
+  const bottom=Math.min(box('[data-babel-replay-panel]')?.top??outer.bottom,seen,outer.bottom)-outer.top-8;
+  return {top,bottom:Math.max(bottom,top+60),left:10,right:outer.width-10};
+}
+
+/** Where something can open beside its node and leave the most ink in view. */
+export function clearSpot({width:w,height:h}:{width:number;height:number},from:Spot,area:ReturnType<typeof clearArea>,outer:DOMRect,ink:DOMRect[]) {
+  const start={x:from.x-outer.left,y:from.y-outer.top};
+  let best=Infinity,x=0,y=0;
+  for(const gap of [12,30,56,96,140])for(const [dx,dy] of [[1,0],[-1,0],[1,-1],[-1,-1],[1,1],[-1,1],[0,-1],[0,1]]){
+    const left=clamp(start.x-w/2+dx*(from.width/2+w/2+gap),area.left,area.right-w);
+    const top=clamp(start.y-h/2+dy*(from.height/2+h/2+gap),area.top,Math.max(area.top,area.bottom-h));
+    const covered=ink.filter(b=>b.right-outer.left>left-4&&b.left-outer.left<left+w+4&&b.bottom-outer.top>top-4&&b.top-outer.top<top+h+4).length;
+    const own=Math.abs(left+w/2-start.x)<w/2+from.width/2&&Math.abs(top+h/2-start.y)<h/2+from.height/2;
+    const score=covered*40+(own?1000:0)+gap;
+    if(score<best){best=score;x=left;y=top;}
+  }
+  return {x,y};
+}
+
+/** The place a strip or an open plaque belongs to. */
+export function anchorOf(root:SVGGElement,note?:TreeNote,point?:Point):Spot|undefined {
   if(note){
     const box=noteBox(note),at=camera(root,box),scale=root.getScreenCTM()!.a;
-    // Keep the branches off the two side grips.
-    const width=box.width*scale+32,height=box.height*scale;
-    return {x:at.x+width/2-16,y:at.y+height/2,width,height};
+    const width=box.width*scale,height=box.height*scale;
+    return {x:at.x+width/2,y:at.y+height/2,width,height};
   }
   const label=selectedLabel(root);
   if(label)return label;
@@ -224,18 +267,19 @@ export function dragNote(host:Host, note:TreeNote, mode:DragMode, start:ReactPoi
 }
 function noteControls(root:SVGGElement,note:TreeNote) {
   const box=noteBox(note);
-  const tip=tipPosition(root,note)??{x:note.x,y:box.y};
+  // A free note's tail is pulled out from below, clear of its strip.
+  const tip=tipPosition(root,note)??{x:note.x,y:box.y+box.height};
   const left=camera(root,{x:box.x,y:note.y});
   const right=camera(root,{x:box.x+box.width,y:note.y});
   const pointer=camera(root,tip);
   left.x-=8;
   right.x+=8;
-  if(!note.tip)pointer.y-=9;
+  if(!note.tip)pointer.y+=9;
   // A short pointer can land directly on a side grip at overview scale.
   for(const grip of [left,right]){
     if(Math.hypot(grip.x-pointer.x,grip.y-pointer.y)<18)grip.y+=tip.y<note.y?18:-18;
   }
-  const side=tip.y<=box.y?'top':tip.y>=box.y+box.height?'bottom':tip.x<note.x?'left':'right';
+  const side=!note.tip?'bottom':tip.y<=box.y?'top':tip.y>=box.y+box.height?'bottom':tip.x<note.x?'left':'right';
   return {box,side,left,right,pointer};
 }
 
@@ -262,12 +306,12 @@ export function Handles({host,note,begin,aim}:{host:Host;note:TreeNote;begin:(ev
 // A ring marks a chosen label or plaque. It sits outside the SVG so an export
 // never includes an editing control. An arrow is lit instead: a box around a
 // long curve would frame everything beneath it.
-export function Selection({host,participant}:{host:Host;participant?:string}) {
+export function Selection({host,participant,role}:{host:Host;participant?:string;role?:string}) {
   const ring=useRef<HTMLDivElement>(null);
   useFollow(host,(root,outer)=>{
     const el=ring.current;
     if(!el)return;
-    const label=selectedLabel(root,participant);
+    const label=participant?labelBox(root,participant):selectedLabel(root);
     const b=label??(participant?undefined:selectedPlaque(root));
     el.hidden=!b;
     if(!b)return;
@@ -277,5 +321,56 @@ export function Selection({host,participant}:{host:Host;participant?:string}) {
     el.style.cssText='left:'+(x-outer.left-w/2)+'px;top:'+(y-outer.top-h/2)
       +'px;width:'+w+'px;height:'+h+'px';
   });
-  return <div ref={ring} className="ann-selection" aria-hidden="true"/>;
+  return <div ref={ring} className="ann-selection" data-role={role} aria-hidden="true"/>;
+}
+
+/** The line being drawn from a node. It follows the pointer and takes hold of
+ * a node within reach; letting go there joins the two. */
+export function Thread({host,ids,role,held,onKeyDown}:{
+  host:Host;ids:string[];role?:string;
+  /** The node the arrow keys have reached. */
+  held?:string;onKeyDown?:(event:KeyboardEvent)=>void;
+}) {
+  const box=useRef<HTMLDivElement>(null),pointer=useRef<{x:number;y:number}>(undefined);
+  const draw=useRef<()=>void>(()=>{});
+  useFollow(host,(root,outer)=>{
+    draw.current=()=>{
+      const el=box.current;
+      if(!el)return;
+      const p=pointer.current,near=held??(p&&nodeNear(root,p.x,p.y,14));
+      const over=near&&!ids.includes(near)?labelBox(root,near):undefined;
+      const from=labelBox(root,ids.at(-1)!),to=over??(p&&{...p,width:0,height:0});
+      const path=el.querySelector('path')!,ring=el.querySelector('rect')!,tag=el.querySelector('span')!;
+      el.dataset.over=over?'node':'';
+      path.style.display=from&&to?'':'none';
+      ring.style.display=over?'':'none';
+      tag.style.display=from&&to?'':'none';
+      if(!from||!to)return;
+      const x1=from.x-outer.left,y1=from.y-outer.top,x2=to.x-outer.left,y2=to.y-outer.top;
+      const length=Math.hypot(x2-x1,y2-y1)||1,sag=Math.min(46,length*.2);
+      // Hang below, as Babel's own arrows do, and stop at the two labels.
+      const mx=(x1+x2)/2,my=(y1+y2)/2+sag;
+      const edge=(x:number,y:number,w:number,h:number)=>{
+        const dx=mx-x,dy=my-y,f=Math.min(1,1/Math.max(Math.abs(dx)/(w/2+2),Math.abs(dy)/(h/2+2),1e-6));
+        return (x+dx*f)+' '+(y+dy*f);
+      };
+      path.setAttribute('d','M'+edge(x1,y1,from.width,from.height)+'Q'+mx+' '+my+' '+edge(x2,y2,to.width||1,to.height||1));
+      if(over)for(const [key,value] of Object.entries({x:x2-over.width/2,y:y2-over.height/2,width:over.width,height:over.height,rx:over.height/2}))ring.setAttribute(key,String(value));
+      Object.assign(tag.style,{left:x2+'px',top:y2+(over?over.height/2:10)+'px'});
+    };
+    draw.current();
+  });
+  useLayoutEffect(()=>{
+    box.current?.focus({preventScroll:true});
+    const move=(event:PointerEvent)=>{
+      if(event.pointerType==='touch'&&!event.buttons)return;
+      pointer.current={x:event.clientX,y:event.clientY};
+      draw.current();
+    };
+    window.addEventListener('pointermove',move);
+    return ()=>window.removeEventListener('pointermove',move);
+  },[]);
+  return <div ref={box} className="ann-thread" tabIndex={-1} role="group" aria-label={role?'Choose the '+role:'Draw a relation'} onKeyDown={onKeyDown}>
+    <svg aria-hidden="true"><path/><rect/></svg><span>{role}</span>
+  </div>;
 }

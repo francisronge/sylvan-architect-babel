@@ -283,14 +283,18 @@ function phraseOccurrences(stages: DerivationStage[], id: string, steps: Playbac
 const movements = (steps: PlaybackStep[]) => steps.flatMap(step => step.replayRelationLinks ?? []).flatMap(link =>
   link.renderFamily === 'trajectory' && link.sourceNodeId && link.targetNodeId ? [[link.sourceNodeId, link.targetNodeId]] : []);
 
-export function foldPhrase(reading: Editable, id: string, steps: PlaybackStep[]): Editable {
-  const stages = reading.derivationStages, folded = reading.annotation.folded ?? [];
-  const phrase = phraseOccurrences(stages, id, steps);
-  if (folded.includes(id)) return withAppearance(reading, {folded: folded.filter(n => !phrase.includes(n))}, steps);
-  const inside = new Set(stages.flatMap(nodesOf).filter(n => phrase.includes(n.id))
+/** Something moved out of this phrase or into it, so its branches must show. */
+export function mustStayOpen(reading: Editable, id: string, steps: PlaybackStep[], phrase = phraseOccurrences(reading.derivationStages, id, steps)) {
+  const inside = new Set(reading.derivationStages.flatMap(nodesOf).filter(n => phrase.includes(n.id))
     .flatMap(n => n.children!.flatMap(child => nodesOf({workspaceForest:[child]}))).map(n => n.id));
-  if (movements(steps).some(([from, to]) => inside.has(from) !== inside.has(to)))
-    throw new Error('Can’t draw a triangle over a movement.');
+  return movements(steps).some(([from, to]) => inside.has(from) !== inside.has(to));
+}
+
+export function foldPhrase(reading: Editable, id: string, steps: PlaybackStep[]): Editable {
+  const folded = reading.annotation.folded ?? [];
+  const phrase = phraseOccurrences(reading.derivationStages, id, steps);
+  if (folded.includes(id)) return withAppearance(reading, {folded: folded.filter(n => !phrase.includes(n))}, steps);
+  if (mustStayOpen(reading, id, steps, phrase)) throw new Error('Can’t draw a triangle over a movement.');
   return withAppearance(reading, {folded: [...folded, ...phrase]}, steps);
 }
 
