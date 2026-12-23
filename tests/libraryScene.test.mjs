@@ -422,14 +422,15 @@ test('the visible floor at a threshold survives both the jamb and the near clipp
 test('the copying closet has a standing work surface inside the niche and the other recess stays clear',async t=>{
   const {Mesh,MeshBasicMaterial,DoubleSide,Raycaster,Vector3}=await import('three');
   const {passage}=await import('../components/library/scene/passage.ts');
-  const {CLOSET_Z}=await import('../components/library/scene/architecture.ts');
+  const {CLOSET_Z,DESK,LEDGE}=await import('../components/library/scene/architecture.ts');
   const hall=new Mesh(passage(true),new MeshBasicMaterial({side:DoubleSide}));
   t.after(()=>{hall.material.dispose();hall.geometry.dispose();});
   const ray=new Raycaster(new Vector3(),new Vector3(0,-1,0),0,1.58);
   for(const depth of [1.31,1.43,1.58])for(const side of [-.27,0,.27]){
     ray.ray.origin.set(-depth,1.58,CLOSET_Z+side);
     const top=ray.intersectObject(hall)[0]?.point.y;
-    assert.ok(top>.94 && top<1.16,'no writing surface at '+ray.ray.origin.toArray());
+    // The slope runs up to the ledge at the back, where the original stands.
+    assert.ok(top>.94 && top<DESK+LEDGE+.01,'no writing surface at '+ray.ray.origin.toArray());
     ray.ray.origin.x=depth;
     assert.ok(ray.intersectObject(hall)[0]?.point.y<.04,'the opposite recess is for standing');
   }

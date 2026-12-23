@@ -205,6 +205,8 @@ uniform vec4 tabShadow[8];
 uniform vec3 tabView;
 uniform int tabCount;
 uniform mat4 inRoom;
+// The amber a book keeps for a moment as it leaves the room's print.
+uniform vec3 amber;
 uniform float printed, bindingWeight;
 uniform sampler2D impression;
 uniform sampler2D spread, signaturesMap, pageEdges;
@@ -1100,6 +1102,7 @@ void main(){
   light+=.009*(hash(gl_FragCoord.xy)-.5);
   #ifdef READING
     if(!headroom)light=developed(light);
+    light+=light*amber;
     // The still exposure includes the lamps, but cannot include their
     // glimmer over the moving cover. Intersect this ray with the nearer
     // lamp's billboard, respecting the same depth test as a walk.
