@@ -9,7 +9,7 @@ import { shareTree, openFragment, shareFragment } from '../services/libraryShare
 import { syntaxTerms, matchBook } from '../components/library/search.ts';
 import { prepareReplay } from '../replay/prepareReplay.ts';
 import { shownDerivation } from '../replay/foldPhrases.ts';
-import { layout, placeAt, places, restore } from '../components/annotations/json.ts';
+import { flaw, layout, placeAt, places, restore } from '../components/annotations/json.ts';
 import { creditFor } from '../components/library/credit.ts';
 
 const mia = {id:'m',label:'D',children:[{id:'one',label:'N',word:'Mia',children:[]}],lineageId:'subject'};
@@ -303,6 +303,13 @@ test('stage JSON lists the tree a node to a line, reads back unchanged and knows
   assert.equal(at('"two"').node,'two','a node named in a relation leads to that node');
   const {start,end}=places(text).find(p=>p.node==='vp');
   assert.deepEqual(restore(JSON.parse(text.slice(start,end))),clause.children[1]);
+  // A slip is named on the line that has it, in the same words in every browser.
+  assert.equal(flaw(text),undefined);
+  for(const [right,wrong,says] of [['"3sg"','"3sg','a quote is missing'],['"probe":','"probe"','a colon is missing'],['"v", "goal"','"v" "goal"','a comma is missing'],['"3sg"','','a value is missing']]) {
+    const broken=text.replace(right,wrong),found=flaw(broken);
+    assert.deepEqual([broken.slice(0,found.at).split('\n').length,found.says],[text.slice(0,text.indexOf(right)).split('\n').length,says]);
+  }
+  assert.equal(flaw('{').says,'a } is missing');
   // Half-written JSON still knows its nodes.
   const [half,whole]=[text.slice(0,text.indexOf('"two"')+5),text].map(t=>places(t).find(p=>p.relation===0).start);
   assert.equal(half,whole);

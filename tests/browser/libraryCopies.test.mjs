@@ -241,7 +241,7 @@ test('a phone copy keeps editing controls reachable alongside the analysis picke
   }
   await keyboardViewport(page,0);
   await source.fill('{');
-  await page.getByRole('alert').filter({hasText:'Check the JSON'}).waitFor();
+  await page.getByRole('alert').filter({hasText:'Line 1: a } is missing.'}).waitFor();
   assert.ok(await button('Apply').isDisabled());
   await tap('Previous parse');
   await tap('Keep editing');
@@ -752,4 +752,21 @@ test('a line pulled out of a node joins two nodes or leaves a note, and the view
   });
   assert.ok(notes[0].tip.node,'a note pulled from a node points at it');
   assert.equal(notes[1].tip,undefined,'a note on empty ground has no tail');
+  // In the JSON, a relation is found in the stage that made it, also once the changes here are given up.
+  await button('More edits').click();
+  await button('Edit JSON').click();
+  const source=page.getByRole('textbox',{name:'Stage JSON'}),stage=page.getByRole('combobox',{name:'Stage'});
+  const last=await stage.inputValue(),plaque=graphic.getByText('[Case: accusative]').first();
+  const arrive=()=>page.waitForFunction(at=>{
+    const text=document.querySelector('[aria-label="Stage JSON"]');
+    return document.querySelector('[aria-label=Stage]').value!==at && text.selectionStart>0 && text.value.slice(text.selectionStart).trimStart().startsWith('{')
+      && text.value.lastIndexOf('"relations"',text.selectionStart)>text.value.lastIndexOf('"workspaceForest"',text.selectionStart);
+  },last);
+  await plaque.click();
+  await arrive();
+  await stage.selectOption(last);
+  await source.fill(await source.inputValue()+' ');
+  await plaque.click();
+  await button('Discard').click();
+  await arrive();
 });

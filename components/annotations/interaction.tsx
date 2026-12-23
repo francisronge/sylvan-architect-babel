@@ -267,7 +267,7 @@ export function dragNote(host:Host, note:TreeNote, mode:DragMode, start:ReactPoi
 }
 function noteControls(root:SVGGElement,note:TreeNote) {
   const box=noteBox(note);
-  // A free note's tail is pulled out from below, clear of its strip.
+  // A free note's tail is pulled out from below, or from above when its strip stands there (see .ann-tip).
   const tip=tipPosition(root,note)??{x:note.x,y:box.y+box.height};
   const left=camera(root,{x:box.x,y:note.y});
   const right=camera(root,{x:box.x+box.width,y:note.y});
@@ -286,7 +286,8 @@ function noteControls(root:SVGGElement,note:TreeNote) {
 export function Handles({host,note,begin,aim}:{host:Host;note:TreeNote;begin:(event:ReactPointerEvent,mode:DragMode)=>void;aim:()=>void}) {
   const controls=useRef<HTMLDivElement>(null);
   useFollow(host,(root,outer)=>{
-    const {side,left,right,pointer}=noteControls(root,note);
+    const {box,side,left,right,pointer}=noteControls(root,note);
+    controls.current?.style.setProperty('--across',box.height*root.getScreenCTM()!.a+18+'px');
     const points=[left,right,pointer];
     const buttons=controls.current?.querySelectorAll('button');
     buttons?.forEach((el,i)=>{
@@ -296,7 +297,7 @@ export function Handles({host,note,begin,aim}:{host:Host;note:TreeNote;begin:(ev
       if(i===2)el.dataset.side=side;
     });
   });
-  return <div ref={controls} className="ann-handles">
+  return <div ref={controls} className="ann-handles" data-free={!note.tip||undefined}>
     {(['left','right','tip'] as const).map(mode=><button type="button" className={'ann-handle ann-'+mode}
       key={mode} onPointerDown={event=>begin(event,mode)} onClick={e=>{if(e.detail===0 && mode==='tip')aim();}}
       aria-label={mode==='tip'?'Move note tip':'Resize from '+mode}/>)}

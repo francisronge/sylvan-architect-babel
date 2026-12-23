@@ -170,7 +170,7 @@
   .ann-pop,.ann-pop>input {font-size:16px}
   .ann-pop>input {height:36px}
   .ann-picker {width:206px}
-  .ann-picker ul {max-height:268px}
+  .ann-picker ul {max-height:280px}
   .ann-picker li,.ann-pop [data-row],.ann .ann-gold {height:34px}
 }
 
@@ -219,6 +219,7 @@
 
 /* Written where it is read. */
 .ann-in-place {outline:none;cursor:text;border-radius:3px;caret-color:var(--gold);white-space:pre-wrap;transition:color .15s}
+.ann-nib:has(+:focus) {color:var(--gold)}
 .ann-nib {display:inline;margin:-3px 5px 0 0;color:var(--bark);vertical-align:middle}
 .ann-in-place:is(:hover,:focus) {color:#fff}
 .ann-in-place:empty::before {content:attr(data-placeholder);color:#83a898}
@@ -241,7 +242,7 @@
 .ann-aside p button {height:auto;font-style:normal;color:var(--leaf)}
 .ann-code {
   position:relative;isolation:isolate;flex:1;min-height:96px;overflow:hidden;border-block:1px solid var(--hairline);
-  --gutter:34px;--line:18px;--code-font:400 11.5px/18px 'JetBrains Mono',monospace;
+  --gutter:34px;--fade:16px;--line:18px;--code-font:400 11.5px/18px 'JetBrains Mono',monospace;
 }
 .ann-code:last-child {border-bottom:0}
 .ann-code:has([aria-invalid=true]) {border-color:#c98069}
@@ -272,7 +273,9 @@
 .ann-json-key {color:#84dcbc}
 .ann-json-value {color:#e9cf9d}
 .ann-json-literal {color:#d8b8ea}
-.ann-code .ann-ink>div {mask-image:linear-gradient(to left,transparent,#000 12px)}
+/* A line that goes on past an edge fades there. */
+.ann-code .ann-ink>div {mask-image:linear-gradient(90deg,transparent,#000 calc(var(--on-left,0)*var(--fade)),#000 calc(100% - var(--on-right,0)*var(--fade)),transparent)}
+.ann-code .ann-ink {mask-image:linear-gradient(transparent,#000 calc(var(--on-top,0)*12px),#000 calc(100% - var(--on-bottom,0)*12px),transparent)}
 @media (forced-colors:active) {
   .ann .ann-code .ann-ink {display:none}
   .ann .ann-code textarea {color:CanvasText;caret-color:CanvasText;left:0;width:100%}
@@ -286,6 +289,7 @@
 .ann-handle:is(.ann-right,[data-side=right]) {clip-path:inset(0 0 0 8px)}
 .ann-handle[data-side=top] {clip-path:inset(0 0 8px)}
 .ann-handle[data-side=bottom] {clip-path:inset(8px 0 0)}
+.ann:has(.ann-strip[data-side=below]) .ann-handles[data-free] .ann-tip {translate:0 calc(-1*var(--across));clip-path:inset(0 0 8px)}
 .ann-handle::after {content:"";width:5px;height:14px;border-radius:5px;border:1px solid #123329;background:#bdeed8;box-shadow:0 1px 4px #0005}
 .ann-handle.ann-tip::after {width:10px;height:10px;border-radius:50%}
 .ann-handle:hover::after {background:#7cf5c5;box-shadow:0 0 0 4px #7cf5c52b}
@@ -333,7 +337,11 @@
   .ann .ann-tools button.ann-icon {width:32px}
 }
 @media (pointer:coarse) {
-  .ann-code {--gutter:42px;--line:24px;--code-font:400 16px/24px 'JetBrains Mono',monospace}
+  .ann-code {--gutter:30px;--fade:40px;--line:24px;--code-font:400 16px/24px 'JetBrains Mono',monospace}
+  .ann .ann-code pre.ann-numbers {font-size:12px;padding-inline:0 5px}
+  .ann .ann-code :is(.ann-ink>div>pre,textarea) {padding-inline:7px}
+  .ann:has(.ann-in-place:focus) .ann-bar>.ann-start {display:none}
+  [data-babel-replay-details]:focus-within {mask-image:linear-gradient(#000 calc(100% - 26px),#0000)}
 }
 @container editor (max-width:460px) {
   .ann[data-compact] .ann-bar {top:63px;right:13px}

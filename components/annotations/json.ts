@@ -69,3 +69,43 @@ export function placeAt(text:string,at:number,all=places(text)):Place|undefined 
   }
   return all.filter(p=>p.start<=at&&at<=p.end).reduce<Place|undefined>((best,p)=>!best||p.end-p.start<best.end-best.start?p:best,undefined);
 }
+
+/** Where stage JSON stops being JSON, and what is missing there. Browsers each
+ * word this differently, and some leave out the place. */
+export function flaw(text:string):{at:number;says:string}|undefined {
+  let i=0,end=0;
+  const fail=(says:string,at=i)=>{throw {at,says};};
+  const skip=()=>{while(/\s/.test(text[i]??''))i++;};
+  const take=(what:RegExp)=>{
+    what.lastIndex=i;
+    const token=what.exec(text)?.[0]??'';
+    i+=token.length;
+    if(token)end=i;
+    return token;
+  };
+  const string=(says:string)=>{
+    if(text[i]!=='"')fail(says);
+    if(!take(/"(?:\\[^\n]|[^"\\\n])*"/y))fail('a quote is missing');
+  };
+  function list(close:string,item:()=>void) {
+    end=++i;skip();
+    if(text[i]===close){end=++i;return;}
+    for(;;) {
+      skip();
+      if(i===text.length)fail('a '+close+' is missing',end);
+      item();skip();
+      if(text[i]===close){end=++i;return;}
+      if(text[i]!==',')fail(i<text.length&&!/[\]}]/.test(text[i])?'a comma is missing':'a '+close+' is missing',end);
+      end=++i;
+    }
+  }
+  function value() {
+    skip();
+    if(text[i]==='{')list('}',()=>{string('a name in quotes is missing');skip();if(text[i]!==':')fail('a colon is missing',end);end=++i;value();});
+    else if(text[i]==='[')list(']',value);
+    else if(text[i]==='"')string('');
+    else if(!take(/(?:true|false|null|-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)(?![\w"])/y))fail('a value is missing',/[\]},]|undefined/.test(String(text[i]))?end:i);
+  }
+  try {value();skip();if(i<text.length)fail('something follows the last }');}
+  catch(found) {return found as {at:number;says:string};}
+}

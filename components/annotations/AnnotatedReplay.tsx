@@ -175,7 +175,7 @@ export default function AnnotatedReplay({visit,index,step,paused,exitGuard,onSte
     // It comes to rest above the middle, which leaves room for a list below it.
     inspect.current?.({x:at.x+(left===undefined?0:(outer.width/2-left)/to),y:at.y+room*.25/to},to,new Event('approach'));
   }
-  /** Another version is looked at whole. */
+  /** On a phone, shows the whole tree again. */
   function overlook() {
     if(touch())host.current?.querySelector<HTMLButtonElement>('.babel-replay-controls [aria-label="Fit tree"]')?.click();
   }
@@ -227,6 +227,8 @@ export default function AnnotatedReplay({visit,index,step,paused,exitGuard,onSte
     go(()=>{
       show(null);
       edit(!editing);
+      // Finished, it is read whole.
+      if(editing)overlook();
       onChange({...visit,bookmark:{...visit.bookmark,editing:!editing}});
     });
   }
@@ -627,7 +629,7 @@ export default function AnnotatedReplay({visit,index,step,paused,exitGuard,onSte
   // Multiple analyses have their own picker above Replay. At narrow
   // widths the editing tools share the existing playback row instead.
   const insetTools=crowded&&!wide;
-  const tools=editing?controls:<div className="ann-tools">{!!a.notes.length&&<Tool name={someNotes?'Hide notes':'Show notes'} action={someNotes?hideNotes:showNotes} icon={someNotes?<Eye size={16}/>:<EyeOff size={16}/>}/>}
+  const tools=editing?controls:<div className="ann-tools">{!!a.notes.length&&<Tool name={someNotes?'Hide notes':'Show notes'} text="Notes" action={someNotes?hideNotes:showNotes} icon={someNotes?<Eye size={16}/>:<EyeOff size={16}/>}/>}
     <Tool name="Edit copy" text="Edit copy" action={toggle} icon={<PenIcon/>}/></div>;
   const alone=!strip&&!lens&&problem;
   return <div ref={host} className="ann" data-editing={editing||undefined} data-aside={wide||undefined} data-writing={panel?.kind==='rename'?'label':undefined}

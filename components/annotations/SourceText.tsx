@@ -36,6 +36,12 @@ export function SourceText({input,value,invalid,here,fault,change,move,submit}:{
     if(!area||!box)return;
     box.style.setProperty('--scroll-x',-area.scrollLeft+'px');
     box.style.setProperty('--scroll-y',-area.scrollTop+'px');
+    // The text fades on whichever sides it goes on.
+    const {scrollLeft:x,scrollTop:y}=area,on=(more:boolean)=>more?'1':'0';
+    box.style.setProperty('--on-left',on(x>1));
+    box.style.setProperty('--on-right',on(x+area.clientWidth<area.scrollWidth-1));
+    box.style.setProperty('--on-top',on(y>1));
+    box.style.setProperty('--on-bottom',on(y+area.clientHeight<area.scrollHeight-1));
   }
   useLayoutEffect(sync);
   const lines=(end:number)=>value.slice(0,end).split('\n').length;
